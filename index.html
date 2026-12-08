@@ -152,7 +152,9 @@
   details.bloc-identite { margin-top: 14px; border: 1px solid var(--bord); border-radius: 12px; padding: 10px 14px; }
   details.bloc-identite summary { cursor: pointer; font-weight: 600; }
   details.bloc-identite .grille { margin-top: 10px; }
-  .boutons-docs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .boutons-docs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+  .groupe-docs { margin-top: 14px; }
+  .groupe-docs .aide { color: var(--gris); font-size: 13px; }
   .police-outils { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; margin-bottom: 10px; }
   .police-outils label { min-width: 110px; }
   .tableau-police { overflow-x: auto; }
@@ -314,15 +316,26 @@
     <div class="jour">
       <div class="section-jour" id="carteSociete"></div>
       <div class="section-jour">
-        <h3>🧾 Documents d'une vente</h3>
+        <h3>🧾 Documents d'un véhicule</h3>
         <p class="aide">Choisissez un véhicule : les documents sont préremplis avec la fiche du véhicule, du client et de votre société.</p>
         <label>Véhicule<select id="docVehicule"></select></label>
         <div id="docAlertes"></div>
-        <div class="boutons-docs" id="docBoutons">
-          <button class="btn" data-doc="commande">📝 Bon de commande</button>
-          <button class="btn" data-doc="facture">🧾 Facture de vente</button>
-          <button class="btn" data-doc="cession">🔁 Certificat de cession (Cerfa 15776)</button>
-          <button class="btn" data-doc="achat">📥 Récapitulatif pour la déclaration d'achat</button>
+        <div id="docBoutons">
+          <div class="groupe-docs"><b>Vente</b>
+            <div class="boutons-docs">
+              <button class="btn" data-doc="commande">📝 Bon de commande</button>
+              <button class="btn" data-doc="facture">🧾 Facture de vente</button>
+            </div></div>
+          <div class="groupe-docs"><b>Cerfa officiels préremplis</b> <span class="aide">à imprimer et faire signer</span>
+            <div class="boutons-docs">
+              <button class="btn" data-doc="achat">📥 Déclaration d'achat (Cerfa 13751)</button>
+              <button class="btn" data-doc="cession">🔁 Certificat de cession (Cerfa 15776)</button>
+            </div></div>
+          <div class="groupe-docs"><b>Vous avez accès au SIV ?</b> <span class="aide">fiches avec les informations à recopier en ligne</span>
+            <div class="boutons-docs">
+              <button class="btn" data-doc="siv-achat">📋 Fiche SIV – achat</button>
+              <button class="btn" data-doc="siv-cession">📋 Fiche SIV – cession</button>
+            </div></div>
         </div>
       </div>
       <div class="section-jour">

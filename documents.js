@@ -168,11 +168,75 @@ function docCession(v) {
   return [1, 2].map((n) => `<div class="cerfa-page"><img src="cerfa15776-${n}.jpg" alt="Cerfa 15776 – exemplaire ${n}">${commun}</div>`).join('');
 }
 
-function docAchat(v) {
+function docSivCession(v) {
+  const a = client(v.acheteurId);
+  return `<div class="doc">
+    ${enteteSociete('Fiche de saisie SIV – déclaration de cession', `Préparé le ${esc(dateFr(aujourdhui()))}`)}
+    <p class="petit">Informations à saisir dans votre espace professionnel d’immatriculation (SIV) pour déclarer la cession. Le certificat de cession (Cerfa 15776) reste à faire signer par l’acheteur.</p>
+    <h2>Véhicule</h2>
+    <table>
+      <tr><th style="width:40%">Numéro d’immatriculation</th><td>${val((v.immat || '').toUpperCase())}</td></tr>
+      <tr><th>Numéro d’identification (VIN)</th><td>${val(v.vin)}</td></tr>
+      <tr><th>Date de 1re immatriculation</th><td>${val(dateOuVide(v.dateMEC))}</td></tr>
+      <tr><th>Marque / dénomination commerciale</th><td>${val(titreVehicule(v))}</td></tr>
+      <tr><th>Kilométrage</th><td>${v.km ? esc(kmFr(v.km)) : val('')}</td></tr>
+    </table>
+    <h2>Cession</h2>
+    <table>
+      <tr><th style="width:40%">Date de la vente</th><td>${val(dateOuVide(v.dateVente))}</td></tr>
+      <tr><th>Heure de la vente</th><td>…… h ……</td></tr>
+    </table>
+    <h2>Ancien propriétaire (vendeur)</h2>
+    <table>
+      <tr><th style="width:40%">Société</th><td>${val(societe.nom)}</td></tr>
+      <tr><th>SIRET</th><td>${val(societe.siret)}</td></tr>
+      <tr><th>Adresse</th><td>${val(adresseComplete(societe))}</td></tr>
+    </table>
+    <h2>Nouveau propriétaire (acheteur)</h2>
+    <table>
+      <tr><th style="width:40%">Nom, prénom</th><td>${val(nomComplet(a))}</td></tr>
+      <tr><th>Date de naissance</th><td>${val(a ? dateOuVide(a.naissance) : '')}</td></tr>
+      <tr><th>Adresse</th><td>${val(adresseComplete(a))}</td></tr>
+    </table>
+  </div>`;
+}
+
+
+/* Cerfa 13751*02 officiel (déclaration d'achat + certificat de vente du vendeur), même repère que le 15776. */
+const centresDate = (j, m, a, l) => [j + l / 2, j + 1.5 * l, m + l / 2, m + 1.5 * l, a + l / 2, a + 1.5 * l, a + 2.5 * l, a + 3.5 * l];
+function adresseCerfaAchat(o, xs, y1, y2) {
+  const a = decouperAdresse(o?.adresse);
+  return texteCerfa(a.num, xs[0], y1) + texteCerfa(a.ext, xs[1], y1) + texteCerfa(a.type, xs[2], y1) + texteCerfa(a.nom, xs[3], y1)
+    + casesCerfa(o?.cp, 236, 38.8, y2, 5) + texteCerfa(o?.ville, 475, y2);
+}
+function docCerfaAchat(v) {
+  const vd = client(v.vendeurId);
+  const s = societe;
+  const siren = (s.siret || '').replace(/\D/g, '').slice(0, 9);
+  const dateA = v.dateAchat || aujourdhui();
+  const html = [
+    croix(470, 249),
+    texteCerfa(s.nom ? `${s.nom}${s.forme ? ' – ' + s.forme.replace(/\s*\(exemple\)/, '') : ''}` : '', 295, 310),
+    casesCerfa(siren, 1268, 31.1, 310, 9),
+    adresseCerfaAchat(s, [280, 406, 550, 764], 379, 444),
+    dateCerfa(dateA, centresDate(348, 441, 533, 38.75), 520),
+    texteCerfa((v.immat || '').toUpperCase(), 95, 624), texteCerfa((v.vin || '').toUpperCase(), 590, 628), texteCerfa(v.marque, 1092, 628),
+    texteCerfa(v.version, 84, 698), texteCerfa(v.modele, 777, 698), texteCerfa('VP', 1242, 698),
+    texteCerfa(s.ville, 155, 1118), dateCerfa(dateA, centresDate(753, 846, 939, 38.6), 1111),
+    // Certificat de vente : le vendeur du véhicule
+    texteCerfa(nomComplet(vd), 295, 1598),
+    adresseCerfaAchat(vd, [242, 383, 527, 747], 1680, 1755),
+    dateCerfa(dateA, centresDate(978, 1071, 1164, 38.6), 1841),
+    texteCerfa(s.ville, 172, 1941), dateCerfa(dateA, centresDate(552, 645, 738, 38.6), 1936),
+  ].join('');
+  return `<div class="cerfa-page"><img src="cerfa13751.jpg" alt="Cerfa 13751 – déclaration d’achat">${html}</div>`;
+}
+
+function docSivAchat(v) {
   const vd = client(v.vendeurId);
   return `<div class="doc">
-    ${enteteSociete('Récapitulatif pour la déclaration d’achat', `Préparé le ${esc(dateFr(aujourdhui()))}`)}
-    <p class="petit">Informations à reporter sur la déclaration d’achat officielle (cerfa n° 13751, disponible sur service-public.fr) ou dans votre espace professionnel d’immatriculation (SIV). Ce récapitulatif ne remplace pas le formulaire officiel.</p>
+    ${enteteSociete('Fiche de saisie SIV – déclaration d’achat', `Préparé le ${esc(dateFr(aujourdhui()))}`)}
+    <p class="petit">Informations à saisir dans votre espace professionnel d’immatriculation (SIV) pour déclarer l’achat, dans les 15 jours.</p>
     <h2>Véhicule acheté</h2>
     <table>
       <tr><th style="width:40%">Numéro d’immatriculation</th><td>${val((v.immat || '').toUpperCase())}</td></tr>
@@ -351,7 +415,9 @@ $('#vueDocuments').addEventListener('click', (e) => {
   const type = bouton.dataset.doc;
   if (type === 'commande') apercu(`Bon de commande – ${titreVehicule(v)}`, docCommande(v));
   if (type === 'cession') apercu(`Certificat de cession (Cerfa 15776) – ${titreVehicule(v)}`, docCession(v));
-  if (type === 'achat') apercu(`Déclaration d’achat – ${titreVehicule(v)}`, docAchat(v));
+  if (type === 'achat') apercu(`Déclaration d’achat (Cerfa 13751) – ${titreVehicule(v)}`, docCerfaAchat(v));
+  if (type === 'siv-achat') apercu(`Fiche SIV – achat – ${titreVehicule(v)}`, docSivAchat(v));
+  if (type === 'siv-cession') apercu(`Fiche SIV – cession – ${titreVehicule(v)}`, docSivCession(v));
   if (type === 'facture') {
     if (!v.factureNo) {
       if (!confirm(`Créer la facture de ${titreVehicule(v)} ?\nUn numéro de facture définitif va lui être attribué.`)) return;

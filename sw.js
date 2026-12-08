@@ -1,6 +1,6 @@
 // Mise en cache de l'appli pour qu'elle marche sans Internet.
-const CACHE = 'eas-clients-v9';
-const FICHIERS = ['./', 'index.html', 'app.js', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png', 'voiture.png', 'vehicules.js', 'documents.js', 'aujourdhui.js', 'cerfa15776-1.jpg', 'cerfa15776-2.jpg'];
+const CACHE = 'eas-clients-v10';
+const FICHIERS = ['./', 'index.html', 'app.js', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png', 'voiture.png', 'vehicules.js', 'documents.js', 'aujourdhui.js', 'cerfa15776-1.jpg', 'cerfa15776-2.jpg', 'cerfa13751.jpg'];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FICHIERS)).then(() => self.skipWaiting()));
 });
