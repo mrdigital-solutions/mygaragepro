@@ -131,7 +131,7 @@ function rendreAujourdhui() {
   // En-tête du jour
   const total = rappels.length + vendusIncomplets.length + reserves.length + preparer.length + ct.length + dormants.length + achats.length;
   const dateLongue = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
-  $('#titreJour').innerHTML = `Bonjour 👋 <small>${dateLongue.charAt(0).toUpperCase() + dateLongue.slice(1)} · ${total ? `${total} point${total > 1 ? 's' : ''} à voir aujourd'hui` : 'rien d\'urgent aujourd\'hui'}</small>`;
+  $('#titreJour').innerHTML = `Bonjour <svg class="ic salut" aria-hidden="true"><use href="#i-hand"/></svg> <small>${dateLongue.charAt(0).toUpperCase() + dateLongue.slice(1)} · ${total ? `${total} point${total > 1 ? 's' : ''} à voir aujourd'hui` : 'rien d\'urgent aujourd\'hui'}</small>`;
 
   $('#jour').innerHTML = [
     section('bell', 'Clients à rappeler', 'Appelez, puis cliquez sur « Fait » ou « Reporter ».', rappels.length, htmlRappels, 'Aucun rappel prévu aujourd\'hui.', 't-or'),
