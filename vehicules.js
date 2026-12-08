@@ -238,6 +238,7 @@ function majFormulaireV() {
   $('#blocVente').hidden = !['reserve', 'vendu'].includes(f.elements.statut.value);
   for (const k of ['prixVendu', 'dateVente', 'paiementVente', 'codeCession']) f.elements[k].closest('label').hidden = f.elements.statut.value !== 'vendu';
   $('#blocChecklist').hidden = $('#blocVente').hidden;
+  $('#cadreVente').hidden = $('#blocVente').hidden;
   $('#btnCreerReprise').closest('label').hidden = !f.elements.repriseDesc.value.trim() || !nombre(f.elements.repriseMontant.value);
   f.elements.acheteurId.closest('label').firstChild.textContent = f.elements.statut.value === 'vendu' ? 'Vendu à (client)' : 'Réservé par (client)';
   // Bilan en direct
@@ -247,7 +248,8 @@ function majFormulaireV() {
   const venduIncomplet = f.elements.statut.value === 'vendu' && manque.length > 0;
   $('#etatChecklist').textContent = manque.length ? `– ${CHECKLIST_V.length - manque.length}/${CHECKLIST_V.length} fait${venduIncomplet ? ' · voiture vendue : papiers manquants !' : ''}` : '– tout est prêt 👍';
   $('#etatChecklist').classList.toggle('rouge', venduIncomplet);
-  $('#blocChecklist').classList.toggle('alerte-rouge', venduIncomplet);
+  $('#blocChecklist').classList.toggle('etat-rouge', venduIncomplet);
+  $('#blocChecklist').classList.toggle('etat-vert', manque.length === 0);
   $('#resteV').hidden = $('#blocVente').hidden || !(nombre(v.repriseMontant) || nombre(v.acompte));
   $('#resteV').innerHTML = `<span>Prix : <b>${prixFr(prixFinalV(v))}</b></span>`
     + (nombre(v.repriseMontant) ? `<span>Reprise déduite : <b>− ${prixFr(nombre(v.repriseMontant))}</b></span>` : '')

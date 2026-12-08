@@ -182,7 +182,25 @@
   .alerte-v { color: var(--orange); font-weight: 600; font-size: 13px; }
   .alerte-v.rouge { color: #c5221f; font-weight: 700; }
   .note.rouge { color: #c5221f; font-weight: 700; }
-  #blocChecklist.alerte-rouge { border-color: #c5221f; background: #fdf5f4; }
+  /* Cadres de couleur dans les fiches (même principe que l'écran Aujourd'hui) */
+  fieldset.bloc { min-width: 0; }
+  .bloc.c { border-left-width: 5px; }
+  .bloc.c > legend { font-size: 15px; }
+  .c-nuit   { border-left-color: #16294a; background: #f5f7fb; }
+  .c-taxi   { border-left-color: #e0a800; background: #fffbea; }
+  .c-prix   { border-left-color: #8a5cc0; background: #f8f5fc; }
+  .c-vente  { border-left-color: #2e9b54; background: #f4fbf6; }
+  .c-bleu   { border-left-color: #3b6fc4; background: #f4f7fd; }
+  .c-vert   { border-left-color: #2e9b54; background: #f4fbf6; }
+  .c-or     { border-left-color: #c9a646; background: #fdfaf0; }
+  .c-gris   { border-left-color: #8a94a6; background: #f6f7f9; }
+  /* Liste avant remise des clés : orange en cours, rouge si vendue incomplète, vert si tout est fait */
+  .c-cles           { border-left-color: #d27a1c; background: #fdf8f1; }
+  .c-cles.etat-rouge { border-color: #c5221f; background: #fdf5f4; }
+  .c-cles.etat-vert  { border-left-color: #2e9b54; background: #f4fbf6; }
+  .c-cles.etat-vert #etatChecklist { color: #1e7a3e; font-weight: 700; }
+  details.bloc-identite.c { border-left-width: 5px; }
+  .historique.c { border: 1px solid var(--bord); border-left-width: 5px; border-radius: 12px; padding: 10px 14px 12px; }
   .section-jour.repliee .liste, .section-jour.repliee .lignes { display: none; }
   .plus-jour { margin-top: 6px; }
   details.bloc-identite { margin-top: 14px; border: 1px solid var(--bord); border-radius: 12px; padding: 10px 14px; }
@@ -499,6 +517,8 @@
   <form method="dialog" id="formClient">
     <div class="d-tete"><h2 id="titreFiche">Nouveau client</h2><button class="btn" value="annuler" formnovalidate>✕</button></div>
     <div class="d-corps">
+      <fieldset class="bloc c c-vert">
+      <legend>👤 Coordonnées</legend>
       <div class="grille">
         <label>Nom<input name="nom" required autocomplete="off"></label>
         <label>Prénom<input name="prenom" autocomplete="off"></label>
@@ -514,12 +534,18 @@
             <option value="prospect">Prospect</option>
           </select>
         </label>
+      </div>
+      </fieldset>
+      <fieldset class="bloc c c-or">
+      <legend>🔔 Projet et rappel</legend>
+      <div class="grille">
         <label>À rappeler le<input name="rappel" type="date"></label>
         <label>Véhicule (recherché, acheté ou vendu)<input name="vehicule" autocomplete="off" placeholder="ex. Clio 4 diesel 2018"></label>
         <label><span id="libellePrix">Prix / budget (€)</span><input name="prix" type="number" min="0" step="100" inputmode="numeric" placeholder="ex. 8500"></label>
         <label class="large">Notes<textarea name="notes"></textarea></label>
       </div>
-      <details class="bloc-identite" id="blocIdentite">
+      </fieldset>
+      <details class="bloc-identite c c-bleu" id="blocIdentite">
         <summary>🪪 Adresse et pièce d'identité <span class="note">(pour le livre de police et les documents de vente)</span></summary>
         <div class="grille">
           <label class="large">Adresse<input name="adresse" autocomplete="off" placeholder="N° et rue"></label>
@@ -533,8 +559,8 @@
           <label>Délivrée par<input name="pieceAutorite" autocomplete="off" placeholder="ex. Préfecture du Rhône"></label>
         </div>
       </details>
-      <div class="historique" id="blocHistorique">
-        <h3>Historique</h3>
+      <div class="historique c c-gris" id="blocHistorique">
+        <h3>🕘 Historique</h3>
         <div class="h-ajout"><input id="hTexte" placeholder="Ajouter une note (ex. a rappelé, attend une offre…)"><button type="button" class="btn" id="hAjouter">Ajouter</button></div>
         <div id="hListe"></div>
       </div>
@@ -570,6 +596,8 @@
   <form method="dialog" id="formVehicule">
     <div class="d-tete"><h2 id="titreVehicule">Nouveau véhicule</h2><button class="btn" value="annuler" formnovalidate>✕</button></div>
     <div class="d-corps">
+      <fieldset class="bloc c c-nuit">
+      <legend>🚗 La voiture</legend>
       <div class="grille g3">
         <label>Marque<input name="marque" required autocomplete="off" placeholder="ex. Toyota"></label>
         <label>Modèle<input name="modele" required autocomplete="off" placeholder="ex. Corolla"></label>
@@ -601,9 +629,10 @@
         <label>N° du récépissé de déclaration d'achat (SIV)<input name="recepisseAchat" autocomplete="off" placeholder="si déclaré dans le SIV"></label>
         <label class="large">Lien de l'annonce (Leboncoin…)<input name="annonce" type="url" autocomplete="off" placeholder="https://www.leboncoin.fr/…"></label>
       </div>
+      </fieldset>
 
-      <fieldset class="bloc" id="blocTaxi">
-        <legend>Équipement taxi / VTC</legend>
+      <fieldset class="bloc c c-taxi" id="blocTaxi">
+        <legend>🚕 Équipement taxi / VTC</legend>
         <label class="case"><input type="checkbox" name="deposeLumineux"> Lumineux déposé</label>
         <label class="case"><input type="checkbox" name="deposeTaximetre"> Taximètre déposé</label>
         <label class="case"><input type="checkbox" name="deposeTerminal"> Terminal de paiement déposé</label>
@@ -611,8 +640,8 @@
         <label class="case" id="caseBatterie"><input type="checkbox" name="batterieControlee"> Batterie hybride contrôlée</label>
       </fieldset>
 
-      <fieldset class="bloc">
-        <legend>Prix et frais</legend>
+      <fieldset class="bloc c c-prix">
+        <legend>💶 Prix et frais</legend>
         <div class="grille g3">
           <label>Prix d'achat (€)<input name="prixAchat" type="number" min="0" step="100" inputmode="numeric"></label>
           <label>Prix de vente affiché (€)<input name="prixVente" type="number" min="0" step="100" inputmode="numeric"></label>
@@ -630,6 +659,11 @@
         </div>
         <div id="listeFrais"></div>
         <div id="depensesV" class="depenses-v"></div>
+        <div class="bilan" id="bilanV"></div>
+      </fieldset>
+
+      <fieldset class="bloc c c-vente" id="cadreVente">
+        <legend>🤝 Vente / réservation</legend>
         <div class="grille g3" id="blocVente">
           <label>Vendu à (client)<select name="acheteurId" class="choixClient"></select></label>
           <label>Prix de vente final (€)<input name="prixVendu" type="number" min="0" step="100" inputmode="numeric"></label>
@@ -651,10 +685,9 @@
           <label class="bouton-reprise"><span>&nbsp;</span><button type="button" class="btn" id="btnCreerReprise">🔁 Créer la fiche du véhicule repris</button></label>
         </div>
         <div class="bilan" id="resteV"></div>
-        <div class="bilan" id="bilanV"></div>
       </fieldset>
 
-      <fieldset class="bloc" id="blocChecklist">
+      <fieldset class="bloc c c-cles" id="blocChecklist">
         <legend>✅ Avant de remettre les clés <span class="note" id="etatChecklist"></span></legend>
         <label class="case"><input type="checkbox" name="chkHistovec"> Certificat de situation administrative (HistoVec) de moins de 15 jours remis</label>
         <label class="case"><input type="checkbox" name="chkCT"> Contrôle technique de moins de 6 mois remis</label>
@@ -666,7 +699,7 @@
 
       <label class="large">Notes<textarea name="notes" placeholder="État, options, historique d'entretien, défauts…"></textarea></label>
 
-      <div class="bloc" id="blocInteresses"></div>
+      <div class="bloc c c-bleu" id="blocInteresses"></div>
     </div>
     <div class="d-pied">
       <button type="button" class="btn danger" id="btnSupprimerV">Supprimer</button>
