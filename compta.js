@@ -117,11 +117,11 @@ function tableVentes(d, ecran) {
 function tableAchats(d, ecran) {
   if (!d.achats.length) return '<p class="note">Aucun achat de véhicule sur la période.</p>';
   return `<div class="doc police"><table>
-    <tr><th>Date</th><th>N° police</th><th>Véhicule</th><th>Immat.</th><th>Provenance</th><th>Vendeur</th><th>Paiement</th><th>Prix d’achat</th></tr>
+    <tr><th>Date</th><th>N° police</th><th>Véhicule</th><th>Immat.</th><th>Provenance</th><th>Vendeur</th><th>Paiement</th><th>Récépissé SIV</th><th>Prix d’achat</th></tr>
     ${d.achats.map((v) => `<tr${ecran ? ` data-ouvrir-v="${v.id}" style="cursor:pointer"` : ''}>
       <td>${esc(dateFr(v.dateAchat))}</td><td>${v.numPolice || ''}</td><td>${esc(titreVehicule(v))}</td><td>${esc((v.immat || '').toUpperCase())}</td>
-      <td>${esc(PROVENANCES[v.provenance] || '')}</td><td>${val(nomComplet(client(v.vendeurId)))}</td><td>${val(v.paiementAchat)}</td><td class="droite">${euros(nombre(v.prixAchat))}</td></tr>`).join('')}
-    <tr class="total"><td colspan="7">Total</td><td class="droite">${euros(d.totalAchats)}</td></tr>
+      <td>${esc(PROVENANCES[v.provenance] || '')}</td><td>${val(nomComplet(client(v.vendeurId)))}</td><td>${val(v.paiementAchat)}</td><td>${esc(v.recepisseAchat || '')}</td><td class="droite">${euros(nombre(v.prixAchat))}</td></tr>`).join('')}
+    <tr class="total"><td colspan="8">Total</td><td class="droite">${euros(d.totalAchats)}</td></tr>
   </table></div>`;
 }
 function tableFrais(d, ecran) {
@@ -263,14 +263,14 @@ $('#comptaExcel').addEventListener('click', () => {
   const cellule = (x) => { const s = typeof x === 'number' ? String(Math.round(x * 100) / 100).replace('.', ',') : String(x ?? ''); return /[;"\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
   const ligne = (arr) => arr.map(cellule).join(';');
   const L = [ligne([`Dossier comptable ${societe.nom || ''} – ${libellePeriode(p)} (du ${dateCourte(d.debut)} au ${dateCourte(d.fin)})`]), ''];
-  L.push(ligne(['VENTES']), ligne(['Date', 'N° facture', 'Véhicule', 'Immatriculation', 'N° de série', 'Acheteur', 'Règlement', 'Prix de vente TTC', 'Prix d\'achat', 'Frais', 'Marge', 'Régime TVA', 'Base TVA', 'TVA estimée']));
+  L.push(ligne(['VENTES']), ligne(['Date', 'N° facture', 'Véhicule', 'Immatriculation', 'N° de série', 'Acheteur', 'Règlement', 'Prix de vente TTC', 'Prix d\'achat', 'Frais', 'Marge', 'Régime TVA', 'Base TVA', 'TVA estimée', 'Code de cession (SIV)']));
   for (const v of d.ventes) {
     const t = tvaVente(v);
     L.push(ligne([dateCourte(v.dateVente), v.factureNo || '', titreVehicule(v), (v.immat || '').toUpperCase(), v.vin, nomComplet(client(v.acheteurId)), v.paiementVente,
-      prixVenteFinal(v), nombre(v.prixAchat), fraisTotaux(v), prixVenteFinal(v) - coutRevient(v), t.regime, t.base, t.tva]));
+      prixVenteFinal(v), nombre(v.prixAchat), fraisTotaux(v), prixVenteFinal(v) - coutRevient(v), t.regime, t.base, t.tva, v.codeCession || '']));
   }
-  L.push('', ligne(['ACHATS DE VÉHICULES']), ligne(['Date', 'N° livre de police', 'Véhicule', 'Immatriculation', 'N° de série', 'Provenance', 'Vendeur', 'Paiement', 'Prix d\'achat']));
-  for (const v of d.achats) L.push(ligne([dateCourte(v.dateAchat), v.numPolice || '', titreVehicule(v), (v.immat || '').toUpperCase(), v.vin, PROVENANCES[v.provenance] || '', nomComplet(client(v.vendeurId)), v.paiementAchat, nombre(v.prixAchat)]));
+  L.push('', ligne(['ACHATS DE VÉHICULES']), ligne(['Date', 'N° livre de police', 'Véhicule', 'Immatriculation', 'N° de série', 'Provenance', 'Vendeur', 'Paiement', 'Prix d\'achat', 'Récépissé déclaration d\'achat (SIV)']));
+  for (const v of d.achats) L.push(ligne([dateCourte(v.dateAchat), v.numPolice || '', titreVehicule(v), (v.immat || '').toUpperCase(), v.vin, PROVENANCES[v.provenance] || '', nomComplet(client(v.vendeurId)), v.paiementAchat, nombre(v.prixAchat), v.recepisseAchat || '']));
   L.push('', ligne(['FRAIS']), ligne(['Date', 'Nature', 'Véhicule', 'Immatriculation', 'Montant TTC', 'Facture reçue']));
   for (const f of d.frais) L.push(ligne([dateCourte(f.date), f.libelle, titreVehicule(f.v), (f.v.immat || '').toUpperCase(), nombre(f.montant), f.justificatif ? 'Oui' : 'Non']));
   L.push('', ligne(['NOTES DE FRAIS']), ligne(['Date', 'Catégorie', 'Détail', 'Véhicule', 'Payé avec', 'Payé par', 'Montant TTC', 'dont TVA', 'Justificatif', 'Dépense fixe']));

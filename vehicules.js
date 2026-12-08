@@ -177,7 +177,7 @@ function rendreVehicules() {
 /* ---------- Fiche véhicule ---------- */
 const CHAMPS_V = ['marque', 'modele', 'version', 'annee', 'km', 'immat', 'vin', 'energie', 'boite', 'couleur', 'provenance', 'statut',
   'dateAchat', 'ct', 'dateMEC', 'paiementAchat', 'annonce', 'prixAchat', 'prixVente', 'vendeurId', 'acheteurId', 'prixVendu', 'dateVente',
-  'paiementVente', 'regimeTVA', 'notes'];
+  'paiementVente', 'regimeTVA', 'notes', 'recepisseAchat', 'codeCession'];
 const CASES_V = ['deposeLumineux', 'deposeTaximetre', 'deposeTerminal', 'deposeMarquage', 'batterieControlee'];
 
 function remplirChoixClients(select, typeConseille) {
@@ -229,7 +229,7 @@ function majFormulaireV() {
   $('#blocTaxi').hidden = !(prov === 'ex-taxi' || prov === 'ex-vtc');
   $('#caseBatterie').hidden = !/hybride|electrique/i.test(sansAccent(f.elements.energie.value));
   $('#blocVente').hidden = !['reserve', 'vendu'].includes(f.elements.statut.value);
-  for (const k of ['prixVendu', 'dateVente', 'paiementVente']) f.elements[k].closest('label').hidden = f.elements.statut.value !== 'vendu';
+  for (const k of ['prixVendu', 'dateVente', 'paiementVente', 'codeCession']) f.elements[k].closest('label').hidden = f.elements.statut.value !== 'vendu';
   f.elements.acheteurId.closest('label').firstChild.textContent = f.elements.statut.value === 'vendu' ? 'Vendu à (client)' : 'Réservé par (client)';
   // Bilan en direct
   const v = { ...lireFormulaireV(), id: enEditionV };

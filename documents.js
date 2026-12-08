@@ -171,8 +171,9 @@ function docCession(v) {
 function docSivCession(v) {
   const a = client(v.acheteurId);
   return `<div class="doc">
-    ${enteteSociete('Fiche de saisie SIV – déclaration de cession', `Préparé le ${esc(dateFr(aujourdhui()))}`)}
-    <p class="petit">Informations à saisir dans votre espace professionnel d’immatriculation (SIV) pour déclarer la cession. Le certificat de cession (Cerfa 15776) reste à faire signer par l’acheteur.</p>
+    ${enteteSociete('Aide-mémoire SIV – déclaration de cession', `Préparé le ${esc(dateFr(aujourdhui()))}`)}
+    <p class="interne">Aide-mémoire interne – document non officiel, à ne pas transmettre.</p>
+    <p class="petit">Informations à saisir dans votre espace professionnel d’immatriculation (SIV) pour déclarer la cession. Le certificat de cession (Cerfa 15776) reste à faire signer par l’acheteur. Notez ensuite le code de cession donné par le SIV dans la fiche du véhicule.</p>
     <h2>Véhicule</h2>
     <table>
       <tr><th style="width:40%">Numéro d’immatriculation</th><td>${val((v.immat || '').toUpperCase())}</td></tr>
@@ -235,8 +236,9 @@ function docCerfaAchat(v) {
 function docSivAchat(v) {
   const vd = client(v.vendeurId);
   return `<div class="doc">
-    ${enteteSociete('Fiche de saisie SIV – déclaration d’achat', `Préparé le ${esc(dateFr(aujourdhui()))}`)}
-    <p class="petit">Informations à saisir dans votre espace professionnel d’immatriculation (SIV) pour déclarer l’achat, dans les 15 jours.</p>
+    ${enteteSociete('Aide-mémoire SIV – déclaration d’achat', `Préparé le ${esc(dateFr(aujourdhui()))}`)}
+    <p class="interne">Aide-mémoire interne – document non officiel, à ne pas transmettre.</p>
+    <p class="petit">Informations à saisir dans votre espace professionnel d’immatriculation (SIV) pour déclarer l’achat, dans les 15 jours. Notez ensuite le n° du récépissé de déclaration d’achat dans la fiche du véhicule.</p>
     <h2>Véhicule acheté</h2>
     <table>
       <tr><th style="width:40%">Numéro d’immatriculation</th><td>${val((v.immat || '').toUpperCase())}</td></tr>
@@ -294,7 +296,7 @@ function docPolice(annee, ecran = false) {
   const lignes = entreesPolice(annee);
   const tableau = `<table>
     <tr><th>N°</th><th>Date d’achat</th><th>Véhicule</th><th>Immat.</th><th>N° de série</th><th>Km</th><th>Prix d’achat</th><th>Paiement</th>
-      <th>Vendeur (nom, adresse)</th><th>Pièce d’identité du vendeur</th><th>Date de sortie</th><th>Acheteur</th><th>Prix de vente</th></tr>
+      <th>Vendeur (nom, adresse)</th><th>Pièce d’identité du vendeur</th><th>Date de sortie</th><th>Acheteur</th><th>Prix de vente</th><th>Déclarations SIV</th></tr>
     ${lignes.map((v) => {
       const vd = client(v.vendeurId);
       const ac = client(v.acheteurId);
@@ -304,7 +306,8 @@ function docPolice(annee, ecran = false) {
         <td>${v.prixAchat ? prixDoc(v.prixAchat) : val('')}</td><td>${val(v.paiementAchat)}</td>
         <td>${vd ? `${esc(nomComplet(vd))}<br>${val(adresseComplete(vd))}` : val('')}</td><td>${val(pieceComplete(vd))}</td>
         <td>${v.statut === 'vendu' ? esc(dateOuVide(v.dateVente)) : ''}</td><td>${v.statut === 'vendu' ? esc(nomComplet(ac)) : ''}</td>
-        <td>${v.statut === 'vendu' && (v.prixVendu || v.prixVente) ? prixDoc(v.prixVendu || v.prixVente) : ''}</td></tr>`;
+        <td>${v.statut === 'vendu' && (v.prixVendu || v.prixVente) ? prixDoc(v.prixVendu || v.prixVente) : ''}</td>
+        <td>${[v.recepisseAchat ? `Achat : ${esc(v.recepisseAchat)}` : '', v.codeCession ? `Cession : ${esc(v.codeCession)}` : ''].filter(Boolean).join('<br>')}</td></tr>`;
     }).join('')}
   </table>`;
   if (ecran) return lignes.length ? `<div class="doc police">${tableau}</div>` : '<p class="note">Aucun véhicule acheté sur cette année.</p>';
@@ -417,8 +420,8 @@ $('#vueDocuments').addEventListener('click', (e) => {
   if (type === 'commande') apercu(`Bon de commande – ${titreVehicule(v)}`, docCommande(v));
   if (type === 'cession') apercu(`Certificat de cession (Cerfa 15776) – ${titreVehicule(v)}`, docCession(v));
   if (type === 'achat') apercu(`Déclaration d’achat (Cerfa 13751) – ${titreVehicule(v)}`, docCerfaAchat(v));
-  if (type === 'siv-achat') apercu(`Fiche SIV – achat – ${titreVehicule(v)}`, docSivAchat(v));
-  if (type === 'siv-cession') apercu(`Fiche SIV – cession – ${titreVehicule(v)}`, docSivCession(v));
+  if (type === 'siv-achat') apercu(`Aide-mémoire SIV – achat – ${titreVehicule(v)}`, docSivAchat(v));
+  if (type === 'siv-cession') apercu(`Aide-mémoire SIV – cession – ${titreVehicule(v)}`, docSivCession(v));
   if (type === 'facture') {
     if (!v.factureNo) {
       if (!confirm(`Créer la facture de ${titreVehicule(v)} ?\nUn numéro de facture définitif va lui être attribué.`)) return;
@@ -437,12 +440,13 @@ $('#imprimerPolice').addEventListener('click', () => apercu(`Livre de police ${$
 $('#excelPolice').addEventListener('click', () => {
   const annee = $('#anneePolice').value;
   const cellule = (x) => { const s = String(x ?? ''); return /[;"\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
-  const lignes = ['N°;Date d\'achat;Véhicule;Immatriculation;N° de série;Kilométrage;Prix d\'achat;Paiement;Vendeur;Adresse du vendeur;Pièce d\'identité du vendeur;Date de sortie;Acheteur;Prix de vente'];
+  const lignes = ['N°;Date d\'achat;Véhicule;Immatriculation;N° de série;Kilométrage;Prix d\'achat;Paiement;Vendeur;Adresse du vendeur;Pièce d\'identité du vendeur;Date de sortie;Acheteur;Prix de vente;Récépissé déclaration d\'achat (SIV);Code de cession (SIV)'];
   for (const v of entreesPolice(annee)) {
     const vd = client(v.vendeurId);
     lignes.push([v.numPolice, dateOuVide(v.dateAchat), titreVehicule(v), (v.immat || '').toUpperCase(), v.vin, v.km, v.prixAchat, v.paiementAchat,
       nomComplet(vd), adresseComplete(vd), pieceComplete(vd), v.statut === 'vendu' ? dateOuVide(v.dateVente) : '',
-      v.statut === 'vendu' ? nomComplet(client(v.acheteurId)) : '', v.statut === 'vendu' ? (v.prixVendu || v.prixVente) : ''].map(cellule).join(';'));
+      v.statut === 'vendu' ? nomComplet(client(v.acheteurId)) : '', v.statut === 'vendu' ? (v.prixVendu || v.prixVente) : '',
+      v.recepisseAchat || '', v.codeCession || ''].map(cellule).join(';'));
   }
   telecharger(`livre-de-police-${annee}.csv`, '﻿' + lignes.join('\r\n'), 'text/csv;charset=utf-8');
   toast('Livre de police exporté pour Excel');

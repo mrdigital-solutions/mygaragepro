@@ -239,6 +239,7 @@
   .doc .signatures { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-top: 26px; }
   .doc .signatures div { border: 1px solid #999; height: 90px; padding: 6px 8px; }
   .doc .manque { color: #c5221f; font-style: italic; }
+  .doc .interne { border: 1.5px dashed #b8952f; color: #6b5a1f; padding: 5px 10px; font-weight: 600; font-size: 12px; margin: 10px 0 0; }
   .doc.police { font-size: 10px; }
   .doc.police td, .doc.police th { padding: 3px 4px; }
   @media print {
@@ -384,10 +385,10 @@
               <button class="btn" data-doc="achat">📥 Déclaration d'achat (Cerfa 13751)</button>
               <button class="btn" data-doc="cession">🔁 Certificat de cession (Cerfa 15776)</button>
             </div></div>
-          <div class="groupe-docs"><b>Vous avez accès au SIV ?</b> <span class="aide">fiches avec les informations à recopier en ligne</span>
+          <div class="groupe-docs"><b>Vous avez accès au SIV ?</b> <span class="aide">aide-mémoire interne (non officiel) avec les informations à recopier en ligne</span>
             <div class="boutons-docs">
-              <button class="btn" data-doc="siv-achat">📋 Fiche SIV – achat</button>
-              <button class="btn" data-doc="siv-cession">📋 Fiche SIV – cession</button>
+              <button class="btn" data-doc="siv-achat">📋 Aide-mémoire SIV – achat</button>
+              <button class="btn" data-doc="siv-cession">📋 Aide-mémoire SIV – cession</button>
             </div></div>
         </div>
       </div>
@@ -551,6 +552,7 @@
         <label>Paiement de l'achat
           <select name="paiementAchat"><option value="">—</option><option>Virement</option><option>Chèque</option><option>Chèque de banque</option><option>Espèces</option></select>
         </label>
+        <label>N° du récépissé de déclaration d'achat (SIV)<input name="recepisseAchat" autocomplete="off" placeholder="si déclaré dans le SIV"></label>
         <label class="large">Lien de l'annonce (Leboncoin…)<input name="annonce" type="url" autocomplete="off" placeholder="https://www.leboncoin.fr/…"></label>
       </div>
 
@@ -589,6 +591,7 @@
           <label>Paiement de la vente
             <select name="paiementVente"><option value="">—</option><option>Virement</option><option>Chèque de banque</option><option>Chèque</option><option>Espèces</option><option>Financement / crédit</option></select>
           </label>
+          <label>Code de cession (SIV)<input name="codeCession" autocomplete="off" placeholder="à remettre à l'acheteur"></label>
           <label>TVA
             <select name="regimeTVA"><option value="marge">TVA sur la marge (véhicule d'occasion)</option><option value="normal">TVA sur le prix total (20 %)</option></select>
           </label>
