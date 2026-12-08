@@ -325,6 +325,7 @@ function apercu(titre, html, paysage = false) {
   $('#feuille').style.maxWidth = paysage ? '1100px' : '820px';
   $('#dlgApercu').showModal();
 }
+$('#btnPdf').addEventListener('click', () => telechargerPdf($('#titreApercu').textContent, $('#feuille').innerHTML, pageLarge));
 $('#btnImprimer').addEventListener('click', async () => {
   $('#impression').innerHTML = `<style>@page { size: A4 ${pageLarge ? 'landscape' : 'portrait'}; margin: ${pageCerfa ? 0 : '12mm'}; }</style>` + $('#feuille').innerHTML;
   $('#dlgApercu').close();
