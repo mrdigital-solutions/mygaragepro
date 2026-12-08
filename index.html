@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Elite Autos Signature – Clients</title>
+<title>MyGarage Pro</title>
 <meta name="theme-color" content="#0c0c0c">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -107,6 +107,14 @@
   .b-prospect { background: #f1f3f4; color: var(--gris); }
   .b-rappel { background: var(--orange-clair); color: var(--orange); }
   .b-test { background: #fff3c4; color: #7a5b00; }
+  .apercu-logo { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+  .apercu-logo img { max-height: 60px; max-width: 220px; background: #111; padding: 6px; border-radius: 8px; }
+  .marque .elite.long { font-size: 19px; letter-spacing: .14em; margin-right: -.14em; }
+  .marque .elite.tres-long { font-size: 15px; letter-spacing: .08em; margin-right: -.08em; }
+  .logo .voiture.perso { width: auto; max-width: 120px; max-height: 52px; }
+  .doc .logo-doc { max-height: 60px; max-width: 200px; display: block; margin-bottom: 6px; }
+  .bandeau-sauv { background: #fdecea; color: #7a1411; text-align: center; font-weight: 600; padding: 6px 12px; font-size: 14px; border-bottom: 1px solid #f3c2bd; }
+  .bandeau-sauv button { margin: 3px 0 3px 10px; border: 1px solid #7a1411; background: #fff; color: #7a1411; border-radius: 8px; padding: 2px 10px; cursor: pointer; font-weight: 600; }
   .bandeau-test { background: #ffd54f; color: #3d2e00; text-align: center; font-weight: 600; padding: 6px 12px; font-size: 14px; }
   .bandeau-test button { margin-left: 10px; border: 1px solid #3d2e00; background: transparent; border-radius: 8px; padding: 2px 10px; cursor: pointer; font-weight: 600; }
   .rappel-actions { display: inline-flex; gap: 4px; flex-wrap: wrap; vertical-align: middle; margin-left: 2px; }
@@ -319,13 +327,14 @@
 </style>
 </head>
 <body>
+<div class="bandeau-sauv" id="bandeauSauv" hidden><span id="texteSauv"></span><button id="sauvMaintenant">💾 Sauvegarder maintenant</button><button id="sauvAuto">📁 Sauvegarde automatique</button></div>
 <div class="bandeau-test" id="bandeauTest" hidden>🧪 MODE TEST : clients et prix fictifs. Vos vrais clients ne sont pas touchés.<button id="quitterTest">Quitter le mode test</button></div>
 <header>
   <div class="barre">
-    <h1 class="logo" title="Elite Autos Signature">
-      <img class="voiture" src="voiture.png" alt="" width="480" height="138">
+    <h1 class="logo" id="logoApp" title="MyGarage Pro">
+      <img class="voiture" id="imgLogo" src="voiture.png" alt="" width="480" height="138">
       <span class="sep-or"></span>
-      <span class="marque"><span class="elite">ELITE AUTOS</span><span class="signature">SIGNATURE</span></span>
+      <span class="marque"><span class="elite" id="ligne1">MYGARAGE PRO</span><span class="signature" id="ligne2">GESTION DU GARAGE</span></span>
     </h1>
     <input id="recherche" type="search" placeholder="Rechercher un nom, un numéro, une voiture…" autocomplete="off">
     <button class="prive" id="btnPrive" title="Où sont enregistrées les données ?">🔒 <span>Données privées<small>enregistrées sur cet appareil</small></span></button>
@@ -455,7 +464,7 @@
   </section>
 </main>
 <footer class="pied-app">
-  Elite Autos Signature · application conçue et éditée par <b>MR Digital Solutions</b> · © 2026 ·
+  <b>MyGarage Pro</b> · application conçue et éditée par <b>MR Digital Solutions</b> · © 2026 ·
   <button class="lien" id="btnMentions" type="button">Mentions légales et confidentialité</button>
 </footer>
 
@@ -524,6 +533,7 @@
     <button class="btn" id="mExporterV">🚗 Exporter le stock vers Excel<small>Crée un fichier .csv avec tous les véhicules, prix, frais et marges.</small></button>
     <button class="btn" id="mMentions">ℹ️ À propos et mentions légales<small>Éditeur, confidentialité des données, conditions d’utilisation.</small></button>
     <button class="btn" id="mSauvegarder">💾 Faire une sauvegarde<small>Télécharge une copie complète (clients, véhicules et historique). À faire régulièrement.</small></button>
+    <button class="btn" id="mAuto">📁 <span id="mAutoTitre">Sauvegarde automatique dans un dossier</span><small id="mAutoTexte">Choisissez un dossier (OneDrive, Google Drive, clé USB…) : l'appli y range une copie chaque jour, toute seule.</small></button>
     <button class="btn" id="mRestaurer">♻️ Restaurer une sauvegarde<small>Remplace la liste actuelle par celle d'un fichier de sauvegarde.</small></button>
     <button class="btn" id="mTest">🧪 <span id="mTestTitre">Mode test</span><small id="mTestTexte">Essayer l'appli avec des clients et des prix fictifs, sans toucher aux vrais clients.</small></button>
     <button class="btn" id="mTestReset" hidden>🔄 Recréer les clients de test<small>Efface les modifications faites en mode test et remet la liste de départ.</small></button>
@@ -562,7 +572,7 @@
         <label>Contrôle technique<input name="ct" type="date" title="Date du dernier contrôle technique"></label>
         <label>1re mise en circulation<input name="dateMEC" type="date" title="Date de première immatriculation (case B de la carte grise)"></label>
         <label>Paiement de l'achat
-          <select name="paiementAchat"><option value="">—</option><option>Virement</option><option>Chèque</option><option>Chèque de banque</option><option>Espèces</option></select>
+          <select name="paiementAchat"><option value="">—</option><option>Virement</option><option>Chèque</option><option>Chèque de banque</option><option>Espèces</option><option>Reprise (déduite de la vente)</option></select>
         </label>
         <label>N° du récépissé de déclaration d'achat (SIV)<input name="recepisseAchat" autocomplete="off" placeholder="si déclaré dans le SIV"></label>
         <label class="large">Lien de l'annonce (Leboncoin…)<input name="annonce" type="url" autocomplete="off" placeholder="https://www.leboncoin.fr/…"></label>
@@ -607,8 +617,27 @@
           <label>TVA
             <select name="regimeTVA"><option value="marge">TVA sur la marge (véhicule d'occasion)</option><option value="normal">TVA sur le prix total (20 %)</option></select>
           </label>
+          <label>Acompte versé (€)<input name="acompte" type="number" min="0" step="50" inputmode="numeric"></label>
+          <label>Date de l'acompte<input name="dateAcompte" type="date"></label>
+          <label>Paiement de l'acompte
+            <select name="paiementAcompte"><option value="">—</option><option>Virement</option><option>Chèque de banque</option><option>Chèque</option><option>Espèces</option><option>Carte bancaire</option></select>
+          </label>
+          <label>Véhicule repris au client<input name="repriseDesc" placeholder="ex. Renault Twingo AB-123-CD"></label>
+          <label>Valeur de reprise déduite (€)<input name="repriseMontant" type="number" min="0" step="100" inputmode="numeric"></label>
+          <label class="bouton-reprise"><span>&nbsp;</span><button type="button" class="btn" id="btnCreerReprise">🔁 Créer la fiche du véhicule repris</button></label>
         </div>
+        <div class="bilan" id="resteV"></div>
         <div class="bilan" id="bilanV"></div>
+      </fieldset>
+
+      <fieldset class="bloc" id="blocChecklist">
+        <legend>✅ Avant de remettre les clés <span class="note" id="etatChecklist"></span></legend>
+        <label class="case"><input type="checkbox" name="chkHistovec"> Certificat de situation administrative (HistoVec) de moins de 15 jours remis</label>
+        <label class="case"><input type="checkbox" name="chkCT"> Contrôle technique de moins de 6 mois remis</label>
+        <label class="case"><input type="checkbox" name="chkCarteGrise"> Carte grise barrée, datée et signée (« vendu le … à … h »)</label>
+        <label class="case"><input type="checkbox" name="chkCession"> Certificat de cession signé (ou code de cession SIV remis)</label>
+        <label class="case"><input type="checkbox" name="chkFacture"> Facture remise et paiement complet reçu</label>
+        <label class="case"><input type="checkbox" name="chkCles"> Double des clés, carnet d'entretien et notice remis</label>
       </fieldset>
 
       <label class="large">Notes<textarea name="notes" placeholder="État, options, historique d'entretien, défauts…"></textarea></label>
@@ -644,6 +673,14 @@
         <label>E-mail<input name="email" type="email"></label>
         <label class="large">IBAN (pour les virements, facultatif)<input name="iban"></label>
       </div>
+      <h3 style="margin:16px 0 4px;font-size:15px">🎨 Affichage en haut de l’appli</h3>
+      <p class="note" style="margin-top:0">Votre nom et votre logo s’affichent en haut de l’écran ; le logo figure aussi sur les bons de commande et les factures.</p>
+      <div class="grille">
+        <label>Nom affiché (ligne 1)<input name="enseigne" placeholder="ex. Elite Autos (sinon : le nom de la société)"></label>
+        <label>Slogan (ligne 2, facultatif)<input name="slogan" placeholder="ex. Signature, Véhicules d’occasion…"></label>
+        <label class="large">Logo (image PNG ou JPG)<input type="file" id="fichierLogo" accept="image/*"></label>
+      </div>
+      <div class="apercu-logo" id="apercuLogo"></div>
     </div>
     <div class="d-pied"><span class="espace"></span><button class="btn" value="annuler" formnovalidate>Annuler</button><button class="btn primaire" value="ok">Enregistrer</button></div>
   </form>
@@ -701,7 +738,7 @@
   <div class="d-corps confidentialite">
     <h3>Éditeur</h3>
     <p><b>MR Digital Solutions</b> (SIREN 834 059 453)<br>Contact : <a href="mailto:mrdigitalsolutions.pro@gmail.com">mrdigitalsolutions.pro@gmail.com</a></p>
-    <p>Application <b>Elite Autos Signature</b> – gestion des clients, du stock de véhicules, des documents et de la comptabilité du garage.</p>
+    <p>Application <b>MyGarage Pro</b> – gestion des clients, du stock de véhicules, des documents et de la comptabilité du garage.</p>
     <h3>Hébergement</h3>
     <p>Lorsque l’application est utilisée en ligne, ses fichiers (pages et code, sans aucune donnée client) sont hébergés par GitHub Pages – GitHub, Inc., 88 Colin P. Kelly Jr. Street, San Francisco, CA 94107, États-Unis.</p>
     <h3>Données et confidentialité</h3>

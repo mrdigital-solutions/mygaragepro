@@ -177,8 +177,15 @@ function rendreVehicules() {
 /* ---------- Fiche véhicule ---------- */
 const CHAMPS_V = ['marque', 'modele', 'version', 'annee', 'km', 'immat', 'vin', 'energie', 'boite', 'couleur', 'provenance', 'statut',
   'dateAchat', 'ct', 'dateMEC', 'paiementAchat', 'annonce', 'prixAchat', 'prixVente', 'vendeurId', 'acheteurId', 'prixVendu', 'dateVente',
-  'paiementVente', 'regimeTVA', 'notes', 'recepisseAchat', 'codeCession'];
+  'paiementVente', 'regimeTVA', 'notes', 'recepisseAchat', 'codeCession', 'acompte', 'dateAcompte', 'paiementAcompte', 'repriseDesc', 'repriseMontant'];
 const CASES_V = ['deposeLumineux', 'deposeTaximetre', 'deposeTerminal', 'deposeMarquage', 'batterieControlee'];
+const CHECKLIST_V = [['chkHistovec', 'Certificat de situation administrative (HistoVec)'], ['chkCT', 'Contrôle technique de moins de 6 mois'],
+  ['chkCarteGrise', 'Carte grise barrée et signée'], ['chkCession', 'Certificat ou code de cession'], ['chkFacture', 'Facture et paiement complet'], ['chkCles', 'Double des clés et carnet']];
+CASES_V.push(...CHECKLIST_V.map(([k]) => k));
+const checklistManquante = (v) => CHECKLIST_V.filter(([k]) => !v[k]).map(([, l]) => l);
+/* Prix final - reprise - acompte = ce que l'acheteur doit encore régler */
+const prixFinalV = (v) => nombre(v.prixVendu) || nombre(v.prixVente);
+const resteAPayer = (v) => prixFinalV(v) - nombre(v.repriseMontant) - nombre(v.acompte);
 
 function remplirChoixClients(select, typeConseille) {
   const tri = clients.slice().sort((a, b) => sansAccent(a.nom + a.prenom).localeCompare(sansAccent(b.nom + b.prenom)));
@@ -230,10 +237,19 @@ function majFormulaireV() {
   $('#caseBatterie').hidden = !/hybride|electrique/i.test(sansAccent(f.elements.energie.value));
   $('#blocVente').hidden = !['reserve', 'vendu'].includes(f.elements.statut.value);
   for (const k of ['prixVendu', 'dateVente', 'paiementVente', 'codeCession']) f.elements[k].closest('label').hidden = f.elements.statut.value !== 'vendu';
+  $('#blocChecklist').hidden = $('#blocVente').hidden;
+  $('#btnCreerReprise').closest('label').hidden = !f.elements.repriseDesc.value.trim() || !nombre(f.elements.repriseMontant.value);
   f.elements.acheteurId.closest('label').firstChild.textContent = f.elements.statut.value === 'vendu' ? 'Vendu à (client)' : 'Réservé par (client)';
   // Bilan en direct
   const v = { ...lireFormulaireV(), id: enEditionV };
   const marge = margeVehicule(v);
+  const manque = checklistManquante(v);
+  $('#etatChecklist').textContent = manque.length ? `– ${CHECKLIST_V.length - manque.length}/${CHECKLIST_V.length} fait` : '– tout est prêt 👍';
+  $('#resteV').hidden = $('#blocVente').hidden || !(nombre(v.repriseMontant) || nombre(v.acompte));
+  $('#resteV').innerHTML = `<span>Prix : <b>${prixFr(prixFinalV(v))}</b></span>`
+    + (nombre(v.repriseMontant) ? `<span>Reprise déduite : <b>− ${prixFr(nombre(v.repriseMontant))}</b></span>` : '')
+    + (nombre(v.acompte) ? `<span>Acompte reçu : <b>− ${prixFr(nombre(v.acompte))}</b></span>` : '')
+    + `<span>Reste à payer : <b>${prixFr(resteAPayer(v))}</b></span>`;
   $('#bilanV').innerHTML = `<span>Coût de revient : <b>${prixFr(coutRevient(v))}</b></span>`
     + `<span>Frais : <b>${prixFr(totalFrais(v))}</b></span>`
     + (fraisDeplacement(v) ? `<span>Notes de frais : <b>${prixFr(fraisDeplacement(v))}</b></span>` : '')
@@ -244,7 +260,7 @@ function lireFormulaireV() {
   const f = $('#formVehicule');
   const v = {};
   for (const k of CHAMPS_V) v[k] = f.elements[k].value.trim();
-  for (const k of ['annee', 'km', 'prixAchat', 'prixVente', 'prixVendu']) v[k] = v[k] === '' ? '' : Number(v[k]);
+  for (const k of ['annee', 'km', 'prixAchat', 'prixVente', 'prixVendu', 'acompte', 'repriseMontant']) v[k] = v[k] === '' ? '' : Number(v[k]);
   v.immat = v.immat.toUpperCase();
   v.vin = v.vin.toUpperCase();
   for (const k of CASES_V) v[k] = f.elements[k].checked;
@@ -325,6 +341,25 @@ $('#dlgVehicule').addEventListener('close', () => {
     toast('Véhicule ajouté');
   }
   enregistrerVehicules();
+});
+
+/* Reprise : crée la fiche du véhicule repris (acheté au client, payé par déduction) */
+$('#btnCreerReprise').addEventListener('click', () => {
+  const v = lireFormulaireV();
+  const deja = enEditionV && vehicules.find((x) => x.id === enEditionV)?.repriseId;
+  if (deja && vehicules.some((x) => x.id === deja)) { alert('La fiche du véhicule repris existe déjà.'); return; }
+  const desc = v.repriseDesc;
+  const immat = (desc.match(/\b[A-Z]{2}-?[0-9]{3}-?[A-Z]{2}\b/i) || [''])[0].toUpperCase();
+  const mots = desc.replace(immat, '').replace(immat.replace(/-/g, ''), '').trim().split(/\s+/);
+  const id = idNouveau();
+  vehicules.push({ id, creeLe: new Date().toISOString(), marque: mots[0] || 'Véhicule', modele: mots.slice(1).join(' '), immat, provenance: 'reprise', statut: 'preparation',
+    dateAchat: v.dateVente || aujourdhui(), prixAchat: nombre(v.repriseMontant), paiementAchat: 'Reprise (déduite de la vente)', vendeurId: v.acheteurId, regimeTVA: 'marge', frais: [],
+    notes: `Repris lors de la vente de ${titreVehicule(v)}.` });
+  const actuel = enEditionV && vehicules.find((x) => x.id === enEditionV);
+  if (actuel) actuel.repriseId = id;
+  enregistrerVehicules();
+  toast('Fiche du véhicule repris créée (onglet Véhicules, « En préparation »). Complétez le VIN et les papiers.');
+  $('#btnCreerReprise').closest('label').hidden = true;
 });
 
 $('#btnSupprimerV').addEventListener('click', () => {

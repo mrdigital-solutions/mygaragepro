@@ -1,7 +1,7 @@
 {
-  "name": "Elite Autos Signature – Clients",
-  "short_name": "EAS Clients",
-  "description": "Fichier clients d'Elite Autos Signature : recherche, appel en un clic, rappels.",
+  "name": "MyGarage Pro",
+  "short_name": "MyGarage Pro",
+  "description": "MyGarage Pro – la gestion complète du garage : clients, stock, documents, livre de police et compta.",
   "lang": "fr",
   "start_url": "./",
   "scope": "./",

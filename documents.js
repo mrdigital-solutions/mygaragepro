@@ -10,7 +10,7 @@ let societe = (() => { try { return JSON.parse(localStorage.getItem(CLE_SOCIETE)
 if (MODE_TEST && !societe.nom) {
   societe = { nom: 'Elite Autos Signature', forme: 'SAS (exemple)', adresse: '1 rue de l’Exemple', cp: '69000', ville: 'Lyon',
     siret: '000 000 000 00000 (exemple)', rcs: 'RCS Lyon (exemple)', tva: 'FR00000000000 (exemple)', capital: '1 000 € (exemple)',
-    tel: '04 00 00 00 00', email: 'contact@exemple.fr', iban: '' };
+    tel: '04 00 00 00 00', email: 'contact@exemple.fr', iban: '', enseigne: 'Elite Autos', slogan: 'Signature' };
   localStorage.setItem(CLE_SOCIETE, JSON.stringify(societe));
 }
 
@@ -37,7 +37,7 @@ const prixDoc = (n) => (n || n === 0 ? Number(n).toLocaleString('fr-FR', { minim
 function enteteSociete(titre, meta) {
   const s = societe;
   return `<div class="entete">
-    <div class="soc"><b>${val(s.nom)}</b>${s.forme ? ` – ${esc(s.forme)}` : ''}<br>
+    <div class="soc">${s.logo ? `<img class="logo-doc" src="${s.logo}" alt="">` : ''}<b>${val(s.nom)}</b>${s.forme ? ` – ${esc(s.forme)}` : ''}<br>
       ${val(adresseComplete(s))}<br>
       ${s.tel ? `Tél. ${esc(s.tel)}` : ''}${s.email ? ` · ${esc(s.email)}` : ''}<br>
       SIRET ${val(s.siret)}${s.rcs ? ` · ${esc(s.rcs)}` : ''}</div>
@@ -70,7 +70,7 @@ function blocPersonne(titre, c) {
 }
 
 /* ---------- Les documents ---------- */
-const EDITE_PAR = '<p class="edite-par">Édité avec Elite Autos Signature · © 2026 MR Digital Solutions</p>';
+const EDITE_PAR = '<p class="edite-par">Édité avec MyGarage Pro · © 2026 MR Digital Solutions</p>';
 function docCommande(v) {
   const a = client(v.acheteurId);
   const prix = nombre(v.prixVendu) || nombre(v.prixVente);
@@ -82,8 +82,9 @@ function docCommande(v) {
     <h2>Prix et règlement</h2>
     <table>
       <tr><th style="width:40%">Prix de vente TTC</th><td><b>${prix ? prixDoc(prix) : val('')}</b></td></tr>
-      <tr><th>Acompte versé à la commande</th><td>…………………… €</td></tr>
-      <tr><th>Reste à payer à la livraison</th><td>…………………… €</td></tr>
+      ${nombre(v.repriseMontant) ? `<tr><th>Reprise de votre véhicule${v.repriseDesc ? ` (${esc(v.repriseDesc)})` : ''}</th><td>− ${prixDoc(nombre(v.repriseMontant))}</td></tr>` : ''}
+      <tr><th>Acompte versé à la commande</th><td>${nombre(v.acompte) ? `${prixDoc(nombre(v.acompte))}${v.paiementAcompte ? ` (${esc(v.paiementAcompte)})` : ''}${v.dateAcompte ? ` le ${esc(dateFr(v.dateAcompte))}` : ''}` : '…………………… €'}</td></tr>
+      <tr><th>Reste à payer à la livraison</th><td>${prix && (nombre(v.acompte) || nombre(v.repriseMontant)) ? `<b>${prixDoc(resteAPayer(v))}</b>` : '…………………… €'}</td></tr>
       <tr><th>Mode de règlement</th><td>${val(v.paiementVente)}</td></tr>
       <tr><th>Date de livraison prévue</th><td>…… / …… / ……………</td></tr>
     </table>
@@ -109,7 +110,13 @@ function docFacture(v) {
         <tr><th>TVA 20 %</th><td class="droite">${prixDoc(prix - ht)}</td></tr>
         <tr class="total"><td>Total TTC</td><td class="droite">${prixDoc(prix)}</td></tr>`
       : `<tr class="total"><td style="width:60%">Prix de vente TTC</td><td class="droite">${prix ? prixDoc(prix) : val('')}</td></tr>`}
-      <tr><th>Mode de règlement</th><td>${val(v.paiementVente)}</td></tr>
+    </table>
+    <h2>Règlement</h2>
+    <table>
+      ${nombre(v.repriseMontant) ? `<tr><th style="width:60%">Reprise de votre véhicule${v.repriseDesc ? ` (${esc(v.repriseDesc)})` : ''}, déduite</th><td class="droite">− ${prixDoc(nombre(v.repriseMontant))}</td></tr>` : ''}
+      ${nombre(v.acompte) ? `<tr><th style="width:60%">Acompte reçu${v.dateAcompte ? ` le ${esc(dateFr(v.dateAcompte))}` : ''}${v.paiementAcompte ? ` (${esc(v.paiementAcompte)})` : ''}</th><td class="droite">− ${prixDoc(nombre(v.acompte))}</td></tr>` : ''}
+      ${nombre(v.repriseMontant) || nombre(v.acompte) ? `<tr class="total"><td>${v.statut === 'vendu' ? 'Solde réglé' : 'Reste à payer'}</td><td class="droite">${prixDoc(resteAPayer(v))}</td></tr>` : ''}
+      <tr><th style="width:60%">Mode de règlement${nombre(v.repriseMontant) || nombre(v.acompte) ? ' du solde' : ''}</th><td>${val(v.paiementVente)}</td></tr>
       <tr><th>Statut</th><td>${v.statut === 'vendu' ? 'Payée' : 'À régler'}</td></tr>
     </table>
     ${normal ? '' : '<p><b>Régime particulier – Biens d’occasion</b> (TVA sur la marge). La TVA n’est pas mentionnée sur cette facture.</p>'}
@@ -360,6 +367,7 @@ function alertesVente(v) {
   if (!v.dateMEC) m.push('Date de 1re mise en circulation');
   if (!(v.prixVendu || v.prixVente)) m.push('Prix de vente');
   if (!societe.nom || !societe.siret || !societe.adresse) m.push('Informations de votre société (bloc « Ma société »)');
+  if (['reserve', 'vendu'].includes(v.statut)) checklistManquante(v).forEach((l) => m.push(`À remettre à l’acheteur : ${l} (fiche du véhicule, « Avant de remettre les clés »)`));
   return m.length ? `<div class="alerte-doc">À compléter pour des documents complets :<ul>${m.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>` : '';
 }
 
@@ -410,7 +418,10 @@ function rendrePolice() {
 $('#vueDocuments').addEventListener('click', (e) => {
   if (e.target.closest('#modifierSociete')) {
     const f = $('#formSociete');
-    for (const k of ['nom', 'forme', 'adresse', 'cp', 'ville', 'siret', 'rcs', 'tva', 'capital', 'tel', 'email', 'iban']) f.elements[k].value = societe[k] || '';
+    for (const k of CHAMPS_SOCIETE) f.elements[k].value = societe[k] || '';
+    logoEnCours = societe.logo || '';
+    $('#fichierLogo').value = '';
+    apercuLogo();
     $('#dlgSociete').showModal();
     return;
   }
@@ -459,8 +470,48 @@ $('#excelPolice').addEventListener('click', () => {
 $('#dlgSociete').addEventListener('close', () => {
   if ($('#dlgSociete').returnValue !== 'ok') return;
   const f = $('#formSociete');
-  for (const k of ['nom', 'forme', 'adresse', 'cp', 'ville', 'siret', 'rcs', 'tva', 'capital', 'tel', 'email', 'iban']) societe[k] = f.elements[k].value.trim();
-  localStorage.setItem(CLE_SOCIETE, JSON.stringify(societe));
+  for (const k of CHAMPS_SOCIETE) societe[k] = f.elements[k].value.trim();
+  societe.logo = logoEnCours;
+  try { localStorage.setItem(CLE_SOCIETE, JSON.stringify(societe)); } catch { alert('Le logo est trop lourd : choisissez une image plus petite.'); }
+  majEntete();
   toast('Informations de la société enregistrées');
   rendreDocuments();
 });
+
+/* ---------- Personnalisation : nom et logo du garage en haut de l'appli (MyGarage Pro) ---------- */
+const CHAMPS_SOCIETE = ['nom', 'forme', 'adresse', 'cp', 'ville', 'siret', 'rcs', 'tva', 'capital', 'tel', 'email', 'iban', 'enseigne', 'slogan'];
+const PRODUIT = 'MyGarage Pro';
+let logoEnCours = '';
+function majEntete() {
+  const l1 = (societe.enseigne || societe.nom || PRODUIT).toUpperCase();
+  const l2 = (societe.enseigne || societe.nom) ? (societe.slogan || '').toUpperCase() : 'GESTION DU GARAGE';
+  $('#ligne1').textContent = l1;
+  $('#ligne1').className = 'elite' + (l1.length > 20 ? ' tres-long' : l1.length > 13 ? ' long' : '');
+  $('#ligne2').textContent = l2;
+  $('#ligne2').hidden = !l2;
+  $('#imgLogo').src = societe.logo || 'voiture.png';
+  $('#imgLogo').classList.toggle('perso', !!societe.logo);
+  const nom = societe.enseigne || societe.nom;
+  $('#logoApp').title = nom ? `${nom} – ${PRODUIT}` : PRODUIT;
+  document.title = (MODE_TEST ? '🧪 TEST – ' : '') + (nom ? `${nom} – ${PRODUIT}` : PRODUIT);
+}
+function apercuLogo() {
+  $('#apercuLogo').innerHTML = logoEnCours ? `<img src="${logoEnCours}" alt="Logo"><button type="button" class="btn" id="retirerLogo">Retirer le logo</button>` : '';
+}
+$('#fichierLogo').addEventListener('change', (e) => {
+  const f = e.target.files[0];
+  if (!f) return;
+  const img = new Image();
+  img.onload = () => {
+    // Réduit le logo (400 px de large au plus) pour ne pas alourdir les sauvegardes
+    const k = Math.min(1, 400 / img.width, 200 / img.height);
+    const c = Object.assign(document.createElement('canvas'), { width: Math.round(img.width * k), height: Math.round(img.height * k) });
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    logoEnCours = c.toDataURL('image/png');
+    URL.revokeObjectURL(img.src);
+    apercuLogo();
+  };
+  img.src = URL.createObjectURL(f);
+});
+$('#apercuLogo').addEventListener('click', (e) => { if (e.target.id === 'retirerLogo') { logoEnCours = ''; $('#fichierLogo').value = ''; apercuLogo(); } });
+majEntete();

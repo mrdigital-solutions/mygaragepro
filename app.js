@@ -324,12 +324,82 @@ function telecharger(nom, contenu, type) {
   setTimeout(() => URL.revokeObjectURL(url), 2000);
 }
 
-$('#mSauvegarder').addEventListener('click', () => {
-  telecharger(`sauvegarde-clients-${aujourdhui()}.json`, JSON.stringify({ application: 'elite-autos-clients', version: 3, date: new Date().toISOString(), clients, vehicules, depenses, societe, compteurs: compteurs() }, null, 1), 'application/json');
-  localStorage.setItem(CLE + '-derniere-sauvegarde', new Date().toISOString());
-  $('#dlgMenu').close();
-  toast('Sauvegarde téléchargée');
-});
+/* ---------- Sauvegardes ---------- */
+const JOURS_RAPPEL_SAUVEGARDE = 7;
+const contenuSauvegarde = () => JSON.stringify({ application: 'elite-autos-clients', version: 3, date: new Date().toISOString(), clients, vehicules, depenses, societe, compteurs: compteurs() }, null, 1);
+const nomSauvegarde = () => `${MODE_TEST ? 'TEST-' : ''}sauvegarde-garage-${aujourdhui()}.json`;
+const noterSauvegarde = () => localStorage.setItem(CLE + '-derniere-sauvegarde', new Date().toISOString());
+
+function sauvegarderMaintenant() {
+  telecharger(nomSauvegarde(), contenuSauvegarde(), 'application/json');
+  noterSauvegarde();
+  majBandeauSauvegarde();
+  toast('Sauvegarde téléchargée (dossier Téléchargements)');
+}
+$('#mSauvegarder').addEventListener('click', () => { $('#dlgMenu').close(); sauvegarderMaintenant(); });
+$('#sauvMaintenant').addEventListener('click', sauvegarderMaintenant);
+
+/* Sauvegarde automatique : le dossier choisi est mémorisé (IndexedDB) et l'appli y écrit
+   un fichier par jour, mis à jour dès que les données changent. Chrome / Edge uniquement. */
+const AUTO_DISPO = 'showDirectoryPicker' in window;
+let dossierAuto = null, autoActive = false, dernierEcrit = '';
+function baseAuto() {
+  return new Promise((ok, ko) => { const r = indexedDB.open('eas-sauvegarde-auto', 1); r.onupgradeneeded = () => r.result.createObjectStore('h'); r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error); });
+}
+async function memoAuto(valeur) {
+  const db = await baseAuto();
+  return new Promise((ok) => { const t = db.transaction('h', 'readwrite'); valeur === undefined ? t.objectStore('h').get(CLE).onsuccess = (e) => ok(e.target.result) : (t.objectStore('h').put(valeur, CLE), t.oncomplete = () => ok(valeur)); });
+}
+async function ecrireAuto(forcer = false) {
+  if (!dossierAuto || !autoActive) return;
+  const contenu = contenuSauvegarde();
+  const sansDate = contenu.replace(/"date": "[^"]*"/, '');
+  if (!forcer && sansDate === dernierEcrit) return;
+  try {
+    const f = await dossierAuto.getFileHandle(nomSauvegarde(), { create: true });
+    const w = await f.createWritable(); await w.write(contenu); await w.close();
+    dernierEcrit = sansDate; noterSauvegarde(); majBandeauSauvegarde();
+  } catch (e) { autoActive = false; majBandeauSauvegarde(); }
+}
+async function activerAuto(choisir) {
+  try {
+    if (choisir || !dossierAuto) { dossierAuto = await window.showDirectoryPicker({ id: 'sauvegarde-garage', mode: 'readwrite' }); await memoAuto(dossierAuto); }
+    autoActive = (await dossierAuto.requestPermission({ mode: 'readwrite' })) === 'granted';
+    if (autoActive) { await ecrireAuto(true); toast(`Sauvegarde automatique activée dans « ${dossierAuto.name} »`); }
+  } catch { /* fenêtre fermée */ }
+  majBandeauSauvegarde();
+}
+$('#mAuto').addEventListener('click', () => { $('#dlgMenu').close(); activerAuto(true); });
+$('#sauvAuto').addEventListener('click', () => activerAuto(false));
+
+function majBandeauSauvegarde() {
+  const derniere = localStorage.getItem(CLE + '-derniere-sauvegarde');
+  const jours = derniere ? Math.floor((Date.now() - new Date(derniere)) / 86400000) : null;
+  const vide = !clients.length && !vehicules.length;
+  let texte = '';
+  if (dossierAuto && !autoActive) texte = `⚠️ Sauvegarde automatique en pause : cliquez pour la réactiver (dossier « ${dossierAuto.name} »).`;
+  else if (!autoActive && !vide && (jours === null || jours >= JOURS_RAPPEL_SAUVEGARDE))
+    texte = jours === null ? '⚠️ Aucune sauvegarde : si l’ordinateur tombe en panne, tout est perdu.' : `⚠️ Dernière sauvegarde il y a ${jours} jours.`;
+  $('#bandeauSauv').hidden = !texte;
+  $('#texteSauv').textContent = texte;
+  $('#sauvAuto').hidden = !AUTO_DISPO;
+  $('#sauvAuto').textContent = dossierAuto ? '▶️ Réactiver' : '📁 Sauvegarde automatique';
+  $('#mAuto').hidden = !AUTO_DISPO;
+  $('#mAutoTitre').textContent = autoActive ? `Sauvegarde automatique : active (« ${dossierAuto.name} »)` : 'Sauvegarde automatique dans un dossier';
+  if (autoActive) $('#mAutoTexte').textContent = 'Une copie par jour est rangée dans ce dossier. Cliquez pour choisir un autre dossier.';
+}
+(async () => {
+  if (AUTO_DISPO) {
+    try {
+      dossierAuto = (await memoAuto()) || null;
+      if (dossierAuto) autoActive = (await dossierAuto.queryPermission({ mode: 'readwrite' })) === 'granted';
+    } catch { dossierAuto = null; }
+  }
+  majBandeauSauvegarde();
+  ecrireAuto();
+})();
+setInterval(() => ecrireAuto(), 60000);
+document.addEventListener('visibilitychange', () => { if (document.hidden) ecrireAuto(); });
 
 $('#fichierRestaurer').addEventListener('change', async (e) => {
   const f = e.target.files[0]; e.target.value = '';
@@ -345,6 +415,8 @@ $('#fichierRestaurer').addEventListener('change', async (e) => {
     if (d.societe) { societe = d.societe; localStorage.setItem(CLE_SOCIETE, JSON.stringify(societe)); }
     if (d.compteurs) localStorage.setItem(CLE_COMPTEURS, JSON.stringify(d.compteurs));
     enregistrer();
+    if (typeof majEntete === 'function') majEntete();
+    majBandeauSauvegarde();
     toast('Sauvegarde restaurée');
   } catch { alert("Ce fichier n'est pas une sauvegarde valide."); }
 });

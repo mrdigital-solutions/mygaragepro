@@ -75,7 +75,8 @@ function piecesManquantes(d) {
   for (const v of d.ventes) {
     if (!v.factureNo) m.push({ v, txt: `${titreVehicule(v)} vendu le ${dateFr(v.dateVente)} : facture de vente pas encore éditée (onglet Documents)` });
     if (!v.paiementVente) m.push({ v, txt: `${titreVehicule(v)} : mode de règlement de la vente non indiqué` });
-    if (v.paiementVente === 'Espèces' && prixVenteFinal(v) > SEUIL_ESPECES) m.push({ v, txt: `${titreVehicule(v)} : vente payée en espèces au-delà de ${SEUIL_ESPECES} € (plafond légal pour un particulier résidant en France)`, grave: true });
+    const especes = (v.paiementVente === 'Espèces' ? prixVenteFinal(v) - nombre(v.repriseMontant) - nombre(v.acompte) : 0) + (v.paiementAcompte === 'Espèces' ? nombre(v.acompte) : 0);
+    if (especes > SEUIL_ESPECES) m.push({ v, txt: `${titreVehicule(v)} : vente payée en espèces au-delà de ${SEUIL_ESPECES} € (plafond légal pour un particulier résidant en France)`, grave: true });
     if (!client(v.acheteurId)) m.push({ v, txt: `${titreVehicule(v)} : acheteur non indiqué` });
   }
   for (const v of d.achats) {
@@ -94,7 +95,12 @@ function piecesManquantes(d) {
 function reglements(d) {
   const t = {};
   const ajout = (mode, sens, montant) => { const k = mode || 'Non indiqué'; t[k] = t[k] || { entree: 0, sortie: 0 }; t[k][sens] += montant; };
-  d.ventes.forEach((v) => ajout(v.paiementVente, 'entree', prixVenteFinal(v)));
+  d.ventes.forEach((v) => {
+    const reprise = nombre(v.repriseMontant), acompte = nombre(v.acompte);
+    if (reprise) ajout('Reprise (déduite de la vente)', 'entree', reprise);
+    if (acompte) ajout(v.paiementAcompte || 'Acompte (mode non indiqué)', 'entree', acompte);
+    ajout(v.paiementVente, 'entree', prixVenteFinal(v) - reprise - acompte);
+  });
   d.achats.forEach((v) => ajout(v.paiementAchat, 'sortie', nombre(v.prixAchat)));
   d.deps.forEach((x) => ajout(libellePaiement(x.paiement), 'sortie', nombre(x.montant)));
   return t;

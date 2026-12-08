@@ -53,8 +53,8 @@ function rendreAujourdhui() {
   // 2. Réservations en cours
   const reserves = vehicules.filter((v) => v.statut === 'reserve');
   const htmlReserves = reserves.map((v) => ligneVehicule(v,
-    `${infosV(v)} · Prix <b>${prixFr(v.prixVente || 0)}</b>${v.acheteurId ? ` · Réservé par ${esc(nomClient(v.acheteurId))}` : ''}${v.notes ? ` · ${esc(v.notes)}` : ''}`,
-    v.acheteurId ? '' : 'Client de la réservation non indiqué',
+    `${infosV(v)} · Prix <b>${prixFr(v.prixVente || 0)}</b>${v.acheteurId ? ` · Réservé par ${esc(nomClient(v.acheteurId))}` : ''}${nombre(v.acompte) ? ` · Acompte ${prixFr(nombre(v.acompte))}` : ''}${nombre(v.acompte) || nombre(v.repriseMontant) ? ` · Reste <b>${prixFr(resteAPayer(v))}</b>` : ''}${v.notes ? ` · ${esc(v.notes)}` : ''}`,
+    v.acheteurId ? (checklistManquante(v).length ? `Papiers à préparer : ${checklistManquante(v).join(', ')}` : '') : 'Client de la réservation non indiqué',
     v.acheteurId ? boutonAppelClient(v.acheteurId, `réservation ${titreVehicule(v)}`) : '')).join('');
 
   // 3. À préparer : véhicules en préparation ou dépose taxi pas terminée
