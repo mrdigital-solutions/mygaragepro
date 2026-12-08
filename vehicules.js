@@ -244,7 +244,10 @@ function majFormulaireV() {
   const v = { ...lireFormulaireV(), id: enEditionV };
   const marge = margeVehicule(v);
   const manque = checklistManquante(v);
-  $('#etatChecklist').textContent = manque.length ? `– ${CHECKLIST_V.length - manque.length}/${CHECKLIST_V.length} fait` : '– tout est prêt 👍';
+  const venduIncomplet = f.elements.statut.value === 'vendu' && manque.length > 0;
+  $('#etatChecklist').textContent = manque.length ? `– ${CHECKLIST_V.length - manque.length}/${CHECKLIST_V.length} fait${venduIncomplet ? ' · voiture vendue : papiers manquants !' : ''}` : '– tout est prêt 👍';
+  $('#etatChecklist').classList.toggle('rouge', venduIncomplet);
+  $('#blocChecklist').classList.toggle('alerte-rouge', venduIncomplet);
   $('#resteV').hidden = $('#blocVente').hidden || !(nombre(v.repriseMontant) || nombre(v.acompte));
   $('#resteV').innerHTML = `<span>Prix : <b>${prixFr(prixFinalV(v))}</b></span>`
     + (nombre(v.repriseMontant) ? `<span>Reprise déduite : <b>− ${prixFr(nombre(v.repriseMontant))}</b></span>` : '')

@@ -9,6 +9,12 @@ function ajouterMois(iso, mois) {
   d.setMonth(d.getMonth() + mois);
   return d.toISOString().slice(0, 10);
 }
+const JOURS_PAPIERS_VENDU = 30; // une vente plus ancienne ne remonte plus dans « Aujourd'hui »
+function ajouterJours(iso, jours) {
+  const d = new Date(iso + 'T12:00:00');
+  d.setDate(d.getDate() + jours);
+  return d.toISOString().slice(0, 10);
+}
 function ecartJours(isoA, isoB) {
   return Math.round((new Date(isoB + 'T12:00:00') - new Date(isoA + 'T12:00:00')) / 86400000);
 }
@@ -22,11 +28,11 @@ function boutonAppelClient(id, contexte) {
   return `<a class="appel" href="tel:${esc(intl)}" data-appel-client="${c.id}" data-contexte="${esc(contexte)}" title="Appeler ${esc(c.nom)}">📞 <span class="b-txt"><small>${esc((c.nom || '').toUpperCase())} ${esc(c.prenom || '')}</small>${esc(telLisible(c.tel))}</span></a>`;
 }
 
-function ligneVehicule(v, detail, alerte = '', boutons = '') {
+function ligneVehicule(v, detail, alerte = '', boutons = '', alerteRouge = false) {
   return `<div class="ligne-v" data-id="${v.id}">
     <span class="quoi"><b data-ouvrir-v="${v.id}">${esc(titreVehicule(v))}</b> <span class="badge s-${v.statut}">${STATUTS[v.statut]}</span>
       ${v.provenance && v.provenance !== 'particulier' ? `<span class="badge b-prov">${PROVENANCES[v.provenance]}</span>` : ''}
-      <small>${detail}</small>${alerte ? `<span class="alerte-v">${alerte}</span>` : ''}</span>
+      <small>${detail}</small>${alerte ? `<span class="alerte-v${alerteRouge ? ' rouge' : ''}">${alerte}</span>` : ''}</span>
     ${boutons}
     <button class="btn" data-ouvrir-v="${v.id}" title="Ouvrir la fiche">✏️</button>
   </div>`;
@@ -56,6 +62,23 @@ function rendreAujourdhui() {
     `${infosV(v)} · Prix <b>${prixFr(v.prixVente || 0)}</b>${v.acheteurId ? ` · Réservé par ${esc(nomClient(v.acheteurId))}` : ''}${nombre(v.acompte) ? ` · Acompte ${prixFr(nombre(v.acompte))}` : ''}${nombre(v.acompte) || nombre(v.repriseMontant) ? ` · Reste <b>${prixFr(resteAPayer(v))}</b>` : ''}${v.notes ? ` · ${esc(v.notes)}` : ''}`,
     v.acheteurId ? (checklistManquante(v).length ? `Papiers à préparer : ${checklistManquante(v).join(', ')}` : '') : 'Client de la réservation non indiqué',
     v.acheteurId ? boutonAppelClient(v.acheteurId, `réservation ${titreVehicule(v)}`) : '')).join('');
+
+  // 2 bis. Ventes conclues dont les papiers ne sont pas complets (ventes des 30 derniers jours)
+  const vendusIncomplets = vehicules.filter((v) => v.statut === 'vendu' && checklistManquante(v).length
+    && (!v.dateVente || ecartJours(v.dateVente, auj) <= JOURS_PAPIERS_VENDU));
+  const htmlVendusIncomplets = vendusIncomplets.map((v) => {
+    const manque = checklistManquante(v);
+    let cession = '';
+    if (!v.chkCession && v.dateVente) {
+      const limite = ajouterJours(v.dateVente, 15);
+      const reste = ecartJours(auj, limite);
+      cession = reste >= 0 ? ` · Déclaration de cession à faire avant le ${dateFr(limite)} (encore ${reste} j)` : ` · Déclaration de cession en retard (limite le ${dateFr(limite)})`;
+    }
+    return ligneVehicule(v,
+      `${infosV(v)}${v.dateVente ? ` · Vendu le ${dateFr(v.dateVente)}` : ''}${v.acheteurId ? ` à ${esc(nomClient(v.acheteurId))}` : ''}`,
+      `Papiers manquants : ${manque.join(', ')}${cession}`,
+      v.acheteurId ? boutonAppelClient(v.acheteurId, `papiers ${titreVehicule(v)}`) : '', true);
+  }).join('');
 
   // 3. À préparer : véhicules en préparation ou dépose taxi pas terminée
   const preparer = [];
@@ -106,12 +129,13 @@ function rendreAujourdhui() {
     v.vendeurId ? boutonAppelClient(v.vendeurId, `achat ${titreVehicule(v)}`) : '')).join('');
 
   // En-tête du jour
-  const total = rappels.length + reserves.length + preparer.length + ct.length + dormants.length + achats.length;
+  const total = rappels.length + vendusIncomplets.length + reserves.length + preparer.length + ct.length + dormants.length + achats.length;
   const dateLongue = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
   $('#titreJour').innerHTML = `Bonjour 👋 <small>${dateLongue.charAt(0).toUpperCase() + dateLongue.slice(1)} · ${total ? `${total} point${total > 1 ? 's' : ''} à voir aujourd'hui` : 'rien d\'urgent aujourd\'hui'}</small>`;
 
   $('#jour').innerHTML = [
     section('🔔', 'Clients à rappeler', 'Appelez, puis cliquez sur « ✓ Fait » ou « 📅 Reporter ».', rappels.length, htmlRappels, 'Aucun rappel prévu aujourd\'hui.', 't-or'),
+    ...(vendusIncomplets.length ? [section('🚨', 'Vendus : papiers manquants', 'La voiture est vendue mais des papiers ne sont pas cochés. À régler tout de suite : sans cession déclarée, les amendes de l’acheteur peuvent arriver au garage.', vendusIncomplets.length, `<div class="lignes">${htmlVendusIncomplets}</div>`, '', 't-rouge')] : []),
     section('🤝', 'Réservations en cours', 'Véhicules réservés : relancer le client pour finaliser la vente.', reserves.length, `<div class="lignes">${htmlReserves}</div>`, 'Aucune réservation en cours.', 't-vert'),
     section('🔧', 'À préparer', 'Ce qu\'il reste à faire avant de mettre en vente.', preparer.length, `<div class="lignes">${htmlPreparer}</div>`, 'Aucun véhicule à préparer.', 't-orange'),
     section('📋', 'Contrôle technique', `Véhicules de plus de 4 ans : le CT doit avoir moins de ${MOIS_VALIDITE_CT} mois le jour de la vente.`, ct.length, `<div class="lignes">${htmlCt}</div>`, 'Tous les contrôles techniques sont en règle.', 't-rouge'),
