@@ -302,6 +302,8 @@ $('#filtres').addEventListener('click', (e) => {
 $('#alerteRappels').addEventListener('click', () => $('[data-filtre="rappel"]').click());
 $('#btnAjouter').addEventListener('click', () => (vue === 'vehicules' ? ouvrirVehicule(null) : vue === 'compta' ? ouvrirDepense(null) : ouvrirFiche(null)));
 $('#btnPrive').addEventListener('click', () => $('#dlgPrive').showModal());
+$('#btnMentions').addEventListener('click', () => $('#dlgMentions').showModal());
+$('#mMentions').addEventListener('click', () => { $('#dlgMenu').close(); $('#dlgMentions').showModal(); });
 $$('[data-fermer]').forEach((b) => b.addEventListener('click', () => b.closest('dialog').close()));
 
 /* ---------- Menu Fichier ---------- */

@@ -251,6 +251,7 @@ $('#comptaDossier').addEventListener('click', () => {
     <h2>Notes de frais</h2>${tableDepenses(d, false)}
     <h2>Règlements par mode de paiement</h2>${tablePaiements(d)}
     ${m.length ? `<h2>Pièces manquantes ou points à vérifier</h2><ul>${m.map((x) => `<li>${esc(x.txt)}</li>`).join('')}</ul>` : ''}
+    ${EDITE_PAR}
     <p class="petit">TVA estimée : régime de la marge = 20/120 de (prix de vente − prix d’achat), véhicule par véhicule, frais non inclus ; régime normal = 20/120 du prix TTC. Chiffres à vérifier par l’expert-comptable.</p>
   </div>`;
   apercu(`Dossier comptable – ${libellePeriode(p)}`, html, true);

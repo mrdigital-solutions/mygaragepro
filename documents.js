@@ -70,6 +70,7 @@ function blocPersonne(titre, c) {
 }
 
 /* ---------- Les documents ---------- */
+const EDITE_PAR = '<p class="edite-par">Édité avec Elite Autos Signature · © 2026 MR Digital Solutions</p>';
 function docCommande(v) {
   const a = client(v.acheteurId);
   const prix = nombre(v.prixVendu) || nombre(v.prixVente);
@@ -199,6 +200,7 @@ function docSivCession(v) {
       <tr><th>Date de naissance</th><td>${val(a ? dateOuVide(a.naissance) : '')}</td></tr>
       <tr><th>Adresse</th><td>${val(adresseComplete(a))}</td></tr>
     </table>
+    ${EDITE_PAR}
   </div>`;
 }
 
@@ -261,6 +263,7 @@ function docSivAchat(v) {
       <tr><th>SIRET</th><td>${val(societe.siret)}</td></tr>
       <tr><th>Adresse</th><td>${val(adresseComplete(societe))}</td></tr>
     </table>
+    ${EDITE_PAR}
   </div>`;
 }
 
@@ -314,6 +317,7 @@ function docPolice(annee, ecran = false) {
   return `<div class="doc police">
     ${enteteSociete(`Livre de police – registre des véhicules d’occasion ${annee}`, `Édité le ${esc(dateFr(aujourdhui()))}`)}
     ${tableau}
+    ${EDITE_PAR}
   </div>`;
 }
 

@@ -197,6 +197,11 @@
   .chiffre.t-orange { border-top: 3px solid #d27a1c; background: #fdf8f1; }
   .chiffre.t-violet { border-top: 3px solid #8a5cc0; background: #f8f5fc; }
   .chiffre.t-or { border-top: 3px solid #c9a646; }
+  .pied-app { text-align: center; color: var(--gris); font-size: 12.5px; padding: 18px 12px 90px; border-top: 1px solid var(--bord); margin-top: 24px; }
+  .pied-app b { color: var(--texte); }
+  .lien { background: none; border: 0; padding: 0; color: var(--or-fonce); text-decoration: underline; cursor: pointer; font: inherit; }
+  .confidentialite h3 { font-size: 15px; margin: 14px 0 4px; }
+  .doc .edite-par { font-size: 9.5px; color: #888; text-align: right; margin-top: 14px; }
   .resume-depenses { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; }
   .puce-info { background: var(--bleu-clair); border-radius: 999px; padding: 3px 10px; font-size: 13px; }
   .liste-manques { margin: 0; padding-left: 20px; font-size: 14px; }
@@ -447,6 +452,10 @@
     </div>
   </section>
 </main>
+<footer class="pied-app">
+  Elite Autos Signature · application conçue et éditée par <b>MR Digital Solutions</b> · © 2026 ·
+  <button class="lien" id="btnMentions" type="button">Mentions légales et confidentialité</button>
+</footer>
 
 <button class="btn primaire flottant" id="btnAjouter">＋ Nouveau client</button>
 
@@ -511,6 +520,7 @@
     <button class="btn" id="mImporter">📥 Importer un fichier Excel ou CSV<small>Ajoute les clients de votre fichier actuel (.xlsx ou .csv). Les numéros déjà présents ne sont pas ajoutés en double.</small></button>
     <button class="btn" id="mExporter">📤 Exporter vers Excel<small>Crée un fichier .csv qui s'ouvre dans Excel.</small></button>
     <button class="btn" id="mExporterV">🚗 Exporter le stock vers Excel<small>Crée un fichier .csv avec tous les véhicules, prix, frais et marges.</small></button>
+    <button class="btn" id="mMentions">ℹ️ À propos et mentions légales<small>Éditeur, confidentialité des données, conditions d’utilisation.</small></button>
     <button class="btn" id="mSauvegarder">💾 Faire une sauvegarde<small>Télécharge une copie complète (clients, véhicules et historique). À faire régulièrement.</small></button>
     <button class="btn" id="mRestaurer">♻️ Restaurer une sauvegarde<small>Remplace la liste actuelle par celle d'un fichier de sauvegarde.</small></button>
     <button class="btn" id="mTest">🧪 <span id="mTestTitre">Mode test</span><small id="mTestTexte">Essayer l'appli avec des clients et des prix fictifs, sans toucher aux vrais clients.</small></button>
@@ -684,6 +694,31 @@
 </dialog>
 
 <!-- Confidentialité -->
+<dialog id="dlgMentions">
+  <div class="d-tete"><h2>ℹ️ Mentions légales</h2><button class="btn" data-fermer>✕</button></div>
+  <div class="d-corps confidentialite">
+    <h3>Éditeur</h3>
+    <p><b>MR Digital Solutions</b> (SIREN 834 059 453)<br>Contact : <a href="mailto:mrdigitalsolutions.pro@gmail.com">mrdigitalsolutions.pro@gmail.com</a></p>
+    <p>Application <b>Elite Autos Signature</b> – gestion des clients, du stock de véhicules, des documents et de la comptabilité du garage.</p>
+    <h3>Hébergement</h3>
+    <p>Lorsque l’application est utilisée en ligne, ses fichiers (pages et code, sans aucune donnée client) sont hébergés par GitHub Pages – GitHub, Inc., 88 Colin P. Kelly Jr. Street, San Francisco, CA 94107, États-Unis.</p>
+    <h3>Données et confidentialité</h3>
+    <ul>
+      <li>Toutes les données saisies (clients, véhicules, documents, comptabilité) sont enregistrées <b>uniquement sur l’appareil</b>, dans le navigateur. Elles ne sont envoyées sur aucun serveur.</li>
+      <li>MR Digital Solutions <b>n’a aucun accès</b> à ces données. Aucun cookie publicitaire, aucun traceur, aucune mesure d’audience.</li>
+      <li>Le garage utilisateur reste <b>responsable du traitement</b> des données de ses clients au sens du RGPD (information des clients, durée de conservation, sécurité de l’appareil et des sauvegardes).</li>
+      <li>Les sauvegardes et exports (fichiers .json, .csv, .pdf) sont enregistrés là où l’utilisateur le choisit, sous sa responsabilité.</li>
+    </ul>
+    <h3>Documents et chiffres</h3>
+    <p>Les modèles de documents (bon de commande, facture, livre de police, dossier comptable) et les calculs (marges, TVA estimée) sont fournis comme aide à la gestion. Ils doivent être vérifiés et validés par l’expert-comptable du garage. Les formulaires Cerfa n° 15776 et 13751 sont les formulaires officiels publiés sur service-public.gouv.fr ; l’application les préremplit. Les aide-mémoire SIV sont des documents internes, non officiels.</p>
+    <p>MR Digital Solutions ne saurait être tenue responsable d’une erreur de saisie, d’une perte de données due à l’effacement du navigateur ou à l’absence de sauvegarde, ni de l’usage fait des documents produits.</p>
+    <h3>Propriété</h3>
+    <p>L’application, son code et sa présentation sont la propriété de MR Digital Solutions. Toute reproduction ou diffusion sans autorisation écrite est interdite.</p>
+    <p class="note">© 2026 MR Digital Solutions – tous droits réservés.</p>
+  </div>
+  <div class="d-pied"><span class="espace"></span><button class="btn primaire" data-fermer>Fermer</button></div>
+</dialog>
+
 <dialog id="dlgPrive">
   <div class="d-tete"><h2>🔒 Vos données restent chez vous</h2><button class="btn" data-fermer>✕</button></div>
   <div class="d-corps confidentialite">
