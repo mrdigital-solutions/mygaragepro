@@ -25,7 +25,7 @@ function boutonAppelClient(id, contexte) {
   if (!c) return '';
   const intl = telInternational(c.tel);
   if (!intl) return '';
-  return `<a class="appel" href="tel:${esc(intl)}" data-appel-client="${c.id}" data-contexte="${esc(contexte)}" title="Appeler ${esc(c.nom)}">📞 <span class="b-txt"><small>${esc((c.nom || '').toUpperCase())} ${esc(c.prenom || '')}</small>${esc(telLisible(c.tel))}</span></a>`;
+  return `<a class="appel" href="tel:${esc(intl)}" data-appel-client="${c.id}" data-contexte="${esc(contexte)}" title="Appeler ${esc(c.nom)}">${ic('phone')} <span class="b-txt"><small>${esc((c.nom || '').toUpperCase())} ${esc(c.prenom || '')}</small>${esc(telLisible(c.tel))}</span></a>`;
 }
 
 function ligneVehicule(v, detail, alerte = '', boutons = '', alerteRouge = false) {
@@ -34,14 +34,14 @@ function ligneVehicule(v, detail, alerte = '', boutons = '', alerteRouge = false
       ${v.provenance && v.provenance !== 'particulier' ? `<span class="badge b-prov">${PROVENANCES[v.provenance]}</span>` : ''}
       <small>${detail}</small>${alerte ? `<span class="alerte-v${alerteRouge ? ' rouge' : ''}">${alerte}</span>` : ''}</span>
     ${boutons}
-    <button class="btn" data-ouvrir-v="${v.id}" title="Ouvrir la fiche">✏️</button>
+    <button class="btn" data-ouvrir-v="${v.id}" title="Ouvrir la fiche">${ic('pencil')}</button>
   </div>`;
 }
 
 function section(icone, titre, aide, nb, contenu, rienAFaire, teinte = '') {
   return `<div class="section-jour ${teinte}">
-    <h3>${icone} ${titre} <span class="nb">${nb}</span></h3>
-    ${nb ? `<p class="aide">${aide}</p>${contenu}` : `<p class="ok-jour">✓ ${rienAFaire}</p>`}
+    <h3>${ic(icone)} ${titre} <span class="nb">${nb}</span></h3>
+    ${nb ? `<p class="aide">${aide}</p>${contenu}` : `<p class="ok-jour">${ic('circle-check')} ${rienAFaire}</p>`}
   </div>`;
 }
 
@@ -134,13 +134,13 @@ function rendreAujourdhui() {
   $('#titreJour').innerHTML = `Bonjour 👋 <small>${dateLongue.charAt(0).toUpperCase() + dateLongue.slice(1)} · ${total ? `${total} point${total > 1 ? 's' : ''} à voir aujourd'hui` : 'rien d\'urgent aujourd\'hui'}</small>`;
 
   $('#jour').innerHTML = [
-    section('🔔', 'Clients à rappeler', 'Appelez, puis cliquez sur « ✓ Fait » ou « 📅 Reporter ».', rappels.length, htmlRappels, 'Aucun rappel prévu aujourd\'hui.', 't-or'),
-    ...(vendusIncomplets.length ? [section('🚨', 'Vendus : papiers manquants', 'La voiture est vendue mais des papiers ne sont pas cochés. À régler tout de suite : sans cession déclarée, les amendes de l’acheteur peuvent arriver au garage.', vendusIncomplets.length, `<div class="lignes">${htmlVendusIncomplets}</div>`, '', 't-rouge')] : []),
-    section('🤝', 'Réservations en cours', 'Véhicules réservés : relancer le client pour finaliser la vente.', reserves.length, `<div class="lignes">${htmlReserves}</div>`, 'Aucune réservation en cours.', 't-vert'),
-    section('🔧', 'À préparer', 'Ce qu\'il reste à faire avant de mettre en vente.', preparer.length, `<div class="lignes">${htmlPreparer}</div>`, 'Aucun véhicule à préparer.', 't-orange'),
-    section('📋', 'Contrôle technique', `Véhicules de plus de 4 ans : le CT doit avoir moins de ${MOIS_VALIDITE_CT} mois le jour de la vente.`, ct.length, `<div class="lignes">${htmlCt}</div>`, 'Tous les contrôles techniques sont en règle.', 't-rouge'),
-    section('⏳', 'Stock qui dort', `En vente depuis plus de ${JOURS_STOCK_DORMANT} jours.`, dormants.length, `<div class="lignes">${htmlDormants}</div>`, 'Aucun véhicule ne traîne en stock.', 't-gris'),
-    section('🛒', 'Achats à conclure', 'Véhicules repérés, pas encore achetés.', achats.length, `<div class="lignes">${htmlAchats}</div>`, 'Aucun achat en attente.', 't-bleu'),
+    section('bell', 'Clients à rappeler', 'Appelez, puis cliquez sur « Fait » ou « Reporter ».', rappels.length, htmlRappels, 'Aucun rappel prévu aujourd\'hui.', 't-or'),
+    ...(vendusIncomplets.length ? [section('triangle-alert', 'Vendus : papiers manquants', 'La voiture est vendue mais des papiers ne sont pas cochés. À régler tout de suite : sans cession déclarée, les amendes de l’acheteur peuvent arriver au garage.', vendusIncomplets.length, `<div class="lignes">${htmlVendusIncomplets}</div>`, '', 't-rouge')] : []),
+    section('handshake', 'Réservations en cours', 'Véhicules réservés : relancer le client pour finaliser la vente.', reserves.length, `<div class="lignes">${htmlReserves}</div>`, 'Aucune réservation en cours.', 't-vert'),
+    section('wrench', 'À préparer', 'Ce qu\'il reste à faire avant de mettre en vente.', preparer.length, `<div class="lignes">${htmlPreparer}</div>`, 'Aucun véhicule à préparer.', 't-orange'),
+    section('clipboard-check', 'Contrôle technique', `Véhicules de plus de 4 ans : le CT doit avoir moins de ${MOIS_VALIDITE_CT} mois le jour de la vente.`, ct.length, `<div class="lignes">${htmlCt}</div>`, 'Tous les contrôles techniques sont en règle.', 't-rouge'),
+    section('hourglass', 'Stock qui dort', `En vente depuis plus de ${JOURS_STOCK_DORMANT} jours.`, dormants.length, `<div class="lignes">${htmlDormants}</div>`, 'Aucun véhicule ne traîne en stock.', 't-gris'),
+    section('shopping-cart', 'Achats à conclure', 'Véhicules repérés, pas encore achetés.', achats.length, `<div class="lignes">${htmlAchats}</div>`, 'Aucun achat en attente.', 't-bleu'),
   ].join('');
 }
 

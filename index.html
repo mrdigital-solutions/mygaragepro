@@ -200,6 +200,34 @@
   .c-cles.etat-vert  { border-left-color: #2e9b54; background: #f4fbf6; }
   .c-cles.etat-vert #etatChecklist { color: #1e7a3e; font-weight: 700; }
   details.bloc-identite.c { border-left-width: 5px; }
+
+  /* Icônes au trait (Lucide) : même dessin sur tous les appareils, couleur du texte autour */
+  .ic { width: 1.15em; height: 1.15em; vertical-align: -0.2em; fill: none; stroke: currentColor; stroke-width: 2;
+        stroke-linecap: round; stroke-linejoin: round; flex: none; }
+  .btn .ic, .appel .ic, .wa .ic, .mini .ic { margin-right: 2px; }
+  .appel > .ic, .wa > .ic { width: 1.3em; height: 1.3em; margin-right: 6px; }
+  .onglet { display: inline-flex; align-items: center; gap: 8px; }
+  .onglet .ic { width: 20px; height: 20px; }
+  .onglet.actif .ic { color: var(--or-fonce); }
+  body.theme-mgp .onglet.actif .ic { color: #0f766e; }
+  .section-jour > h3 > .ic { width: 20px; height: 20px; }
+  .section-jour.t-or > h3 > .ic { color: #b8952f; }
+  .section-jour.t-vert > h3 > .ic { color: #2e9b54; }
+  .section-jour.t-bleu > h3 > .ic { color: #3b6fc4; }
+  .section-jour.t-orange > h3 > .ic { color: #d27a1c; }
+  .section-jour.t-violet > h3 > .ic { color: #8a5cc0; }
+  .section-jour.t-rouge > h3 > .ic { color: #c5221f; }
+  .section-jour.t-gris > h3 > .ic { color: #8a94a6; }
+  .bloc.c > legend .ic, .historique.c > h3 .ic, details.bloc-identite.c > summary .ic { width: 19px; height: 19px; }
+  .c-nuit > legend .ic { color: #16294a; } .c-taxi > legend .ic { color: #b98a00; } .c-prix > legend .ic { color: #8a5cc0; }
+  .c-vente > legend .ic, .c-vert > legend .ic { color: #2e9b54; } .c-bleu > legend .ic, .c-bleu > summary .ic, #blocInteresses h3 .ic { color: #3b6fc4; }
+  .c-or > legend .ic { color: #b8952f; } .c-gris > h3 .ic { color: #8a94a6; }
+  .c-cles > legend .ic { color: #d27a1c; } .c-cles.etat-rouge > legend .ic { color: #c5221f; } .c-cles.etat-vert > legend .ic { color: #2e9b54; }
+  .d-tete .btn .ic { margin: 0; }
+  .menu-liste .btn > .ic { width: 20px; height: 20px; margin-right: 6px; }
+  .ok-jour .ic { color: #2e9b54; }
+  .liste-manques .grave .ic { color: #c5221f; }
+  .bandeau-sauv > .ic { margin-right: 6px; }
   /* Choix Acheteur / Vendeur / Prospect en gros boutons */
   .choix-type { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 2px 0 12px; }
   .ct-titre { font-weight: 600; margin-right: 4px; }
@@ -359,7 +387,8 @@
     .section-jour { padding: 10px 8px; }
     .boutons-docs .btn { white-space: normal; text-align: left; }
     .onglets { gap: 0; }
-    .onglet { flex: 1 1 0; min-width: 0; padding: 8px 2px; font-size: 12px; }
+    .onglet { flex: 1 1 0; min-width: 0; padding: 8px 2px; font-size: 12px; flex-direction: column; gap: 3px; }
+    .onglet .ic { width: 22px; height: 22px; }
     .barre { flex-wrap: wrap; }
     .prive span { display: none; }
     .prive { font-size: 20px; }
@@ -379,8 +408,10 @@
 </style>
 </head>
 <body>
-<div class="bandeau-sauv" id="bandeauSauv" hidden><span id="texteSauv"></span><button id="sauvMaintenant">💾 Sauvegarder maintenant</button><button id="sauvAuto">📁 Sauvegarde automatique</button></div>
-<div class="bandeau-test" id="bandeauTest" hidden>🧪 MODE TEST : clients et prix fictifs. Vos vrais clients ne sont pas touchés.<button id="quitterTest">Quitter le mode test</button></div>
+<!-- Icônes : Lucide (https://lucide.dev), licence ISC © Lucide Icons and Contributors -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="i-lock" viewBox="0 0 24 24"><rect width="18" height="11" x="3" y="11" rx="2" ry="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></symbol><symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 5h16" /><path d="M4 12h16" /><path d="M4 19h16" /></symbol><symbol id="i-save" viewBox="0 0 24 24"><path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z" /><path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7" /><path d="M7 3v4a1 1 0 0 0 1 1h7" /></symbol><symbol id="i-folder-open" viewBox="0 0 24 24"><path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2" /></symbol><symbol id="i-folder-sync" viewBox="0 0 24 24"><path d="M9 20H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H20a2 2 0 0 1 2 2v.5" /><path d="M12 10v4h4" /><path d="m12 14 1.535-1.605a5 5 0 0 1 8 1.5" /><path d="M22 22v-4h-4" /><path d="m22 18-1.535 1.605a5 5 0 0 1-8-1.5" /></symbol><symbol id="i-flask-conical" viewBox="0 0 24 24"><path d="M14 2v6a2 2 0 0 0 .245.96l5.51 10.08A2 2 0 0 1 18 22H6a2 2 0 0 1-1.755-2.96l5.51-10.08A2 2 0 0 0 10 8V2" /><path d="M6.453 15h11.094" /><path d="M8.5 2h7" /></symbol><symbol id="i-house" viewBox="0 0 24 24"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8" /><path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></symbol><symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><path d="M16 3.128a4 4 0 0 1 0 7.744" /><path d="M22 21v-2a4 4 0 0 0-3-3.87" /><circle cx="9" cy="7" r="4" /></symbol><symbol id="i-car" viewBox="0 0 24 24"><path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2" /><circle cx="7" cy="17" r="2" /><path d="M9 17h6" /><circle cx="17" cy="17" r="2" /></symbol><symbol id="i-file-text" viewBox="0 0 24 24"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z" /><path d="M14 2v5a1 1 0 0 0 1 1h5" /><path d="M10 9H8" /><path d="M16 13H8" /><path d="M16 17H8" /></symbol><symbol id="i-euro" viewBox="0 0 24 24"><path d="M4 10h12" /><path d="M4 14h9" /><path d="M19 6a7.7 7.7 0 0 0-5.2-2A7.9 7.9 0 0 0 6 12c0 4.4 3.5 8 7.8 8 2 0 3.8-.8 5.2-2" /></symbol><symbol id="i-files" viewBox="0 0 24 24"><path d="M15 2h-4a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V8" /><path d="M16.706 2.706A2.4 2.4 0 0 0 15 2v5a1 1 0 0 0 1 1h5a2.4 2.4 0 0 0-.706-1.706z" /><path d="M5 7a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h8a2 2 0 0 0 1.732-1" /></symbol><symbol id="i-clipboard-pen" viewBox="0 0 24 24"><path d="M16 4h2a2 2 0 0 1 2 2v2" /><path d="M21.34 15.664a1 1 0 1 0-3.004-3.004l-5.01 5.012a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506z" /><path d="M8 22H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" /><rect x="8" y="2" width="8" height="4" rx="1" /></symbol><symbol id="i-receipt-euro" viewBox="0 0 24 24"><path d="M15.828 14.829a4 4 0 0 1-5.656 0 4 4 0 0 1 0-5.657 4 4 0 0 1 5.656 0" /><path d="M4 3a1 1 0 0 1 1-1 1.3 1.3 0 0 1 .7.2l.933.6a1.3 1.3 0 0 0 1.4 0l.934-.6a1.3 1.3 0 0 1 1.4 0l.933.6a1.3 1.3 0 0 0 1.4 0l.933-.6a1.3 1.3 0 0 1 1.4 0l.934.6a1.3 1.3 0 0 0 1.4 0l.933-.6A1.3 1.3 0 0 1 19 2a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1 1.3 1.3 0 0 1-.7-.2l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.934.6a1.3 1.3 0 0 1-1.4 0l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-1.4 0l-.934-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-.7.2 1 1 0 0 1-1-1z" /><path d="M8 12h5" /></symbol><symbol id="i-file-input" viewBox="0 0 24 24"><path d="M14 2v5a1 1 0 0 0 1 1h5" /><path d="M4 11V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.706.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-1" /><path d="M4 15h8" /><path d="m9 18 3-3-3-3" /></symbol><symbol id="i-arrow-left-right" viewBox="0 0 24 24"><path d="M8 3 4 7l4 4" /><path d="M4 7h16" /><path d="m16 21 4-4-4-4" /><path d="M20 17H4" /></symbol><symbol id="i-clipboard-list" viewBox="0 0 24 24"><rect width="8" height="4" x="8" y="2" rx="1" ry="1" /><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" /><path d="M12 11h4" /><path d="M12 16h4" /><path d="M8 11h.01" /><path d="M8 16h.01" /></symbol><symbol id="i-clipboard-check" viewBox="0 0 24 24"><rect width="8" height="4" x="8" y="2" rx="1" ry="1" /><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" /><path d="m9 14 2 2 4-4" /></symbol><symbol id="i-book-open" viewBox="0 0 24 24"><path d="M12 5v16" /><path d="M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z" /></symbol><symbol id="i-printer" viewBox="0 0 24 24"><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" /><path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6" /><rect x="6" y="14" width="12" height="8" rx="1" /></symbol><symbol id="i-file-spreadsheet" viewBox="0 0 24 24"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z" /><path d="M14 2v5a1 1 0 0 0 1 1h5" /><path d="M8 13h2" /><path d="M14 13h2" /><path d="M8 17h2" /><path d="M14 17h2" /></symbol><symbol id="i-triangle-alert" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" /><path d="M12 9v4" /><path d="M12 17h.01" /></symbol><symbol id="i-badge-euro" viewBox="0 0 24 24"><path d="M3.85 8.62a4 4 0 0 1 4.78-4.77 4 4 0 0 1 6.74 0 4 4 0 0 1 4.78 4.78 4 4 0 0 1 0 6.74 4 4 0 0 1-4.77 4.78 4 4 0 0 1-6.75 0 4 4 0 0 1-4.78-4.77 4 4 0 0 1 0-6.76" /><path d="M7 12h5" /><path d="M15 9.4a4 4 0 1 0 0 5.2" /></symbol><symbol id="i-shopping-cart" viewBox="0 0 24 24"><path d="m2.05 2.05 1.099-.028a1 1 0 0 1 1.008.815l2.69 14.347A1 1 0 0 0 7.83 18H18" /><path d="M4.563 5h16.435a1 1 0 0 1 .981 1.204l-1.026 6.226A2 2 0 0 1 18.962 14H6.25" /><circle cx="18" cy="20" r="2" /><circle cx="8" cy="20" r="2" /></symbol><symbol id="i-wrench" viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.106-3.105c.32-.322.863-.22.983.218a6 6 0 0 1-8.259 7.057l-7.91 7.91a1 1 0 0 1-2.999-3l7.91-7.91a6 6 0 0 1 7.057-8.259c.438.12.54.662.219.984z" /></symbol><symbol id="i-receipt" viewBox="0 0 24 24"><path d="M12 17V7" /><path d="M16 8h-6a2 2 0 0 0 0 4h4a2 2 0 0 1 0 4H8" /><path d="M4 3a1 1 0 0 1 1-1 1.3 1.3 0 0 1 .7.2l.933.6a1.3 1.3 0 0 0 1.4 0l.934-.6a1.3 1.3 0 0 1 1.4 0l.933.6a1.3 1.3 0 0 0 1.4 0l.933-.6a1.3 1.3 0 0 1 1.4 0l.934.6a1.3 1.3 0 0 0 1.4 0l.933-.6A1.3 1.3 0 0 1 19 2a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1 1.3 1.3 0 0 1-.7-.2l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.934.6a1.3 1.3 0 0 1-1.4 0l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-1.4 0l-.934-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-.7.2 1 1 0 0 1-1-1z" /></symbol><symbol id="i-repeat" viewBox="0 0 24 24"><path d="m17 2 4 4-4 4" /><path d="M3 11v-1a4 4 0 0 1 4-4h14" /><path d="m7 22-4-4 4-4" /><path d="M21 13v1a4 4 0 0 1-4 4H3" /></symbol><symbol id="i-credit-card" viewBox="0 0 24 24"><rect width="20" height="14" x="2" y="5" rx="2" /><line x1="2" x2="22" y1="10" y2="10" /><path d="M6 14h2" /></symbol><symbol id="i-circle-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /><path d="m16 9-5.5 5.5L8 12" /></symbol><symbol id="i-circle-x" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /><path d="m15 9-6 6" /><path d="m9 9 6 6" /></symbol><symbol id="i-user" viewBox="0 0 24 24"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" /></symbol><symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0" /><circle cx="12" cy="12" r="3" /></symbol><symbol id="i-bell" viewBox="0 0 24 24"><path d="M10.268 21a2 2 0 0 0 3.464 0" /><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326" /></symbol><symbol id="i-id-card" viewBox="0 0 24 24"><path d="M13 19a4 4 0 0 0-8 0" /><path d="M16 10h2" /><path d="M16 14h2" /><circle cx="9" cy="12" r="3" /><rect x="2" y="5" width="20" height="14" rx="2" /></symbol><symbol id="i-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" /><path d="M3 3v5h5" /><path d="M12 7v5l4 2" /></symbol><symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18" /><path d="m6 6 12 12" /></symbol><symbol id="i-import" viewBox="0 0 24 24"><path d="M12 3v12" /><path d="m8 11 4 4 4-4" /><path d="M8 5H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-4" /></symbol><symbol id="i-archive-restore" viewBox="0 0 24 24"><path d="M12 13v8" /><path d="M20 8v11a2 2 0 0 1-2 2h-2" /><path d="M4 8v11a2 2 0 0 0 2 2h2" /><path d="m9 16 3-3 3 3" /><rect x="2" y="3" width="20" height="5" rx="1" /></symbol><symbol id="i-rotate-ccw" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" /><path d="M3 3v5h5" /></symbol><symbol id="i-car-taxi-front" viewBox="0 0 24 24"><path d="M10 2h4" /><path d="m21 8-2 2-1.5-3.7A2 2 0 0 0 15.646 5H8.4a2 2 0 0 0-1.903 1.257L5 10 3 8" /><path d="M7 14h.01" /><path d="M17 14h.01" /><rect width="18" height="8" x="3" y="10" rx="2" /><path d="M5 18v2" /><path d="M19 18v2" /></symbol><symbol id="i-handshake" viewBox="0 0 24 24"><path d="m11 17 2 2a1 1 0 1 0 3-3" /><path d="m14 14 2.5 2.5a1 1 0 1 0 3-3l-3.88-3.88a3 3 0 0 0-4.24 0l-.88.88a1 1 0 1 1-3-3l2.81-2.81a5.79 5.79 0 0 1 7.06-.87l.47.28a2 2 0 0 0 1.42.25L21 4" /><path d="m21 3 1 11h-2" /><path d="M3 3 2 14l6.5 6.5a1 1 0 1 0 3-3" /><path d="M3 4h8" /></symbol><symbol id="i-key-round" viewBox="0 0 24 24"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z" /><circle cx="16.5" cy="7.5" r=".5" fill="currentColor" /></symbol><symbol id="i-user-search" viewBox="0 0 24 24"><circle cx="10" cy="7" r="4" /><path d="M10.3 15H7a4 4 0 0 0-4 4v2" /><circle cx="17" cy="17" r="3" /><path d="m21 21-1.9-1.9" /></symbol><symbol id="i-repeat-2" viewBox="0 0 24 24"><path d="m2 9 3-3 3 3" /><path d="M13 18H7a2 2 0 0 1-2-2V6" /><path d="m22 15-3 3-3-3" /><path d="M11 6h6a2 2 0 0 1 2 2v10" /></symbol><symbol id="i-building-2" viewBox="0 0 24 24"><path d="M10 12h4" /><path d="M10 8h4" /><path d="M14 21v-3a2 2 0 0 0-4 0v3" /><path d="M6 10H4a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-2" /><path d="M6 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16" /></symbol><symbol id="i-palette" viewBox="0 0 24 24"><path d="M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z" /><circle cx="13.5" cy="6.5" r=".5" fill="currentColor" /><circle cx="17.5" cy="10.5" r=".5" fill="currentColor" /><circle cx="6.5" cy="12.5" r=".5" fill="currentColor" /><circle cx="8.5" cy="7.5" r=".5" fill="currentColor" /></symbol><symbol id="i-download" viewBox="0 0 24 24"><path d="M12 15V3" /><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><path d="m7 10 5 5 5-5" /></symbol><symbol id="i-calendar-clock" viewBox="0 0 24 24"><path d="M16 2v3" /><path d="M17 15.5v1.7l1 .625" /><path d="M21 8.936V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3.935" /><path d="M3 9h9.873" /><path d="M8 2v3" /><circle cx="17" cy="17" r="5" /></symbol><symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /><path d="M12 16v-4" /><path d="M12 8h.01" /></symbol><symbol id="i-phone" viewBox="0 0 24 24"><path d="M13.832 16.568a1 1 0 0 0 1.213-.303l.355-.465A2 2 0 0 1 17 15h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2A18 18 0 0 1 2 4a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-.8 1.6l-.468.351a1 1 0 0 0-.292 1.233 14 14 0 0 0 6.392 6.384" /></symbol><symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></symbol><symbol id="i-map-pin" viewBox="0 0 24 24"><path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0" /><circle cx="12" cy="10" r="3" /></symbol><symbol id="i-pencil" viewBox="0 0 24 24"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z" /><path d="m15 5 4 4" /></symbol><symbol id="i-external-link" viewBox="0 0 24 24"><path d="M15 3h6v6" /><path d="M10 14 21 3" /><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" /></symbol><symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14" /><path d="M12 5v14" /></symbol><symbol id="i-play" viewBox="0 0 24 24"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z" /></symbol><symbol id="i-message-circle" viewBox="0 0 24 24"><path d="M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719" /></symbol><symbol id="i-hourglass" viewBox="0 0 24 24"><path d="M5 22h14" /><path d="M5 2h14" /><path d="M17 22v-4.172a2 2 0 0 0-.586-1.414L12 12l-4.414 4.414A2 2 0 0 0 7 17.828V22" /><path d="M7 2v4.172a2 2 0 0 0 .586 1.414L12 12l4.414-4.414A2 2 0 0 0 17 6.172V2" /></symbol></svg>
+<div class="bandeau-sauv" id="bandeauSauv" hidden><svg class="ic" aria-hidden="true"><use href="#i-triangle-alert"/></svg><span id="texteSauv"></span><button id="sauvMaintenant"><svg class="ic" aria-hidden="true"><use href="#i-save"/></svg> Sauvegarder maintenant</button><button id="sauvAuto"><svg class="ic" aria-hidden="true"><use href="#i-folder-sync"/></svg> Sauvegarde automatique</button></div>
+<div class="bandeau-test" id="bandeauTest" hidden><svg class="ic" aria-hidden="true"><use href="#i-flask-conical"/></svg> MODE TEST : clients et prix fictifs. Vos vrais clients ne sont pas touchés.<button id="quitterTest">Quitter le mode test</button></div>
 <header>
   <div class="barre">
     <h1 class="logo" id="logoApp" title="MyGarage Pro">
@@ -389,18 +420,18 @@
       <span class="marque"><span class="elite" id="ligne1">MYGARAGE PRO</span><span class="signature" id="ligne2">GESTION DU GARAGE</span></span>
     </h1>
     <input id="recherche" type="search" placeholder="Rechercher un nom, un numéro, une voiture…" autocomplete="off">
-    <button class="prive" id="btnPrive" title="Où sont enregistrées les données ?">🔒 <span>Données privées<small>enregistrées sur cet appareil</small></span></button>
-    <button class="btn discret" id="btnMenu" title="Importer, exporter, sauvegarder">☰ <span id="btnMenuTexte">Fichier</span></button>
+    <button class="prive" id="btnPrive" title="Où sont enregistrées les données ?"><svg class="ic" aria-hidden="true"><use href="#i-lock"/></svg> <span>Données privées<small>enregistrées sur cet appareil</small></span></button>
+    <button class="btn discret" id="btnMenu" title="Importer, exporter, sauvegarder"><svg class="ic" aria-hidden="true"><use href="#i-menu"/></svg> <span id="btnMenuTexte">Fichier</span></button>
   </div>
 </header>
 
 <main>
   <nav class="onglets" id="onglets">
-    <button class="onglet actif" data-vue="aujourdhui">🏠 Aujourd'hui</button>
-    <button class="onglet" data-vue="clients">👥 Clients</button>
-    <button class="onglet" data-vue="vehicules">🚗 Véhicules</button>
-    <button class="onglet" data-vue="documents">📄 Documents</button>
-    <button class="onglet" data-vue="compta">💶 Compta</button>
+    <button class="onglet actif" data-vue="aujourdhui"><svg class="ic" aria-hidden="true"><use href="#i-house"/></svg> Aujourd'hui</button>
+    <button class="onglet" data-vue="clients"><svg class="ic" aria-hidden="true"><use href="#i-users"/></svg> Clients</button>
+    <button class="onglet" data-vue="vehicules"><svg class="ic" aria-hidden="true"><use href="#i-car"/></svg> Véhicules</button>
+    <button class="onglet" data-vue="documents"><svg class="ic" aria-hidden="true"><use href="#i-file-text"/></svg> Documents</button>
+    <button class="onglet" data-vue="compta"><svg class="ic" aria-hidden="true"><use href="#i-euro"/></svg> Compta</button>
   </nav>
   <section id="vueAujourdhui">
     <h2 class="titre-jour" id="titreJour"></h2>
@@ -438,80 +469,80 @@
     <div class="jour">
       <div class="section-jour t-gris" id="carteSociete"></div>
       <div class="section-jour t-or">
-        <h3>🧾 Documents d'un véhicule</h3>
+        <h3><svg class="ic" aria-hidden="true"><use href="#i-files"/></svg> Documents d'un véhicule</h3>
         <p class="aide">Choisissez un véhicule : les documents sont préremplis avec la fiche du véhicule, du client et de votre société.</p>
         <label>Véhicule<select id="docVehicule"></select></label>
         <div id="docAlertes"></div>
         <div id="docBoutons">
           <div class="groupe-docs"><b>Vente</b>
             <div class="boutons-docs">
-              <button class="btn" data-doc="commande">📝 Bon de commande</button>
-              <button class="btn" data-doc="facture">🧾 Facture de vente</button>
+              <button class="btn" data-doc="commande"><svg class="ic" aria-hidden="true"><use href="#i-clipboard-pen"/></svg> Bon de commande</button>
+              <button class="btn" data-doc="facture"><svg class="ic" aria-hidden="true"><use href="#i-receipt-euro"/></svg> Facture de vente</button>
             </div></div>
           <div class="groupe-docs"><b>Cerfa officiels préremplis</b> <span class="aide">à imprimer et faire signer</span>
             <div class="boutons-docs">
-              <button class="btn" data-doc="achat">📥 Déclaration d'achat (Cerfa 13751)</button>
-              <button class="btn" data-doc="cession">🔁 Certificat de cession (Cerfa 15776)</button>
+              <button class="btn" data-doc="achat"><svg class="ic" aria-hidden="true"><use href="#i-file-input"/></svg> Déclaration d'achat (Cerfa 13751)</button>
+              <button class="btn" data-doc="cession"><svg class="ic" aria-hidden="true"><use href="#i-arrow-left-right"/></svg> Certificat de cession (Cerfa 15776)</button>
             </div></div>
           <div class="groupe-docs"><b>Vous avez accès au SIV ?</b> <span class="aide">aide-mémoire interne (non officiel) avec les informations à recopier en ligne</span>
             <div class="boutons-docs">
-              <button class="btn" data-doc="siv-achat">📋 Aide-mémoire SIV – achat</button>
-              <button class="btn" data-doc="siv-cession">📋 Aide-mémoire SIV – cession</button>
+              <button class="btn" data-doc="siv-achat"><svg class="ic" aria-hidden="true"><use href="#i-clipboard-list"/></svg> Aide-mémoire SIV – achat</button>
+              <button class="btn" data-doc="siv-cession"><svg class="ic" aria-hidden="true"><use href="#i-clipboard-list"/></svg> Aide-mémoire SIV – cession</button>
             </div></div>
         </div>
       </div>
       <div class="section-jour t-bleu">
-        <h3>📒 Livre de police <span class="nb" id="nbPolice">0</span></h3>
+        <h3><svg class="ic" aria-hidden="true"><use href="#i-book-open"/></svg> Livre de police <span class="nb" id="nbPolice">0</span></h3>
         <p class="aide">Registre des véhicules achetés et revendus, rempli automatiquement à partir du stock.</p>
         <div class="police-outils">
           <label>Année<select id="anneePolice"></select></label>
-          <button class="btn" id="imprimerPolice">🖨️ Imprimer / PDF</button>
-          <button class="btn" id="excelPolice">📤 Excel</button>
+          <button class="btn" id="imprimerPolice"><svg class="ic" aria-hidden="true"><use href="#i-printer"/></svg> Imprimer / PDF</button>
+          <button class="btn" id="excelPolice"><svg class="ic" aria-hidden="true"><use href="#i-file-spreadsheet"/></svg> Excel</button>
         </div>
         <div id="alertesPolice"></div>
         <div class="tableau-police" id="tableauPolice"></div>
       </div>
-      <p class="note">⚠️ Ces modèles sont fournis pour gagner du temps. Faites-les valider par votre expert-comptable avant de vous en servir (mentions obligatoires, TVA, numérotation des factures).</p>
+      <p class="note"><svg class="ic" aria-hidden="true"><use href="#i-triangle-alert"/></svg> Ces modèles sont fournis pour gagner du temps. Faites-les valider par votre expert-comptable avant de vous en servir (mentions obligatoires, TVA, numérotation des factures).</p>
     </div>
   </section>
   <section id="vueCompta" hidden>
     <div class="police-outils">
       <label>Période<select id="comptaPeriode"></select></label>
-      <button class="btn primaire" id="comptaDossier">🖨️ Dossier pour le comptable (PDF)</button>
-      <button class="btn" id="comptaExcel">📤 Export Excel</button>
+      <button class="btn primaire" id="comptaDossier"><svg class="ic" aria-hidden="true"><use href="#i-printer"/></svg> Dossier pour le comptable (PDF)</button>
+      <button class="btn" id="comptaExcel"><svg class="ic" aria-hidden="true"><use href="#i-file-spreadsheet"/></svg> Export Excel</button>
     </div>
     <div class="chiffres" id="comptaChiffres"></div>
     <div class="jour">
       <div class="section-jour t-or" id="comptaManques"></div>
       <div class="section-jour t-vert">
-        <h3>💰 Ventes <span class="nb" id="nbVentesC">0</span></h3>
+        <h3><svg class="ic" aria-hidden="true"><use href="#i-badge-euro"/></svg> Ventes <span class="nb" id="nbVentesC">0</span></h3>
         <p class="aide">Cliquez sur une ligne pour ouvrir la fiche du véhicule.</p>
         <div class="tableau-police" id="comptaVentes"></div>
       </div>
       <div class="section-jour t-bleu">
-        <h3>📥 Achats de véhicules <span class="nb" id="nbAchatsC">0</span></h3>
+        <h3><svg class="ic" aria-hidden="true"><use href="#i-shopping-cart"/></svg> Achats de véhicules <span class="nb" id="nbAchatsC">0</span></h3>
         <div class="tableau-police" id="comptaAchats"></div>
       </div>
       <div class="section-jour t-orange">
-        <h3>🔧 Frais <span class="nb" id="nbFraisC">0</span></h3>
+        <h3><svg class="ic" aria-hidden="true"><use href="#i-wrench"/></svg> Frais <span class="nb" id="nbFraisC">0</span></h3>
         <p class="aide">Cochez « Facture reçue » dès que vous avez la facture du fournisseur : le comptable en aura besoin.</p>
         <div class="tableau-police" id="comptaFrais"></div>
       </div>
       <div class="section-jour t-violet">
-        <h3>🧾 Notes de frais <span class="nb" id="nbDepensesC">0</span></h3>
-        <p class="aide">Essence, repas, péages, transport, annonces, téléphone… Ajoutez chaque dépense avec « ＋ Nouvelle dépense », puis cochez quand le ticket est récupéré. Cliquez sur une ligne pour la modifier.</p>
+        <h3><svg class="ic" aria-hidden="true"><use href="#i-receipt"/></svg> Notes de frais <span class="nb" id="nbDepensesC">0</span></h3>
+        <p class="aide">Essence, repas, péages, transport, annonces, téléphone… Ajoutez chaque dépense avec « Nouvelle dépense », puis cochez quand le ticket est récupéré. Cliquez sur une ligne pour la modifier.</p>
         <div class="boutons-docs" style="margin-bottom:8px">
-          <button class="btn" id="btnNouvelleDepense">＋ Nouvelle dépense</button>
-          <button class="btn" id="btnFixes">🔁 Reprendre les dépenses fixes du mois précédent</button>
+          <button class="btn" id="btnNouvelleDepense"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg> Nouvelle dépense</button>
+          <button class="btn" id="btnFixes"><svg class="ic" aria-hidden="true"><use href="#i-repeat"/></svg> Reprendre les dépenses fixes du mois précédent</button>
         </div>
         <div id="comptaDepensesResume"></div>
         <div class="tableau-police" id="comptaDepenses"></div>
       </div>
       <div class="section-jour t-gris">
-        <h3>💳 Règlements par mode de paiement</h3>
+        <h3><svg class="ic" aria-hidden="true"><use href="#i-credit-card"/></svg> Règlements par mode de paiement</h3>
         <div class="tableau-police" id="comptaPaiements"></div>
       </div>
-      <p class="note">⚠️ La TVA indiquée est une estimation (TVA sur la marge : 20/120 de la différence entre prix de vente et prix d’achat, véhicule par véhicule ; frais non inclus). Les chiffres sont à vérifier et à déclarer par votre expert-comptable.</p>
+      <p class="note"><svg class="ic" aria-hidden="true"><use href="#i-triangle-alert"/></svg> La TVA indiquée est une estimation (TVA sur la marge : 20/120 de la différence entre prix de vente et prix d’achat, véhicule par véhicule ; frais non inclus). Les chiffres sont à vérifier et à déclarer par votre expert-comptable.</p>
     </div>
   </section>
 </main>
@@ -520,20 +551,20 @@
   <button class="lien" id="btnMentions" type="button">Mentions légales et confidentialité</button>
 </footer>
 
-<button class="btn primaire flottant" id="btnAjouter">＋ Nouveau client</button>
+<button class="btn primaire flottant" id="btnAjouter"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg> Nouveau client</button>
 
 <!-- Fiche client -->
 <dialog id="dlgClient">
   <form method="dialog" id="formClient">
-    <div class="d-tete"><h2 id="titreFiche">Nouveau client</h2><button class="btn" value="annuler" formnovalidate>✕</button></div>
+    <div class="d-tete"><h2 id="titreFiche">Nouveau client</h2><button class="btn" value="annuler" formnovalidate title="Fermer"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button></div>
     <div class="d-corps">
       <fieldset class="bloc c c-vert">
-      <legend>👤 Coordonnées</legend>
+      <legend><svg class="ic" aria-hidden="true"><use href="#i-user"/></svg> Coordonnées</legend>
       <div class="choix-type" role="radiogroup" aria-label="Type de client">
         <span class="ct-titre">Ce client est :</span>
-        <label class="ct-puce p-acheteur"><input type="radio" name="type" value="acheteur"><span>🛒 Acheteur</span></label>
-        <label class="ct-puce p-vendeur"><input type="radio" name="type" value="vendeur"><span>🚗 Vendeur</span></label>
-        <label class="ct-puce p-prospect"><input type="radio" name="type" value="prospect"><span>👀 Prospect</span></label>
+        <label class="ct-puce p-acheteur"><input type="radio" name="type" value="acheteur"><span><svg class="ic" aria-hidden="true"><use href="#i-shopping-cart"/></svg> Acheteur</span></label>
+        <label class="ct-puce p-vendeur"><input type="radio" name="type" value="vendeur"><span><svg class="ic" aria-hidden="true"><use href="#i-car"/></svg> Vendeur</span></label>
+        <label class="ct-puce p-prospect"><input type="radio" name="type" value="prospect"><span><svg class="ic" aria-hidden="true"><use href="#i-eye"/></svg> Prospect</span></label>
       </div>
       <div class="grille">
         <label>Nom<input name="nom" required autocomplete="off"></label>
@@ -545,7 +576,7 @@
       </div>
       </fieldset>
       <fieldset class="bloc c c-or">
-      <legend>🔔 Projet et rappel</legend>
+      <legend><svg class="ic" aria-hidden="true"><use href="#i-bell"/></svg> Projet et rappel</legend>
       <div class="grille">
         <label>À rappeler le<input name="rappel" type="date"></label>
         <label>Véhicule (recherché, acheté ou vendu)<input name="vehicule" autocomplete="off" placeholder="ex. Clio 4 diesel 2018"></label>
@@ -554,7 +585,7 @@
       </div>
       </fieldset>
       <details class="bloc-identite c c-bleu" id="blocIdentite">
-        <summary>🪪 Adresse et pièce d'identité <span class="note">(pour le livre de police et les documents de vente)</span></summary>
+        <summary><svg class="ic" aria-hidden="true"><use href="#i-id-card"/></svg> Adresse et pièce d'identité <span class="note">(pour le livre de police et les documents de vente)</span></summary>
         <div class="grille">
           <label class="large">Adresse<input name="adresse" autocomplete="off" placeholder="N° et rue"></label>
           <label>Code postal<input name="cp" autocomplete="off" inputmode="numeric"></label>
@@ -568,7 +599,7 @@
         </div>
       </details>
       <div class="historique c c-gris" id="blocHistorique">
-        <h3>🕘 Historique</h3>
+        <h3><svg class="ic" aria-hidden="true"><use href="#i-history"/></svg> Historique</h3>
         <div class="h-ajout"><input id="hTexte" placeholder="Ajouter une note (ex. a rappelé, attend une offre…)"><button type="button" class="btn" id="hAjouter">Ajouter</button></div>
         <div id="hListe"></div>
       </div>
@@ -584,17 +615,17 @@
 
 <!-- Menu fichier -->
 <dialog id="dlgMenu">
-  <div class="d-tete"><h2>Fichier</h2><button class="btn" data-fermer>✕</button></div>
+  <div class="d-tete"><h2>Fichier</h2><button class="btn" data-fermer title="Fermer"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button></div>
   <div class="d-corps menu-liste">
-    <button class="btn" id="mImporter">📥 Importer un fichier Excel ou CSV<small>Ajoute les clients de votre fichier actuel (.xlsx ou .csv). Les numéros déjà présents ne sont pas ajoutés en double.</small></button>
-    <button class="btn" id="mExporter">📤 Exporter vers Excel<small>Crée un fichier .csv qui s'ouvre dans Excel.</small></button>
-    <button class="btn" id="mExporterV">🚗 Exporter le stock vers Excel<small>Crée un fichier .csv avec tous les véhicules, prix, frais et marges.</small></button>
+    <button class="btn" id="mImporter"><svg class="ic" aria-hidden="true"><use href="#i-import"/></svg> Importer un fichier Excel ou CSV<small>Ajoute les clients de votre fichier actuel (.xlsx ou .csv). Les numéros déjà présents ne sont pas ajoutés en double.</small></button>
+    <button class="btn" id="mExporter"><svg class="ic" aria-hidden="true"><use href="#i-file-spreadsheet"/></svg> Exporter vers Excel<small>Crée un fichier .csv qui s'ouvre dans Excel.</small></button>
+    <button class="btn" id="mExporterV"><svg class="ic" aria-hidden="true"><use href="#i-car"/></svg> Exporter le stock vers Excel<small>Crée un fichier .csv avec tous les véhicules, prix, frais et marges.</small></button>
     <button class="btn" id="mMentions">ℹ️ À propos et mentions légales<small>Éditeur, confidentialité des données, conditions d’utilisation.</small></button>
-    <button class="btn" id="mSauvegarder">💾 Faire une sauvegarde<small>Télécharge une copie complète (clients, véhicules et historique). À faire régulièrement.</small></button>
-    <button class="btn" id="mAuto">📁 <span id="mAutoTitre">Sauvegarde automatique dans un dossier</span><small id="mAutoTexte">Choisissez un dossier (OneDrive, Google Drive, clé USB…) : l'appli y range une copie chaque jour, toute seule.</small></button>
-    <button class="btn" id="mRestaurer">♻️ Restaurer une sauvegarde<small>Remplace la liste actuelle par celle d'un fichier de sauvegarde.</small></button>
-    <button class="btn" id="mTest">🧪 <span id="mTestTitre">Mode test</span><small id="mTestTexte">Essayer l'appli avec des clients et des prix fictifs, sans toucher aux vrais clients.</small></button>
-    <button class="btn" id="mTestReset" hidden>🔄 Recréer les clients de test<small>Efface les modifications faites en mode test et remet la liste de départ.</small></button>
+    <button class="btn" id="mSauvegarder"><svg class="ic" aria-hidden="true"><use href="#i-save"/></svg> Faire une sauvegarde<small>Télécharge une copie complète (clients, véhicules et historique). À faire régulièrement.</small></button>
+    <button class="btn" id="mAuto"><svg class="ic" aria-hidden="true"><use href="#i-folder-sync"/></svg> <span id="mAutoTitre">Sauvegarde automatique dans un dossier</span><small id="mAutoTexte">Choisissez un dossier (OneDrive, Google Drive, clé USB…) : l'appli y range une copie chaque jour, toute seule.</small></button>
+    <button class="btn" id="mRestaurer"><svg class="ic" aria-hidden="true"><use href="#i-archive-restore"/></svg> Restaurer une sauvegarde<small>Remplace la liste actuelle par celle d'un fichier de sauvegarde.</small></button>
+    <button class="btn" id="mTest"><svg class="ic" aria-hidden="true"><use href="#i-flask-conical"/></svg> <span id="mTestTitre">Mode test</span><small id="mTestTexte">Essayer l'appli avec des clients et des prix fictifs, sans toucher aux vrais clients.</small></button>
+    <button class="btn" id="mTestReset" hidden><svg class="ic" aria-hidden="true"><use href="#i-rotate-ccw"/></svg> Recréer les clients de test<small>Efface les modifications faites en mode test et remet la liste de départ.</small></button>
     <p class="note" id="infoStockage"></p>
   </div>
 </dialog>
@@ -602,10 +633,10 @@
 <!-- Fiche véhicule -->
 <dialog id="dlgVehicule" style="width:min(760px,97vw)">
   <form method="dialog" id="formVehicule">
-    <div class="d-tete"><h2 id="titreVehicule">Nouveau véhicule</h2><button class="btn" value="annuler" formnovalidate>✕</button></div>
+    <div class="d-tete"><h2 id="titreVehicule">Nouveau véhicule</h2><button class="btn" value="annuler" formnovalidate title="Fermer"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button></div>
     <div class="d-corps">
       <fieldset class="bloc c c-nuit">
-      <legend>🚗 La voiture</legend>
+      <legend><svg class="ic" aria-hidden="true"><use href="#i-car"/></svg> La voiture</legend>
       <div class="grille g3">
         <label>Marque<input name="marque" required autocomplete="off" placeholder="ex. Toyota"></label>
         <label>Modèle<input name="modele" required autocomplete="off" placeholder="ex. Corolla"></label>
@@ -640,7 +671,7 @@
       </fieldset>
 
       <fieldset class="bloc c c-taxi" id="blocTaxi">
-        <legend>🚕 Équipement taxi / VTC</legend>
+        <legend><svg class="ic" aria-hidden="true"><use href="#i-car-taxi-front"/></svg> Équipement taxi / VTC</legend>
         <label class="case"><input type="checkbox" name="deposeLumineux"> Lumineux déposé</label>
         <label class="case"><input type="checkbox" name="deposeTaximetre"> Taximètre déposé</label>
         <label class="case"><input type="checkbox" name="deposeTerminal"> Terminal de paiement déposé</label>
@@ -649,7 +680,7 @@
       </fieldset>
 
       <fieldset class="bloc c c-prix">
-        <legend>💶 Prix et frais</legend>
+        <legend><svg class="ic" aria-hidden="true"><use href="#i-receipt-euro"/></svg> Prix et frais</legend>
         <div class="grille g3">
           <label>Prix d'achat (€)<input name="prixAchat" type="number" min="0" step="100" inputmode="numeric"></label>
           <label>Prix de vente affiché (€)<input name="prixVente" type="number" min="0" step="100" inputmode="numeric"></label>
@@ -671,7 +702,7 @@
       </fieldset>
 
       <fieldset class="bloc c c-vente" id="cadreVente">
-        <legend>🤝 Vente / réservation</legend>
+        <legend><svg class="ic" aria-hidden="true"><use href="#i-handshake"/></svg> Vente / réservation</legend>
         <div class="grille g3" id="blocVente">
           <label>Vendu à (client)<select name="acheteurId" class="choixClient"></select></label>
           <label>Prix de vente final (€)<input name="prixVendu" type="number" min="0" step="100" inputmode="numeric"></label>
@@ -690,13 +721,13 @@
           </label>
           <label>Véhicule repris au client<input name="repriseDesc" placeholder="ex. Renault Twingo AB-123-CD"></label>
           <label>Valeur de reprise déduite (€)<input name="repriseMontant" type="number" min="0" step="100" inputmode="numeric"></label>
-          <label class="bouton-reprise"><span>&nbsp;</span><button type="button" class="btn" id="btnCreerReprise">🔁 Créer la fiche du véhicule repris</button></label>
+          <label class="bouton-reprise"><span>&nbsp;</span><button type="button" class="btn" id="btnCreerReprise"><svg class="ic" aria-hidden="true"><use href="#i-repeat-2"/></svg> Créer la fiche du véhicule repris</button></label>
         </div>
         <div class="bilan" id="resteV"></div>
       </fieldset>
 
       <fieldset class="bloc c c-cles" id="blocChecklist">
-        <legend>✅ Avant de remettre les clés <span class="note" id="etatChecklist"></span></legend>
+        <legend><svg class="ic" aria-hidden="true"><use href="#i-key-round"/></svg> Avant de remettre les clés <span class="note" id="etatChecklist"></span></legend>
         <label class="case"><input type="checkbox" name="chkHistovec"> Certificat de situation administrative (HistoVec) de moins de 15 jours remis</label>
         <label class="case"><input type="checkbox" name="chkCT"> Contrôle technique de moins de 6 mois remis</label>
         <label class="case"><input type="checkbox" name="chkCarteGrise"> Carte grise barrée, datée et signée (« vendu le … à … h »)</label>
@@ -721,7 +752,7 @@
 <!-- Ma société -->
 <dialog id="dlgSociete">
   <form method="dialog" id="formSociete">
-    <div class="d-tete"><h2>🏢 Ma société</h2><button class="btn" value="annuler" formnovalidate>✕</button></div>
+    <div class="d-tete"><h2><svg class="ic" aria-hidden="true"><use href="#i-building-2"/></svg> Ma société</h2><button class="btn" value="annuler" formnovalidate title="Fermer"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button></div>
     <div class="d-corps">
       <p class="note" style="margin-top:0">Ces informations apparaissent en haut des bons de commande et des factures.</p>
       <div class="grille">
@@ -738,7 +769,7 @@
         <label>E-mail<input name="email" type="email"></label>
         <label class="large">IBAN (pour les virements, facultatif)<input name="iban"></label>
       </div>
-      <h3 style="margin:16px 0 4px;font-size:15px">🎨 Affichage en haut de l’appli</h3>
+      <h3 style="margin:16px 0 4px;font-size:15px"><svg class="ic" aria-hidden="true"><use href="#i-palette"/></svg> Affichage en haut de l’appli</h3>
       <p class="note" style="margin-top:0">Votre nom et votre logo s’affichent en haut de l’écran ; le logo figure aussi sur les bons de commande et les factures.</p>
       <div class="grille">
         <label>Nom affiché (ligne 1)<input name="enseigne" placeholder="ex. Elite Autos (sinon : le nom de la société)"></label>
@@ -755,7 +786,7 @@
 <!-- Note de frais -->
 <dialog id="dlgDepense">
   <form method="dialog" id="formDepense">
-    <div class="d-tete"><h2 id="titreDepense">🧾 Note de frais</h2><button class="btn" value="annuler" formnovalidate>✕</button></div>
+    <div class="d-tete"><h2 id="titreDepense"><svg class="ic" aria-hidden="true"><use href="#i-receipt"/></svg> Note de frais</h2><button class="btn" value="annuler" formnovalidate title="Fermer"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button></div>
     <div class="d-corps">
       <div class="grille">
         <label>Date<input name="date" type="date" required></label>
@@ -781,16 +812,16 @@
 <!-- Aperçu avant impression -->
 <dialog id="dlgApercu" class="apercu-doc">
   <div class="d-tete"><h2 id="titreApercu">Aperçu</h2>
-    <button class="btn primaire" id="btnPdf">📥 Télécharger le PDF</button>
-    <button class="btn" id="btnImprimer">🖨️ Imprimer</button>
-    <button class="btn" data-fermer>✕</button></div>
+    <button class="btn primaire" id="btnPdf"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg> Télécharger le PDF</button>
+    <button class="btn" id="btnImprimer"><svg class="ic" aria-hidden="true"><use href="#i-printer"/></svg> Imprimer</button>
+    <button class="btn" data-fermer title="Fermer"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button></div>
   <div class="d-corps"><div class="feuille" id="feuille"></div></div>
 </dialog>
 <div id="impression"></div>
 
 <!-- Reporter un rappel -->
 <dialog id="dlgReport" style="width:min(380px,94vw)">
-  <div class="d-tete"><h2>📅 Reporter le rappel</h2><button class="btn" data-fermer>✕</button></div>
+  <div class="d-tete"><h2><svg class="ic" aria-hidden="true"><use href="#i-calendar-clock"/></svg> Reporter le rappel</h2><button class="btn" data-fermer title="Fermer"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button></div>
   <div class="d-corps">
     <p style="margin:0 0 10px"><b id="reportNom"></b></p>
     <label>Nouvelle date de rappel<input type="date" id="reportDate"></label>
@@ -800,7 +831,7 @@
 
 <!-- Confidentialité -->
 <dialog id="dlgMentions">
-  <div class="d-tete"><h2>ℹ️ Mentions légales</h2><button class="btn" data-fermer>✕</button></div>
+  <div class="d-tete"><h2><svg class="ic" aria-hidden="true"><use href="#i-info"/></svg> Mentions légales</h2><button class="btn" data-fermer title="Fermer"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button></div>
   <div class="d-corps confidentialite">
     <h3>Éditeur</h3>
     <p><b>MR Digital Solutions</b> (SIREN 834 059 453)<br>Contact : <a href="mailto:mrdigitalsolutions.pro@gmail.com">mrdigitalsolutions.pro@gmail.com</a></p>
@@ -819,13 +850,14 @@
     <p>MR Digital Solutions ne saurait être tenue responsable d’une erreur de saisie, d’une perte de données due à l’effacement du navigateur ou à l’absence de sauvegarde, ni de l’usage fait des documents produits.</p>
     <h3>Propriété</h3>
     <p>L’application, son code et sa présentation sont la propriété de MR Digital Solutions. Toute reproduction ou diffusion sans autorisation écrite est interdite.</p>
+    <p class="note">Icônes : Lucide (lucide.dev), © Lucide Icons and Contributors, licence ISC.</p>
     <p class="note">© 2026 MR Digital Solutions – tous droits réservés.</p>
   </div>
   <div class="d-pied"><span class="espace"></span><button class="btn primaire" data-fermer>Fermer</button></div>
 </dialog>
 
 <dialog id="dlgPrive">
-  <div class="d-tete"><h2>🔒 Vos données restent chez vous</h2><button class="btn" data-fermer>✕</button></div>
+  <div class="d-tete"><h2><svg class="ic" aria-hidden="true"><use href="#i-lock"/></svg> Vos données restent chez vous</h2><button class="btn" data-fermer title="Fermer"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button></div>
   <div class="d-corps confidentialite">
     <p>Les fiches clients (noms, numéros, notes, prix, historique) sont enregistrées <b>uniquement sur cet appareil</b>, dans le navigateur.</p>
     <ul>
@@ -833,7 +865,7 @@
       <li>Personne d'autre n'y a accès, pas même le créateur de l'appli.</li>
       <li>L'appli fonctionne aussi <b>sans connexion</b>.</li>
     </ul>
-    <p class="note">Deux actions transmettent un numéro, et seulement quand vous cliquez : <b>📞 Appeler</b> le passe à votre téléphone, et <b>WhatsApp</b> l'ouvre dans WhatsApp pour appeler ou écrire.</p>
+    <p class="note">Deux actions transmettent un numéro, et seulement quand vous cliquez : <b>Appeler</b> le passe à votre téléphone, et <b>WhatsApp</b> l'ouvre dans WhatsApp pour appeler ou écrire.</p>
     <p class="note">Comme tout reste sur cet appareil, pensez à faire une <b>sauvegarde</b> régulière (menu Fichier).</p>
   </div>
   <div class="d-pied"><span class="espace"></span><button class="btn primaire" data-fermer>J'ai compris</button></div>
@@ -841,7 +873,7 @@
 
 <!-- Import -->
 <dialog id="dlgImport">
-  <div class="d-tete"><h2>Importer des clients</h2><button class="btn" data-fermer>✕</button></div>
+  <div class="d-tete"><h2>Importer des clients</h2><button class="btn" data-fermer title="Fermer"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button></div>
   <div class="d-corps">
     <p class="note" id="importResume"></p>
     <div class="grille" id="importColonnes"></div>

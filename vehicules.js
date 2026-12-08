@@ -52,7 +52,7 @@ const nomClient = (id) => {
 };
 // Lien vers l'annonce, seulement si c'est une vraie adresse web
 const lienAnnonce = (v) => (/^https?:\/\//i.test(v.annonce || '') && v.statut !== 'vendu'
-  ? `<a class="lien-annonce" href="${esc(v.annonce)}" target="_blank" rel="noopener" title="Ouvrir l'annonce">🔗 Annonce</a>` : '');
+  ? `<a class="lien-annonce" href="${esc(v.annonce)}" target="_blank" rel="noopener" title="Ouvrir l'annonce">${ic('external-link')} Annonce</a>` : '');
 const titreVehicule = (v) => [v.marque, v.modele, v.version].filter(Boolean).join(' ');
 
 /* ---------- Acheteurs intéressés ----------
@@ -137,7 +137,7 @@ function rendreVehicules() {
   if (!vehicules.length) {
     zone.innerHTML = `<div class="vide"><p><b>Aucun véhicule pour l'instant.</b></p>
       <p>Ajoutez votre premier véhicule : achat, frais, prix de vente, et l'appli calcule la marge.</p>
-      <button class="btn primaire" data-action="ajouterV">＋ Ajouter un véhicule</button></div>`;
+      <button class="btn primaire" data-action="ajouterV">${ic('plus')} Ajouter un véhicule</button></div>`;
     return;
   }
   if (!liste.length) { zone.innerHTML = '<div class="vide">Aucun véhicule ne correspond.</div>'; return; }
@@ -164,9 +164,9 @@ function rendreVehicules() {
     return `<div class="client vehicule v-${v.statut}" data-id="${v.id}">
       <div><span class="titre" data-action="ouvrirV">${esc(titreVehicule(v))}</span> ${badges.join(' ')}</div>
       <div class="actions">
-        ${interesses.length ? `<button class="btn-interesses" data-action="interesses" title="Acheteurs qui cherchent ce type de véhicule">👥 ${interesses.length} acheteur${interesses.length > 1 ? 's' : ''}</button>` : ''}
+        ${interesses.length ? `<button class="btn-interesses" data-action="interesses" title="Acheteurs qui cherchent ce type de véhicule">${ic('user-search')} ${interesses.length} acheteur${interesses.length > 1 ? 's' : ''}</button>` : ''}
         ${lienAnnonce(v)}
-        <button class="btn" data-action="ouvrirV" title="Ouvrir la fiche">✏️</button>
+        <button class="btn" data-action="ouvrirV" title="Ouvrir la fiche">${ic('pencil')}</button>
       </div>
       <div class="infos">${infos}</div>
       <div class="prix-ligne">${prix}</div>
@@ -204,7 +204,7 @@ function ligneFrais(f = { date: aujourdhui() }) {
     <input class="montant" type="number" min="0" step="10" inputmode="numeric" placeholder="€ TTC" value="${esc(f.montant ?? '')}">
     <input class="date" type="date" title="Date de la dépense" value="${esc(f.date || '')}">
     <label class="justif" title="Cochez quand vous avez la facture du fournisseur"><input type="checkbox" class="justificatif" ${f.justificatif ? 'checked' : ''}> facture</label>
-    <button type="button" class="btn" data-suppr-frais title="Retirer">✕</button>`;
+    <button type="button" class="btn" data-suppr-frais title="Retirer">${ic('x')}</button>`;
   $('#listeFrais').appendChild(div);
   return div;
 }
@@ -278,14 +278,14 @@ function rendreInteresses(v) {
   if (!v || v.statut === 'vendu') { bloc.hidden = true; return; }
   const liste = acheteursInteresses(v);
   bloc.hidden = false;
-  bloc.innerHTML = `<h3 style="margin:0 0 6px;font-size:15px">👥 Acheteurs qui peuvent être intéressés (${liste.length})</h3>`
+  bloc.innerHTML = `<h3 style="margin:0 0 6px;font-size:15px">${ic('user-search')} Acheteurs qui peuvent être intéressés (${liste.length})</h3>`
     + (liste.length ? liste.map(({ c, parNom }) => {
       const intl = telInternational(c.tel);
       return `<div class="interesse" data-client="${c.id}">
         <span class="qui"><b>${esc((c.nom || '').toUpperCase())} ${esc(c.prenom || '')}</b>
           <small>${parNom ? 'Cherche : ' : 'Budget proche, rien de précis : '}${esc(c.vehicule || '—')}${c.prix ? ` · ${libellePrix(c.type)} ${prixFr(c.prix)}` : ''}</small></span>
-        ${intl ? `<a class="appel" href="tel:${esc(intl)}" data-appel-client="${c.id}">📞 <span class="b-txt"><small>Appel normal</small>${esc(telLisible(c.tel))}</span></a>
-        <a class="wa" href="https://wa.me/${intl.slice(1)}" target="_blank" rel="noopener"><span class="b-txt"><small>Appel ou message</small>WhatsApp</span></a>` : ''}
+        ${intl ? `<a class="appel" href="tel:${esc(intl)}" data-appel-client="${c.id}">${ic('phone')} <span class="b-txt"><small>Appel normal</small>${esc(telLisible(c.tel))}</span></a>
+        <a class="wa" href="https://wa.me/${intl.slice(1)}" target="_blank" rel="noopener">${ic('message-circle')}<span class="b-txt"><small>Appel ou message</small>WhatsApp</span></a>` : ''}
       </div>`;
     }).join('') : '<p class="note" style="margin:0">Aucun acheteur ne correspond pour l\'instant (marque, modèle ou budget).</p>');
 }
@@ -403,7 +403,7 @@ function changerVue(nouvelle) {
   $('#vueDocuments').hidden = vue !== 'documents';
   $('#vueCompta').hidden = vue !== 'compta';
   $('#btnAjouter').hidden = vue === 'documents';
-  $('#btnAjouter').textContent = vue === 'vehicules' ? '＋ Nouveau véhicule' : vue === 'compta' ? '＋ Nouvelle dépense' : '＋ Nouveau client';
+  $('#btnAjouter').innerHTML = ic('plus') + ' ' + (vue === 'vehicules' ? 'Nouveau véhicule' : vue === 'compta' ? 'Nouvelle dépense' : 'Nouveau client');
   $('#recherche').placeholder = vue === 'vehicules' ? 'Rechercher une marque, un modèle, une immatriculation…' : 'Rechercher un nom, un numéro, une voiture…';
   rafraichir();
 }

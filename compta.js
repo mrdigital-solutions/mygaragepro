@@ -145,7 +145,7 @@ function tableDepenses(d, ecran) {
   return `<div class="doc police"><table>
     <tr><th>Date</th><th>Catégorie</th><th>Détail</th><th>Véhicule</th><th>Payé avec</th><th>Montant TTC</th><th>dont TVA</th><th>Justificatif</th></tr>
     ${d.deps.map((x) => { const v = vehicules.find((y) => y.id === x.vehiculeId); return `<tr${ecran ? ` data-depense="${x.id}" style="cursor:pointer"` : ''}>
-      <td>${esc(dateFr(x.date))}</td><td>${esc(x.categorie)}${x.fixe ? ' 🔁' : ''}</td><td>${esc(x.libelle || '')}</td><td>${v ? esc(titreVehicule(v)) : ''}</td>
+      <td>${esc(dateFr(x.date))}</td><td>${esc(x.categorie)}${x.fixe ? ' ' + ic('repeat') : ''}</td><td>${esc(x.libelle || '')}</td><td>${v ? esc(titreVehicule(v)) : ''}</td>
       <td>${esc(libellePaiement(x.paiement))}${x.paiement === 'perso' ? ` (${esc(x.payePar || '?')}${x.rembourse ? ', remboursé' : ', <b>à rembourser</b>'})` : ''}</td>
       <td class="droite">${euros(nombre(x.montant))}</td><td class="droite">${x.tva !== '' && x.tva !== undefined ? euros(nombre(x.tva)) : ''}</td>
       <td>${ecran ? `<label class="justif-c"><input type="checkbox" data-justif-d="${x.id}" ${x.justificatif ? 'checked' : ''}> ${x.justificatif ? 'Oui' : '<span class="manque">à récupérer</span>'}</label>` : (x.justificatif ? 'Oui' : 'NON')}</td></tr>`; }).join('')}
@@ -185,10 +185,10 @@ function rendreCompta() {
     <div class="chiffre t-or"><b class="${d.reste >= 0 ? 'marge-pos' : 'marge-neg'}">${prixFr(Math.round(d.reste))}</b><span>reste après notes de frais (avant impôts)</span></div>
     <div class="chiffre t-or"><b>${prixFr(Math.round(d.tva))}</b><span>TVA estimée sur les ventes</span></div>`;
   const m = piecesManquantes(d);
-  $('#comptaManques').innerHTML = `<h3>📋 À réunir pour le comptable <span class="nb">${m.length}</span></h3>
+  $('#comptaManques').innerHTML = `<h3>${ic('clipboard-list')} À réunir pour le comptable <span class="nb">${m.length}</span></h3>
     ${m.length ? `<p class="aide">Cliquez sur une ligne pour compléter la fiche du véhicule.</p><ul class="liste-manques">${m.map((x) =>
-      `<li ${x.dep ? `data-depense="${x.dep}"` : `data-ouvrir-v="${x.v.id}"`} class="${x.grave ? 'grave' : ''}">${x.grave ? '⛔ ' : ''}${esc(x.txt)}</li>`).join('')}</ul>`
-    : '<p class="ok-jour">✅ Tout est complet pour cette période : le dossier peut partir chez le comptable.</p>'}`;
+      `<li ${x.dep ? `data-depense="${x.dep}"` : `data-ouvrir-v="${x.v.id}"`} class="${x.grave ? 'grave' : ''}">${x.grave ? ic('circle-x') + ' ' : ''}${esc(x.txt)}</li>`).join('')}</ul>`
+    : `<p class="ok-jour">${ic('circle-check')} Tout est complet pour cette période : le dossier peut partir chez le comptable.</p>`}`;
   $('#nbVentesC').textContent = d.ventes.length;
   $('#nbAchatsC').textContent = d.achats.length;
   $('#nbFraisC').textContent = d.frais.length;

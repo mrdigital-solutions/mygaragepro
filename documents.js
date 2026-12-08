@@ -375,10 +375,10 @@ function rendreDocuments() {
   // Ma société
   const s = societe;
   const complet = s.nom && s.siret && s.adresse;
-  $('#carteSociete').innerHTML = `<h3>🏢 Ma société</h3>
+  $('#carteSociete').innerHTML = `<h3>${ic('building-2')} Ma société</h3>
     <div class="societe-resume">${s.nom ? `<b>${esc(s.nom)}</b>${s.forme ? ` – ${esc(s.forme)}` : ''}<br>${esc(adresseComplete(s))}<br>SIRET ${esc(s.siret || '—')}${s.tva ? ` · TVA ${esc(s.tva)}` : ''}` : '<span class="note">Pas encore renseignée.</span>'}</div>
     ${complet ? '' : '<div class="alerte-doc">Renseignez le nom, l’adresse et le SIRET : ils figurent sur tous les documents.</div>'}
-    <button class="btn" id="modifierSociete" style="margin-top:10px">✏️ ${s.nom ? 'Modifier' : 'Renseigner'}</button>`;
+    <button class="btn" id="modifierSociete" style="margin-top:10px">${ic('pencil')} ${s.nom ? 'Modifier' : 'Renseigner'}</button>`;
 
   // Choix du véhicule : vendus et réservés d'abord
   const ancien = $('#docVehicule').value;

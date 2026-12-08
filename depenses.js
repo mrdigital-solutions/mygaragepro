@@ -29,7 +29,7 @@ function ouvrirDepense(id, modele = null) {
   for (const k of ['date', 'categorie', 'libelle', 'montant', 'tva', 'paiement', 'payePar', 'vehiculeId', 'notes']) f.elements[k].value = d[k] ?? '';
   if (!f.elements.categorie.value) f.elements.categorie.value = 'Autre';
   for (const k of ['justificatif', 'rembourse', 'fixe']) f.elements[k].checked = !!d[k];
-  $('#titreDepense').textContent = depenseOuverte ? '🧾 Modifier la dépense' : '🧾 Nouvelle dépense';
+  $('#titreDepense').innerHTML = ic('receipt') + (depenseOuverte ? ' Modifier la dépense' : ' Nouvelle dépense');
   $('#btnSupprimerD').hidden = !depenseOuverte;
   majFormDepense();
   $('#dlgDepense').returnValue = '';

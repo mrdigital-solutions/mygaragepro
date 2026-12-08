@@ -138,7 +138,7 @@ function nomFichierPdf(titre) {
 async function telechargerPdf(titre, html, paysage) {
   const b = $('#btnPdf');
   const libelle = b.innerHTML;
-  b.disabled = true; b.textContent = '⏳ Création du PDF…';
+  b.disabled = true; b.innerHTML = ic('hourglass') + ' Création du PDF…';
   try {
     const blob = await creerPdf(html, paysage);
     const a = document.createElement('a');
