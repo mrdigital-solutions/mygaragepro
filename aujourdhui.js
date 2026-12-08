@@ -71,7 +71,7 @@ function rendreAujourdhui() {
     if (raisons.length) preparer.push({ v, raisons });
   }
   const htmlPreparer = preparer.map(({ v, raisons }) => ligneVehicule(v,
-    `${infosV(v)}${totalFrais(v) ? ` · Frais engagés ${prixFr(totalFrais(v))}` : ''}`, raisons.join(' · '))).join('');
+    `${infosV(v)}${fraisTotaux(v) ? ` · Frais engagés ${prixFr(fraisTotaux(v))}` : ''}`, raisons.join(' · '))).join('');
 
   // 4. Contrôle technique : véhicules de plus de 4 ans en stock
   const anneeLimite = Number(auj.slice(0, 4)) - 4;

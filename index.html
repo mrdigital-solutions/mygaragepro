@@ -156,6 +156,11 @@
   details.bloc-identite .grille { margin-top: 10px; }
   .boutons-docs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
   .groupe-docs { margin-top: 14px; }
+  .depenses-v { margin: 10px 0; padding-top: 8px; border-top: 1px dashed var(--bord); }
+  .depenses-v .tete-frais { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .liste-dep-v { margin: 6px 0; padding-left: 18px; font-size: 14px; }
+  .liste-dep-v li { cursor: pointer; padding: 2px 0; }
+  .liste-dep-v li:hover { text-decoration: underline; }
   .resume-depenses { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; }
   .puce-info { background: var(--bleu-clair); border-radius: 999px; padding: 3px 10px; font-size: 13px; }
   .liste-manques { margin: 0; padding-left: 20px; font-size: 14px; }
@@ -540,6 +545,7 @@
           </span>
         </div>
         <div id="listeFrais"></div>
+        <div id="depensesV" class="depenses-v"></div>
         <div class="grille g3" id="blocVente">
           <label>Vendu à (client)<select name="acheteurId" class="choixClient"></select></label>
           <label>Prix de vente final (€)<input name="prixVendu" type="number" min="0" step="100" inputmode="numeric"></label>

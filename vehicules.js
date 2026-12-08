@@ -28,7 +28,13 @@ function enregistrerVehicules() {
 /* ---------- Calculs ---------- */
 const nombre = (v) => (v === '' || v === null || v === undefined ? 0 : Number(v) || 0);
 const totalFrais = (v) => (v.frais || []).reduce((t, f) => t + nombre(f.montant), 0);
-const coutRevient = (v) => nombre(v.prixAchat) + totalFrais(v);
+// Notes de frais rattachées au véhicule (essence aller-retour, péage, train…), saisies dans la Compta ou la fiche
+function depensesVehicule(v) {
+  try { return v && v.id ? depenses.filter((d) => d.vehiculeId === v.id && nombre(d.montant)) : []; } catch { return []; }
+}
+const fraisDeplacement = (v) => depensesVehicule(v).reduce((t, d) => t + nombre(d.montant), 0);
+const fraisTotaux = (v) => totalFrais(v) + fraisDeplacement(v);
+const coutRevient = (v) => nombre(v.prixAchat) + fraisTotaux(v);
 function margeVehicule(v) {
   const vente = v.statut === 'vendu' && v.prixVendu ? nombre(v.prixVendu) : nombre(v.prixVente);
   if (!vente || !v.prixAchat) return null;
@@ -149,7 +155,7 @@ function rendreVehicules() {
     const infos = [v.annee, kmFr(v.km), v.energie, v.boite, v.immat ? esc(v.immat.toUpperCase()) : ''].filter(Boolean).map((x) => `<span>${x}</span>`).join('');
     const prix = [
       v.prixAchat ? `Achat <b>${prixFr(v.prixAchat)}</b>` : '',
-      totalFrais(v) ? `Frais <b>${prixFr(totalFrais(v))}</b>` : '',
+      fraisTotaux(v) ? `Frais <b>${prixFr(fraisTotaux(v))}</b>` : '',
       v.statut === 'vendu' && v.prixVendu ? `Vendu <b>${prixFr(v.prixVendu)}</b>` : (v.prixVente ? `Vente <b>${prixFr(v.prixVente)}</b>` : ''),
       marge !== null ? `Marge <b class="${marge >= 0 ? 'marge-pos' : 'marge-neg'}">${prixFr(marge)}</b>` : '',
       j !== null ? (v.statut === 'vendu' ? `Vendu en ${j} j` : `En stock depuis <b>${j} j</b>`) : '',
@@ -206,6 +212,17 @@ function lireFrais() {
     .filter((f) => f.libelle || f.montant !== '');
 }
 
+function rendreDepensesV() {
+  const bloc = $('#depensesV');
+  if (!enEditionV) { bloc.innerHTML = '<p class="note">Essence, péage, train pour aller chercher le véhicule : enregistrez d’abord le véhicule, puis ajoutez ces notes de frais ici.</p>'; return; }
+  const liste = depensesVehicule({ id: enEditionV });
+  bloc.innerHTML = `<div class="tete-frais"><b>Déplacements et notes de frais</b>
+      <span class="raccourcis-frais">${['Carburant', 'Péage / parking', 'Transport (train, taxi, avion…)', 'Repas'].map((c) =>
+        `<button type="button" class="mini" data-dep-cat="${esc(c)}">+ ${esc(c.split(' (')[0].split(' /')[0])}</button>`).join('')}</span></div>
+    ${liste.length ? `<ul class="liste-dep-v">${liste.map((x) => `<li data-depense-v="${x.id}">${esc(dateFr(x.date))} · ${esc(x.categorie)}${x.libelle ? ' – ' + esc(x.libelle) : ''} : <b>${prixFr(x.montant)}</b>${x.justificatif ? '' : ' <span class="manque">ticket à récupérer</span>'}</li>`).join('')}</ul>`
+      : '<p class="note" style="margin:4px 0">Aucune pour l’instant. Elles comptent dans le coût de revient et la marge.</p>'}`;
+}
+
 function majFormulaireV() {
   const f = $('#formVehicule');
   const prov = f.elements.provenance.value;
@@ -215,10 +232,11 @@ function majFormulaireV() {
   for (const k of ['prixVendu', 'dateVente', 'paiementVente']) f.elements[k].closest('label').hidden = f.elements.statut.value !== 'vendu';
   f.elements.acheteurId.closest('label').firstChild.textContent = f.elements.statut.value === 'vendu' ? 'Vendu à (client)' : 'Réservé par (client)';
   // Bilan en direct
-  const v = lireFormulaireV();
+  const v = { ...lireFormulaireV(), id: enEditionV };
   const marge = margeVehicule(v);
   $('#bilanV').innerHTML = `<span>Coût de revient : <b>${prixFr(coutRevient(v))}</b></span>`
     + `<span>Frais : <b>${prixFr(totalFrais(v))}</b></span>`
+    + (fraisDeplacement(v) ? `<span>Notes de frais : <b>${prixFr(fraisDeplacement(v))}</b></span>` : '')
     + (marge !== null ? `<span>${v.statut === 'vendu' ? 'Marge réalisée' : 'Marge prévue'} : <b class="${marge >= 0 ? 'marge-pos' : 'marge-neg'}">${prixFr(marge)}</b></span>` : '<span class="note">Indiquez le prix d\'achat et le prix de vente pour voir la marge.</span>');
 }
 
@@ -265,7 +283,9 @@ function ouvrirVehicule(id, versInteresses = false) {
   $('#titreVehicule').textContent = id ? titreVehicule(v) : 'Nouveau véhicule';
   $('#btnSupprimerV').hidden = !id;
   rendreInteresses(id ? v : null);
+  rendreDepensesV();
   majFormulaireV();
+  $('#dlgVehicule').returnValue = '';
   $('#dlgVehicule').showModal();
   if (versInteresses) $('#blocInteresses').scrollIntoView({ block: 'start' });
   else if (!id) f.elements.marque.focus();
@@ -364,7 +384,7 @@ $('#mExporterV').addEventListener('click', () => {
   const lignes = [entetes.join(';')];
   for (const v of vehicules) {
     lignes.push([v.marque, v.modele, v.version, v.annee, v.km, v.immat, v.vin, v.energie, v.boite, v.couleur, PROVENANCES[v.provenance], STATUTS[v.statut],
-      v.dateAchat ? dateFr(v.dateAchat) : '', v.prixAchat, totalFrais(v) || '', (v.frais || []).map((f) => `${f.libelle} ${f.montant} €`).join(' + '),
+      v.dateAchat ? dateFr(v.dateAchat) : '', v.prixAchat, fraisTotaux(v) || '', [...(v.frais || []).map((f) => `${f.libelle} ${f.montant} €`), ...depensesVehicule(v).map((x) => `${x.categorie} ${x.montant} €`)].join(' + '),
       coutRevient(v) || '', v.prixVente, v.prixVendu, v.dateVente ? dateFr(v.dateVente) : '', margeVehicule(v) ?? '', joursEnStock(v) ?? '',
       nomClient(v.vendeurId), nomClient(v.acheteurId), v.notes].map(cellule).join(';'));
   }

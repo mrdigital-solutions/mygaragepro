@@ -25,7 +25,6 @@ function ouvrirDepense(id, modele = null) {
   const f = $('#formDepense');
   f.elements.categorie.innerHTML = CATEGORIES_DEPENSE.map((c) => `<option>${esc(c)}</option>`).join('');
   f.elements.vehiculeId.innerHTML = '<option value="">— Aucun —</option>' + vehicules
-    .filter((v) => v.statut !== 'vendu' || (v.dateVente || '') >= aujourdhui().slice(0, 4))
     .map((v) => `<option value="${v.id}">${esc(titreVehicule(v))}${v.immat ? ` · ${esc(v.immat.toUpperCase())}` : ''}</option>`).join('');
   for (const k of ['date', 'categorie', 'libelle', 'montant', 'tva', 'paiement', 'payePar', 'vehiculeId', 'notes']) f.elements[k].value = d[k] ?? '';
   if (!f.elements.categorie.value) f.elements.categorie.value = 'Autre';
@@ -107,3 +106,15 @@ if (MODE_TEST && localStorage.getItem('eas-depenses-test-version') !== VERSION_D
   localStorage.setItem('eas-depenses-test-version', VERSION_DEPENSES_TEST);
   localStorage.setItem(CLE_DEPENSES, JSON.stringify(depenses));
 }
+
+/* ---------- Depuis la fiche d'un véhicule ---------- */
+$('#dlgVehicule').addEventListener('click', (e) => {
+  const cat = e.target.closest('[data-dep-cat]');
+  if (cat) { ouvrirDepense(null, { date: aujourdhui(), categorie: cat.dataset.depCat, paiement: 'Carte de la société', vehiculeId: enEditionV }); return; }
+  const ligne = e.target.closest('[data-depense-v]');
+  if (ligne) ouvrirDepense(ligne.dataset.depenseV);
+});
+// Après l'ajout / la modification d'une note de frais, la fiche véhicule ouverte se met à jour (coût de revient, marge)
+$('#dlgDepense').addEventListener('close', () => {
+  if ($('#dlgVehicule').open) { rendreDepensesV(); majFormulaireV(); }
+});

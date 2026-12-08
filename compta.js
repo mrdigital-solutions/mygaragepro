@@ -64,7 +64,11 @@ function donneesCompta(p) {
   const deps = depenses.filter((x) => nombre(x.montant) && dans(x.date)).sort((a, b) => a.date.localeCompare(b.date));
   const totalDepenses = deps.reduce((t, x) => t + nombre(x.montant), 0);
   const tvaDepenses = deps.reduce((t, x) => t + nombre(x.tva), 0);
-  return { debut, fin, ventes, achats, frais, ca, totalAchats, totalFraisP, margeBrute, tva, deps, totalDepenses, tvaDepenses };
+  // Les notes de frais d'un véhicule vendu sur la période sont déjà dans sa marge : on ne les retire pas une 2e fois
+  const idsVendus = new Set(ventes.map((v) => v.id));
+  const depsHorsMarge = deps.filter((x) => !idsVendus.has(x.vehiculeId)).reduce((t, x) => t + nombre(x.montant), 0);
+  const reste = margeBrute - depsHorsMarge;
+  return { debut, fin, ventes, achats, frais, ca, totalAchats, totalFraisP, margeBrute, tva, deps, totalDepenses, tvaDepenses, reste };
 }
 function piecesManquantes(d) {
   const m = [];
@@ -101,13 +105,13 @@ const euros = (n) => prixDoc(Math.round(n * 100) / 100);
 function tableVentes(d, ecran) {
   if (!d.ventes.length) return '<p class="note">Aucune vente sur la période.</p>';
   return `<div class="doc police"><table>
-    <tr><th>Date</th><th>Facture</th><th>Véhicule</th><th>Immat.</th><th>Acheteur</th><th>Règlement</th><th>Prix de vente TTC</th><th>Prix d’achat</th><th>Frais</th><th>Marge</th><th>Régime TVA</th><th>TVA estimée</th></tr>
+    <tr><th>Date</th><th>Facture</th><th>Véhicule</th><th>Immat.</th><th>Acheteur</th><th>Règlement</th><th>Prix de vente TTC</th><th>Prix d’achat</th><th>Frais (atelier + déplacements)</th><th>Marge</th><th>Régime TVA</th><th>TVA estimée</th></tr>
     ${d.ventes.map((v) => { const t = tvaVente(v); const marge = prixVenteFinal(v) - coutRevient(v); return `<tr${ecran ? ` data-ouvrir-v="${v.id}" style="cursor:pointer"` : ''}>
       <td>${esc(dateFr(v.dateVente))}</td><td>${v.factureNo ? esc(v.factureNo) : '<span class="manque">à éditer</span>'}</td><td>${esc(titreVehicule(v))}</td><td>${esc((v.immat || '').toUpperCase())}</td>
       <td>${esc(nomComplet(client(v.acheteurId)))}</td><td>${val(v.paiementVente)}</td><td class="droite">${euros(prixVenteFinal(v))}</td><td class="droite">${euros(nombre(v.prixAchat))}</td>
-      <td class="droite">${euros(totalFrais(v))}</td><td class="droite ${marge >= 0 ? 'marge-pos' : 'marge-neg'}">${euros(marge)}</td><td>${t.regime}</td><td class="droite">${euros(t.tva)}</td></tr>`; }).join('')}
+      <td class="droite">${euros(fraisTotaux(v))}</td><td class="droite ${marge >= 0 ? 'marge-pos' : 'marge-neg'}">${euros(marge)}</td><td>${t.regime}</td><td class="droite">${euros(t.tva)}</td></tr>`; }).join('')}
     <tr class="total"><td colspan="6">Total</td><td class="droite">${euros(d.ca)}</td><td class="droite">${euros(d.ventes.reduce((t, v) => t + nombre(v.prixAchat), 0))}</td>
-      <td class="droite">${euros(d.ventes.reduce((t, v) => t + totalFrais(v), 0))}</td><td class="droite">${euros(d.margeBrute)}</td><td></td><td class="droite">${euros(d.tva)}</td></tr>
+      <td class="droite">${euros(d.ventes.reduce((t, v) => t + fraisTotaux(v), 0))}</td><td class="droite">${euros(d.margeBrute)}</td><td></td><td class="droite">${euros(d.tva)}</td></tr>
   </table></div>`;
 }
 function tableAchats(d, ecran) {
@@ -172,7 +176,7 @@ function rendreCompta() {
     <div class="chiffre"><b>${prixFr(d.totalFraisP)}</b><span>frais (préparation, pièces…)</span></div>
     <div class="chiffre"><b class="${d.margeBrute >= 0 ? 'marge-pos' : 'marge-neg'}">${prixFr(d.margeBrute)}</b><span>marge sur les véhicules vendus</span></div>
     <div class="chiffre"><b>${prixFr(Math.round(d.totalDepenses))}</b><span>notes de frais (loyer, essence, repas…)</span></div>
-    <div class="chiffre"><b class="${d.margeBrute - d.totalDepenses >= 0 ? 'marge-pos' : 'marge-neg'}">${prixFr(Math.round(d.margeBrute - d.totalDepenses))}</b><span>reste après notes de frais (avant impôts)</span></div>
+    <div class="chiffre"><b class="${d.reste >= 0 ? 'marge-pos' : 'marge-neg'}">${prixFr(Math.round(d.reste))}</b><span>reste après notes de frais (avant impôts)</span></div>
     <div class="chiffre"><b>${prixFr(Math.round(d.tva))}</b><span>TVA estimée sur les ventes</span></div>`;
   const m = piecesManquantes(d);
   $('#comptaManques').innerHTML = `<h3>📋 À réunir pour le comptable <span class="nb">${m.length}</span></h3>
@@ -263,7 +267,7 @@ $('#comptaExcel').addEventListener('click', () => {
   for (const v of d.ventes) {
     const t = tvaVente(v);
     L.push(ligne([dateCourte(v.dateVente), v.factureNo || '', titreVehicule(v), (v.immat || '').toUpperCase(), v.vin, nomComplet(client(v.acheteurId)), v.paiementVente,
-      prixVenteFinal(v), nombre(v.prixAchat), totalFrais(v), prixVenteFinal(v) - coutRevient(v), t.regime, t.base, t.tva]));
+      prixVenteFinal(v), nombre(v.prixAchat), fraisTotaux(v), prixVenteFinal(v) - coutRevient(v), t.regime, t.base, t.tva]));
   }
   L.push('', ligne(['ACHATS DE VÉHICULES']), ligne(['Date', 'N° livre de police', 'Véhicule', 'Immatriculation', 'N° de série', 'Provenance', 'Vendeur', 'Paiement', 'Prix d\'achat']));
   for (const v of d.achats) L.push(ligne([dateCourte(v.dateAchat), v.numPolice || '', titreVehicule(v), (v.immat || '').toUpperCase(), v.vin, PROVENANCES[v.provenance] || '', nomComplet(client(v.vendeurId)), v.paiementAchat, nombre(v.prixAchat)]));
