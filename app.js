@@ -112,7 +112,7 @@ function carteClient(c) {
     c.dernierContact ? `Dernier appel : ${dateFr(c.dernierContact)}` : '',
   ].filter(Boolean).map((x) => `<span>${x}</span>`).join('');
   const wa = intl.startsWith('+') ? `<a class="wa" href="https://wa.me/${intl.slice(1)}" target="_blank" rel="noopener" title="Appeler ou écrire sur WhatsApp"><span class="b-txt"><small>Appel ou message</small>WhatsApp</span></a>` : '';
-  return `<div class="client" data-id="${c.id}">
+  return `<div class="client${c.type ? ` c-${c.type}` : ''}" data-id="${c.id}">
     <div><span class="nom" data-action="ouvrir">${esc((c.nom || '').toUpperCase())} ${esc(c.prenom || '')}</span> ${badges.join(' ')}</div>
     <div class="actions">
       ${intl ? `<a class="appel" href="tel:${esc(intl)}" data-action="appel" title="Appel normal depuis votre téléphone">📞 <span class="b-txt"><small>Appel normal</small>${esc(telLisible(c.tel))}</span></a>` : ''}

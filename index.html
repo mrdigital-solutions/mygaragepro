@@ -59,6 +59,16 @@
   .filtres { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; align-items: center; }
   .puce { border: 1px solid var(--bord); background: #fff; border-radius: 999px; padding: 6px 14px; cursor: pointer; }
   .puce.actif { background: var(--bleu); border-color: var(--bleu); color: #fff; }
+  /* Code couleur des clients : acheteur vert, vendeur bleu, prospect or, à rappeler or */
+  .puce[data-filtre="acheteur"] { border: 2px solid #2e9b54; }
+  .puce[data-filtre="vendeur"] { border: 2px solid #3b6fc4; }
+  .puce[data-filtre="prospect"], .puce[data-filtre="rappel"] { border: 2px solid #c9a646; }
+  .puce.actif[data-filtre="acheteur"] { background: #2e9b54; }
+  .puce.actif[data-filtre="vendeur"] { background: #3b6fc4; }
+  .puce.actif[data-filtre="prospect"], .puce.actif[data-filtre="rappel"] { background: #b8952f; }
+  .client.c-acheteur { border-left: 4px solid #2e9b54; }
+  .client.c-vendeur { border-left: 4px solid #3b6fc4; }
+  .client.c-prospect { border-left: 4px solid #c9a646; }
   .compteur { margin-left: auto; color: var(--gris); font-size: 14px; }
   .alerte { background: var(--orange-clair); border: 1px solid #f5c98f; color: #7a3e00; border-radius: 12px;
             padding: 10px 14px; margin-bottom: 12px; cursor: pointer; }
