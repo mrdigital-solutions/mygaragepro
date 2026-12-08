@@ -1,11 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-<defs>
-<radialGradient id="fond" cx="30%" cy="20%" r="95%"><stop offset="0" stop-color="#2c2c2c"/><stop offset=".55" stop-color="#0d0d0d"/><stop offset="1" stop-color="#060606"/></radialGradient>
-<linearGradient id="or" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff3c4"/><stop offset=".5" stop-color="#e0bf5f"/><stop offset="1" stop-color="#a5832a"/></linearGradient>
-</defs>
-<rect width="512" height="512" fill="url(#fond)"/>
-<rect x="56" y="56" width="400" height="400" rx="45" fill="none" stroke="url(#or)" stroke-width="4"/>
-<text x="256" y="260" text-anchor="middle" font-family="Georgia, serif" font-size="190" fill="url(#or)">MG</text>
-<path d="M150 300 H362" stroke="url(#or)" stroke-width="2.5"/>
-<text x="256" y="368" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-weight="700" font-size="46" letter-spacing="14" fill="url(#or)">PRO</text>
+<defs><linearGradient id="f" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0f1b2d"/><stop offset="1" stop-color="#19294b"/></linearGradient></defs>
+<rect width="512" height="512" fill="url(#f)"/>
+<text x="256" y="280" text-anchor="middle" font-family="Segoe UI Black, Segoe UI, Arial Black, sans-serif" font-weight="900" font-size="200" fill="#fff">MG</text>
+<rect x="131" y="320" width="250" height="80" rx="17" fill="#ff7a1a"/>
+<text x="256" y="380" text-anchor="middle" font-family="Segoe UI Black, Segoe UI, Arial Black, sans-serif" font-weight="900" font-size="60" fill="#0f1b2d">PRO</text>
 </svg>

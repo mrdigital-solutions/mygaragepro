@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>MyGarage Pro</title>
-<meta name="theme-color" content="#0c0c0c">
+<meta name="theme-color" content="#0f1b2d">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -297,6 +297,20 @@
   .flottant { position: fixed; right: 20px; bottom: 20px; border-radius: 999px; padding: 14px 22px;
               box-shadow: 0 4px 14px rgba(0,0,0,.3); font-size: 17px;
               background: #111 !important; border: 1px solid var(--or) !important; color: var(--or-clair) !important; }
+
+  /* ---------- Thème MyGarage Pro (par défaut) : bleu nuit + orange. Le thème « Noir et or » garde le style d'origine. ---------- */
+  body.theme-mgp { --or: #ff7a1a; --or-clair: #ffd2ad; --or-fonce: #d9650f; --bleu: #0f1b2d; }
+  body.theme-mgp header { background: linear-gradient(135deg, #0f1b2d 0%, #16294a 100%); border-bottom: 3px solid #ff7a1a; }
+  body.theme-mgp .marque { align-items: flex-start; }
+  body.theme-mgp .marque .elite { font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; font-weight: 800;
+                                  letter-spacing: .04em; margin-right: 0; background: none; color: #fff; }
+  body.theme-mgp .marque .signature { color: #ffb27a; letter-spacing: .18em; margin-right: 0; font-weight: 600; }
+  body.theme-mgp .marque .signature::before, body.theme-mgp .marque .signature::after { display: none; }
+  body.theme-mgp .sep-or { background: linear-gradient(transparent, rgba(255,122,26,.7), transparent); }
+  body.theme-mgp .logo .voiture.defaut { width: 46px; height: 46px; border-radius: 10px; }
+  body.theme-mgp .prive small { color: #a9b6cc; }
+  body.theme-mgp .flottant { background: #ff7a1a !important; border-color: #ff7a1a !important; color: #1a0d00 !important; font-weight: 700; }
+  body.theme-mgp #recherche:focus { box-shadow: 0 0 0 3px rgba(255,122,26,.4); }
   @media (max-width: 640px) {
       .marque .elite { font-size: 18px; letter-spacing: .18em; margin-right: -.18em; }
     .marque .signature { font-size: 8px; letter-spacing: .3em; margin-right: -.3em; }
@@ -680,6 +694,7 @@
       <div class="grille">
         <label>Nom affiché (ligne 1)<input name="enseigne" placeholder="ex. Elite Autos (sinon : le nom de la société)"></label>
         <label>Slogan (ligne 2, facultatif)<input name="slogan" placeholder="ex. Signature, Véhicules d’occasion…"></label>
+        <label>Couleurs de l’appli<select name="theme"><option value="mgp">Bleu nuit et orange (MyGarage Pro)</option><option value="or">Noir et or</option></select></label>
         <label class="large">Logo (image PNG ou JPG)<input type="file" id="fichierLogo" accept="image/*"></label>
       </div>
       <div class="apercu-logo" id="apercuLogo"></div>

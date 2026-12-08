@@ -10,7 +10,7 @@ let societe = (() => { try { return JSON.parse(localStorage.getItem(CLE_SOCIETE)
 if (MODE_TEST && !societe.nom) {
   societe = { nom: 'Elite Autos Signature', forme: 'SAS (exemple)', adresse: '1 rue de l’Exemple', cp: '69000', ville: 'Lyon',
     siret: '000 000 000 00000 (exemple)', rcs: 'RCS Lyon (exemple)', tva: 'FR00000000000 (exemple)', capital: '1 000 € (exemple)',
-    tel: '04 00 00 00 00', email: 'contact@exemple.fr', iban: '', enseigne: 'Elite Autos', slogan: 'Signature' };
+    tel: '04 00 00 00 00', email: 'contact@exemple.fr', iban: '', enseigne: 'Elite Autos', slogan: 'Signature', theme: 'or' };
   localStorage.setItem(CLE_SOCIETE, JSON.stringify(societe));
 }
 
@@ -418,7 +418,7 @@ function rendrePolice() {
 $('#vueDocuments').addEventListener('click', (e) => {
   if (e.target.closest('#modifierSociete')) {
     const f = $('#formSociete');
-    for (const k of CHAMPS_SOCIETE) f.elements[k].value = societe[k] || '';
+    for (const k of CHAMPS_SOCIETE) f.elements[k].value = societe[k] || (k === 'theme' ? 'mgp' : '');
     logoEnCours = societe.logo || '';
     $('#fichierLogo').value = '';
     apercuLogo();
@@ -479,7 +479,7 @@ $('#dlgSociete').addEventListener('close', () => {
 });
 
 /* ---------- Personnalisation : nom et logo du garage en haut de l'appli (MyGarage Pro) ---------- */
-const CHAMPS_SOCIETE = ['nom', 'forme', 'adresse', 'cp', 'ville', 'siret', 'rcs', 'tva', 'capital', 'tel', 'email', 'iban', 'enseigne', 'slogan'];
+const CHAMPS_SOCIETE = ['nom', 'forme', 'adresse', 'cp', 'ville', 'siret', 'rcs', 'tva', 'capital', 'tel', 'email', 'iban', 'enseigne', 'slogan', 'theme'];
 const PRODUIT = 'MyGarage Pro';
 let logoEnCours = '';
 function majEntete() {
@@ -489,8 +489,13 @@ function majEntete() {
   $('#ligne1').className = 'elite' + (l1.length > 20 ? ' tres-long' : l1.length > 13 ? ' long' : '');
   $('#ligne2').textContent = l2;
   $('#ligne2').hidden = !l2;
-  $('#imgLogo').src = societe.logo || 'voiture.png';
+  const noirOr = societe.theme === 'or';
+  document.body.classList.toggle('theme-mgp', !noirOr);
+  document.querySelector('meta[name="theme-color"]').content = noirOr ? '#0c0c0c' : '#0f1b2d';
+  // Logo par défaut : la voiture dorée en « Noir et or », l'icône MyGarage Pro sinon
+  $('#imgLogo').src = societe.logo || (noirOr ? 'voiture.png' : 'icon-192.png');
   $('#imgLogo').classList.toggle('perso', !!societe.logo);
+  $('#imgLogo').classList.toggle('defaut', !societe.logo && !noirOr);
   const nom = societe.enseigne || societe.nom;
   $('#logoApp').title = nom ? `${nom} – ${PRODUIT}` : PRODUIT;
   document.title = (MODE_TEST ? '🧪 TEST – ' : '') + (nom ? `${nom} – ${PRODUIT}` : PRODUIT);
