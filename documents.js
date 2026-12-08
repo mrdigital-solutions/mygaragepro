@@ -117,37 +117,55 @@ function docFacture(v) {
   </div>`;
 }
 
+/* Cerfa 15776*02 officiel (certificat de cession), rempli par-dessus l'image des 2 exemplaires.
+   Coordonnées relevées sur une image de 1654 × 2339 px (affichée à 1624 px : facteur 1,0185). */
+const K_CERFA = 1654 / 1624;
+const posX = (x) => (x * K_CERFA / 16.54).toFixed(2) + '%';
+const posY = (y) => (y * K_CERFA / 23.39).toFixed(2) + '%';
+const texteCerfa = (txt, x, y, classe = '') => (txt ? `<span class="${classe}" style="left:${posX(x)};top:${posY(y)}">${esc(txt)}</span>` : '');
+const casesCerfa = (txt, x0, largeur, y, max) => [...String(txt || '')].slice(0, max)
+  .map((ch, k) => texteCerfa(ch, x0 + largeur * (k + 0.5), y, 'c')).join('');
+const dateCerfa = (iso, centres, y) => (iso ? iso.slice(8, 10) + iso.slice(5, 7) + iso.slice(0, 4) : '').split('')
+  .map((ch, k) => texteCerfa(ch, centres[k], y, 'c')).join('');
+const croix = (x, y) => texteCerfa('X', x, y, 'c x');
+const CENTRES_DATE = (debut) => [0, 1, 2.25, 3.25, 4.5, 5.5, 6.5, 7.5].map((k) => debut + 15.5 + k * 31);
+
+// « 12 bis rue de la Paix » → numéro, extension, type de voie, nom de la voie
+function decouperAdresse(adr) {
+  const m = String(adr || '').trim().match(/^(\d+)\s*(bis|ter|quater)?\s*,?\s*(rue|avenue|av\.?|boulevard|bd|chemin|place|allée|allee|impasse|route|quai|cours|square|rond-point|lieu-dit|cité|cite|résidence|residence)?\s+(.*)$/i);
+  if (!m) return { num: '', ext: '', type: '', nom: String(adr || '') };
+  return { num: m[1], ext: m[2] || '', type: m[3] || '', nom: m[4] };
+}
+function adresseCerfa(o, y1, y2) {
+  const a = decouperAdresse(o?.adresse);
+  return texteCerfa(a.num, 298, y1) + texteCerfa(a.ext, 430, y1) + texteCerfa(a.type, 562, y1) + texteCerfa(a.nom, 772, y1)
+    + casesCerfa(o?.cp, 293, 38.8, y2, 5) + texteCerfa(o?.ville, 524, y2);
+}
+
 function docCession(v) {
   const a = client(v.acheteurId);
-  return `<div class="doc">
-    ${enteteSociete('Récapitulatif pour la déclaration de cession', `Préparé le ${esc(dateFr(aujourdhui()))}`)}
-    <p class="petit">Informations à reporter sur le certificat de cession officiel (cerfa n° 15776, disponible sur service-public.fr) ou dans votre espace professionnel d’immatriculation (SIV). Ce récapitulatif ne remplace pas le formulaire officiel.</p>
-    <h2>Véhicule</h2>
-    <table>
-      <tr><th style="width:40%">Numéro d’immatriculation</th><td>${val((v.immat || '').toUpperCase())}</td></tr>
-      <tr><th>Numéro d’identification (VIN)</th><td>${val(v.vin)}</td></tr>
-      <tr><th>Date de 1re immatriculation</th><td>${val(dateOuVide(v.dateMEC))}</td></tr>
-      <tr><th>Marque / dénomination commerciale</th><td>${val(titreVehicule(v))}</td></tr>
-      <tr><th>Kilométrage</th><td>${v.km ? esc(kmFr(v.km)) : val('')}</td></tr>
-    </table>
-    <h2>Cession</h2>
-    <table>
-      <tr><th style="width:40%">Date de la vente</th><td>${val(dateOuVide(v.dateVente))}</td></tr>
-      <tr><th>Heure de la vente</th><td>…… h ……</td></tr>
-    </table>
-    <h2>Ancien propriétaire (vendeur)</h2>
-    <table>
-      <tr><th style="width:40%">Société</th><td>${val(societe.nom)}</td></tr>
-      <tr><th>SIRET</th><td>${val(societe.siret)}</td></tr>
-      <tr><th>Adresse</th><td>${val(adresseComplete(societe))}</td></tr>
-    </table>
-    <h2>Nouveau propriétaire (acheteur)</h2>
-    <table>
-      <tr><th style="width:40%">Nom, prénom</th><td>${val(nomComplet(a))}</td></tr>
-      <tr><th>Date de naissance</th><td>${val(a ? dateOuVide(a.naissance) : '')}</td></tr>
-      <tr><th>Adresse</th><td>${val(adresseComplete(a))}</td></tr>
-    </table>
-  </div>`;
+  const s = societe;
+  const dateV = v.dateVente || aujourdhui();
+  const immat = (v.immat || '').toUpperCase().replace(/\s/g, '');
+  const commun = [
+    // Le véhicule
+    casesCerfa(immat, 98, 38.6, 327, 9), casesCerfa((v.vin || '').toUpperCase(), 474, 38.65, 327, 17),
+    dateCerfa(v.dateMEC, [1218, 1249, 1288, 1319, 1358, 1389, 1420, 1451], 327),
+    texteCerfa(v.marque, 102, 394), texteCerfa(v.version, 480, 394), texteCerfa('VP', 882, 394), texteCerfa(v.modele, 1209, 394),
+    texteCerfa(v.km ? Number(v.km).toLocaleString('fr-FR') : '', 570, 461),
+    // Ancien propriétaire : la société
+    croix(108, 761), texteCerfa(s.nom ? `${s.nom}${s.forme ? ' – ' + s.forme.replace(/\s*\(exemple\)/, '') : ''}` : '', 252, 809),
+    casesCerfa((s.siret || '').replace(/\D/g, ''), 1076, 31, 809, 14),
+    adresseCerfa(s, 893, 948),
+    croix(514, 1022), dateCerfa(dateV, CENTRES_DATE(128), 1066),
+    texteCerfa(s.ville, 182, 1396), texteCerfa(dateFr(dateV), 530, 1396),
+    // Nouveau propriétaire : l'acheteur
+    a ? croix(108, 1639) : '', texteCerfa(nomComplet(a), 252, 1715),
+    a ? dateCerfa(a.naissance, CENTRES_DATE(193), 1774) : '',
+    adresseCerfa(a, 1832, 1887),
+    texteCerfa(s.ville, 182, 2085), texteCerfa(dateFr(dateV), 530, 2085),
+  ].join('');
+  return [1, 2].map((n) => `<div class="cerfa-page"><img src="cerfa15776-${n}.jpg" alt="Cerfa 15776 – exemplaire ${n}">${commun}</div>`).join('');
 }
 
 function docAchat(v) {
@@ -234,17 +252,21 @@ function docPolice(annee, ecran = false) {
 
 /* ---------- Aperçu et impression ---------- */
 let pageLarge = false;
+let pageCerfa = false;
 function apercu(titre, html, paysage = false) {
   pageLarge = paysage;
+  pageCerfa = html.includes('cerfa-page');
   $('#titreApercu').textContent = titre;
   $('#feuille').innerHTML = html;
   $('#feuille').style.maxWidth = paysage ? '1100px' : '820px';
   $('#dlgApercu').showModal();
 }
-$('#btnImprimer').addEventListener('click', () => {
-  $('#impression').innerHTML = `<style>@page { size: A4 ${pageLarge ? 'landscape' : 'portrait'}; margin: 12mm; }</style>` + $('#feuille').innerHTML;
+$('#btnImprimer').addEventListener('click', async () => {
+  $('#impression').innerHTML = `<style>@page { size: A4 ${pageLarge ? 'landscape' : 'portrait'}; margin: ${pageCerfa ? 0 : '12mm'}; }</style>` + $('#feuille').innerHTML;
   $('#dlgApercu').close();
   document.body.classList.add('impression');
+  // Attendre que les images du Cerfa soient chargées avant d'imprimer
+  await Promise.all($$('#impression img').map((img) => (img.complete ? null : new Promise((fin) => { img.onload = fin; img.onerror = fin; }))));
   window.print();
 });
 window.addEventListener('afterprint', () => {
@@ -328,7 +350,7 @@ $('#vueDocuments').addEventListener('click', (e) => {
   if (!v) return;
   const type = bouton.dataset.doc;
   if (type === 'commande') apercu(`Bon de commande – ${titreVehicule(v)}`, docCommande(v));
-  if (type === 'cession') apercu(`Cession – ${titreVehicule(v)}`, docCession(v));
+  if (type === 'cession') apercu(`Certificat de cession (Cerfa 15776) – ${titreVehicule(v)}`, docCession(v));
   if (type === 'achat') apercu(`Déclaration d’achat – ${titreVehicule(v)}`, docAchat(v));
   if (type === 'facture') {
     if (!v.factureNo) {
