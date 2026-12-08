@@ -181,6 +181,7 @@ function ouvrirFiche(id) {
     f.elements[champ].value = c[champ] || '';
   }
   if (id) f.elements.tel.value = telLisible(c.tel);
+  for (const r of f.querySelectorAll('[name=type]')) r.checked = r.value === (c.type || '');
   $('#libellePrix').textContent = libellePrix(c.type) + ' (€)';
   $('#titreFiche').textContent = id ? `${(c.nom || '').toUpperCase()} ${c.prenom || ''}` : 'Nouveau client';
   $('#btnSupprimer').hidden = !id;
@@ -219,7 +220,9 @@ $('#dlgClient').addEventListener('close', () => {
   enregistrer();
 });
 
-$('#formClient').elements.type.addEventListener('change', (e) => { $('#libellePrix').textContent = libellePrix(e.target.value) + ' (€)'; });
+$('#formClient').addEventListener('change', (e) => {
+  if (e.target.name === 'type') $('#libellePrix').textContent = libellePrix(e.target.value) + ' (€)';
+});
 
 $('#hAjouter').addEventListener('click', () => {
   const texte = $('#hTexte').value.trim();

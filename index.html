@@ -200,6 +200,16 @@
   .c-cles.etat-vert  { border-left-color: #2e9b54; background: #f4fbf6; }
   .c-cles.etat-vert #etatChecklist { color: #1e7a3e; font-weight: 700; }
   details.bloc-identite.c { border-left-width: 5px; }
+  /* Choix Acheteur / Vendeur / Prospect en gros boutons */
+  .choix-type { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 2px 0 12px; }
+  .ct-titre { font-weight: 600; margin-right: 4px; }
+  .ct-puce { cursor: pointer; display: inline-block; margin: 0; padding: 0; }
+  .ct-puce input { position: absolute; opacity: 0; pointer-events: none; }
+  .ct-puce span { display: inline-block; padding: 7px 14px; border-radius: 999px; border: 2px solid var(--bord); background: #fff; font-weight: 600; font-size: 15px; }
+  .ct-puce input:focus-visible + span { outline: 3px solid rgba(59,111,196,.35); }
+  .p-acheteur input:checked + span { background: var(--vert-clair); border-color: var(--vert); color: var(--vert); }
+  .p-vendeur input:checked + span { background: var(--bleu-clair); border-color: var(--bleu); color: var(--bleu); }
+  .p-prospect input:checked + span { background: #eceff1; border-color: #8a94a6; color: #3c4655; }
   .historique.c { border: 1px solid var(--bord); border-left-width: 5px; border-radius: 12px; padding: 10px 14px 12px; }
   .section-jour.repliee .liste, .section-jour.repliee .lignes { display: none; }
   .plus-jour { margin-top: 6px; }
@@ -519,6 +529,12 @@
     <div class="d-corps">
       <fieldset class="bloc c c-vert">
       <legend>👤 Coordonnées</legend>
+      <div class="choix-type" role="radiogroup" aria-label="Type de client">
+        <span class="ct-titre">Ce client est :</span>
+        <label class="ct-puce p-acheteur"><input type="radio" name="type" value="acheteur"><span>🛒 Acheteur</span></label>
+        <label class="ct-puce p-vendeur"><input type="radio" name="type" value="vendeur"><span>🚗 Vendeur</span></label>
+        <label class="ct-puce p-prospect"><input type="radio" name="type" value="prospect"><span>👀 Prospect</span></label>
+      </div>
       <div class="grille">
         <label>Nom<input name="nom" required autocomplete="off"></label>
         <label>Prénom<input name="prenom" autocomplete="off"></label>
@@ -526,14 +542,6 @@
         <label>Autre téléphone<input name="tel2" type="tel" autocomplete="off"></label>
         <label>E-mail<input name="email" type="email" autocomplete="off"></label>
         <label>Ville<input name="ville" autocomplete="off"></label>
-        <label>Type
-          <select name="type">
-            <option value="">—</option>
-            <option value="acheteur">Acheteur</option>
-            <option value="vendeur">Vendeur</option>
-            <option value="prospect">Prospect</option>
-          </select>
-        </label>
       </div>
       </fieldset>
       <fieldset class="bloc c c-or">
