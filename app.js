@@ -62,7 +62,7 @@ function toast(msg) {
   toast.t = setTimeout(() => t.classList.remove('visible'), 2600);
 }
 
-const prixFr = (n) => Number(n).toLocaleString('fr-FR') + ' €';
+const prixFr = (n) => { const x = Number(n); return x.toLocaleString('fr-FR', Number.isInteger(Math.round(x * 100) / 100) ? {} : { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €'; };
 const libellePrix = (type) => ({ acheteur: 'Budget', vendeur: 'Prix demandé' }[type] || 'Prix');
 const lirePrix = (s) => {
   let t = String(s).replace(/[^\d,.]/g, '');

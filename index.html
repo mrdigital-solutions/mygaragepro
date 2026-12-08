@@ -69,6 +69,19 @@
   .client.c-acheteur { border-left: 4px solid #2e9b54; }
   .client.c-vendeur { border-left: 4px solid #3b6fc4; }
   .client.c-prospect { border-left: 4px solid #c9a646; }
+  /* Code couleur des véhicules : à acheter bleu, en préparation orange, en vente / réservé vert, vendu gris */
+  .puce[data-statut="a-acheter"] { border: 2px solid #3b6fc4; }
+  .puce[data-statut="preparation"] { border: 2px solid #d27a1c; }
+  .puce[data-statut="en-vente"], .puce[data-statut="reserve"] { border: 2px solid #2e9b54; }
+  .puce[data-statut="vendu"] { border: 2px solid #8a8f96; }
+  .puce.actif[data-statut="a-acheter"] { background: #3b6fc4; }
+  .puce.actif[data-statut="preparation"] { background: #d27a1c; }
+  .puce.actif[data-statut="en-vente"], .puce.actif[data-statut="reserve"] { background: #2e9b54; }
+  .puce.actif[data-statut="vendu"] { background: #8a8f96; }
+  .vehicule.v-a-acheter { border-left: 4px solid #3b6fc4; }
+  .vehicule.v-preparation { border-left: 4px solid #d27a1c; }
+  .vehicule.v-en-vente, .vehicule.v-reserve { border-left: 4px solid #2e9b54; }
+  .vehicule.v-vendu { border-left: 4px solid #8a8f96; }
   .compteur { margin-left: auto; color: var(--gris); font-size: 14px; }
   .alerte { background: var(--orange-clair); border: 1px solid #f5c98f; color: #7a3e00; border-radius: 12px;
             padding: 10px 14px; margin-bottom: 12px; cursor: pointer; }
@@ -355,8 +368,8 @@
   </section>
   <section id="vueDocuments" hidden>
     <div class="jour">
-      <div class="section-jour" id="carteSociete"></div>
-      <div class="section-jour">
+      <div class="section-jour t-gris" id="carteSociete"></div>
+      <div class="section-jour t-or">
         <h3>🧾 Documents d'un véhicule</h3>
         <p class="aide">Choisissez un véhicule : les documents sont préremplis avec la fiche du véhicule, du client et de votre société.</p>
         <label>Véhicule<select id="docVehicule"></select></label>
@@ -379,7 +392,7 @@
             </div></div>
         </div>
       </div>
-      <div class="section-jour">
+      <div class="section-jour t-bleu">
         <h3>📒 Livre de police <span class="nb" id="nbPolice">0</span></h3>
         <p class="aide">Registre des véhicules achetés et revendus, rempli automatiquement à partir du stock.</p>
         <div class="police-outils">

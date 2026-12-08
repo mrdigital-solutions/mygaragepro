@@ -161,7 +161,7 @@ function rendreVehicules() {
       j !== null ? (v.statut === 'vendu' ? `Vendu en ${j} j` : `En stock depuis <b>${j} j</b>`) : '',
       v.statut === 'vendu' && v.acheteurId ? `Acheteur : ${esc(nomClient(v.acheteurId))}` : '',
     ].filter(Boolean).map((x) => `<span>${x}</span>`).join('');
-    return `<div class="client vehicule" data-id="${v.id}">
+    return `<div class="client vehicule v-${v.statut}" data-id="${v.id}">
       <div><span class="titre" data-action="ouvrirV">${esc(titreVehicule(v))}</span> ${badges.join(' ')}</div>
       <div class="actions">
         ${interesses.length ? `<button class="btn-interesses" data-action="interesses" title="Acheteurs qui cherchent ce type de véhicule">👥 ${interesses.length} acheteur${interesses.length > 1 ? 's' : ''}</button>` : ''}
