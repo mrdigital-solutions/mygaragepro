@@ -311,7 +311,7 @@ $('#btnSupprimerV').addEventListener('click', () => {
   const v = vehicules.find((x) => x.id === enEditionV);
   if (!v || !confirm(`Supprimer définitivement ${titreVehicule(v)} ?`)) return;
   vehicules = vehicules.filter((x) => x.id !== enEditionV);
-  $('#dlgVehicule').close();
+  $('#dlgVehicule').close('supprime');
   enregistrerVehicules();
   toast('Véhicule supprimé');
 });
@@ -342,8 +342,8 @@ function changerVue(nouvelle) {
   $('#vueVehicules').hidden = vue !== 'vehicules';
   $('#vueDocuments').hidden = vue !== 'documents';
   $('#vueCompta').hidden = vue !== 'compta';
-  $('#btnAjouter').hidden = vue === 'documents' || vue === 'compta';
-  $('#btnAjouter').textContent = vue === 'vehicules' ? '＋ Nouveau véhicule' : '＋ Nouveau client';
+  $('#btnAjouter').hidden = vue === 'documents';
+  $('#btnAjouter').textContent = vue === 'vehicules' ? '＋ Nouveau véhicule' : vue === 'compta' ? '＋ Nouvelle dépense' : '＋ Nouveau client';
   $('#recherche').placeholder = vue === 'vehicules' ? 'Rechercher une marque, un modèle, une immatriculation…' : 'Rechercher un nom, un numéro, une voiture…';
   rafraichir();
 }

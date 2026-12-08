@@ -61,7 +61,10 @@ function donneesCompta(p) {
   const totalFraisP = frais.reduce((t, f) => t + nombre(f.montant), 0);
   const margeBrute = ventes.reduce((t, v) => t + prixVenteFinal(v) - coutRevient(v), 0);
   const tva = ventes.reduce((t, v) => t + tvaVente(v).tva, 0);
-  return { debut, fin, ventes, achats, frais, ca, totalAchats, totalFraisP, margeBrute, tva };
+  const deps = depenses.filter((x) => nombre(x.montant) && dans(x.date)).sort((a, b) => a.date.localeCompare(b.date));
+  const totalDepenses = deps.reduce((t, x) => t + nombre(x.montant), 0);
+  const tvaDepenses = deps.reduce((t, x) => t + nombre(x.tva), 0);
+  return { debut, fin, ventes, achats, frais, ca, totalAchats, totalFraisP, margeBrute, tva, deps, totalDepenses, tvaDepenses };
 }
 function piecesManquantes(d) {
   const m = [];
@@ -80,6 +83,8 @@ function piecesManquantes(d) {
     else if (!vd.pieceType || !vd.pieceNumero) m.push({ v, txt: `${titreVehicule(v)} : pièce d’identité du vendeur ${nomComplet(vd)} manquante` });
   }
   for (const f of d.frais) if (!f.justificatif) m.push({ v: f.v, txt: `Facture fournisseur à récupérer : ${f.libelle || 'frais'} ${prixFr(f.montant)} (${titreVehicule(f.v)}, ${dateFr(f.date)})` });
+  for (const x of d.deps) if (!x.justificatif) m.push({ dep: x.id, txt: `Ticket / facture à récupérer : ${x.categorie}${x.libelle ? ' – ' + x.libelle : ''}, ${prixFr(x.montant)} le ${dateFr(x.date)}` });
+  for (const x of d.deps) if (x.paiement === 'Espèces (caisse)' && nombre(x.montant) > SEUIL_ESPECES) m.push({ dep: x.id, txt: `${x.categorie} ${prixFr(x.montant)} payé en espèces au-delà de ${SEUIL_ESPECES} €`, grave: true });
   return m;
 }
 function reglements(d) {
@@ -87,6 +92,7 @@ function reglements(d) {
   const ajout = (mode, sens, montant) => { const k = mode || 'Non indiqué'; t[k] = t[k] || { entree: 0, sortie: 0 }; t[k][sens] += montant; };
   d.ventes.forEach((v) => ajout(v.paiementVente, 'entree', prixVenteFinal(v)));
   d.achats.forEach((v) => ajout(v.paiementAchat, 'sortie', nombre(v.prixAchat)));
+  d.deps.forEach((x) => ajout(libellePaiement(x.paiement), 'sortie', nombre(x.montant)));
   return t;
 }
 
@@ -124,10 +130,31 @@ function tableFrais(d, ecran) {
     <tr class="total"><td colspan="3">Total</td><td class="droite">${euros(d.totalFraisP)}</td><td></td></tr>
   </table></div>`;
 }
+function tableDepenses(d, ecran) {
+  if (!d.deps.length) return '<p class="note">Aucune note de frais sur la période.</p>';
+  return `<div class="doc police"><table>
+    <tr><th>Date</th><th>Catégorie</th><th>Détail</th><th>Véhicule</th><th>Payé avec</th><th>Montant TTC</th><th>dont TVA</th><th>Justificatif</th></tr>
+    ${d.deps.map((x) => { const v = vehicules.find((y) => y.id === x.vehiculeId); return `<tr${ecran ? ` data-depense="${x.id}" style="cursor:pointer"` : ''}>
+      <td>${esc(dateFr(x.date))}</td><td>${esc(x.categorie)}${x.fixe ? ' 🔁' : ''}</td><td>${esc(x.libelle || '')}</td><td>${v ? esc(titreVehicule(v)) : ''}</td>
+      <td>${esc(libellePaiement(x.paiement))}${x.paiement === 'perso' ? ` (${esc(x.payePar || '?')}${x.rembourse ? ', remboursé' : ', <b>à rembourser</b>'})` : ''}</td>
+      <td class="droite">${euros(nombre(x.montant))}</td><td class="droite">${x.tva !== '' && x.tva !== undefined ? euros(nombre(x.tva)) : ''}</td>
+      <td>${ecran ? `<label class="justif-c"><input type="checkbox" data-justif-d="${x.id}" ${x.justificatif ? 'checked' : ''}> ${x.justificatif ? 'Oui' : '<span class="manque">à récupérer</span>'}</label>` : (x.justificatif ? 'Oui' : 'NON')}</td></tr>`; }).join('')}
+    <tr class="total"><td colspan="5">Total</td><td class="droite">${euros(d.totalDepenses)}</td><td class="droite">${euros(d.tvaDepenses)}</td><td></td></tr>
+  </table></div>`;
+}
+function resumeDepenses(d) {
+  if (!d.deps.length) return '';
+  const parCat = {};
+  d.deps.forEach((x) => { parCat[x.categorie] = (parCat[x.categorie] || 0) + nombre(x.montant); });
+  const dus = {};
+  d.deps.filter(aRembourser).forEach((x) => { const k = x.payePar || 'Non indiqué'; dus[k] = (dus[k] || 0) + nombre(x.montant); });
+  return `<p class="resume-depenses">${Object.entries(parCat).sort((a, b) => b[1] - a[1]).map(([c, t]) => `<span class="puce-info">${esc(c)} <b>${prixFr(Math.round(t))}</b></span>`).join('')}</p>
+    ${Object.keys(dus).length ? `<div class="alerte-doc">À rembourser : ${Object.entries(dus).map(([n, t]) => `<b>${esc(n)}</b> ${euros(t)}`).join(' · ')} (cochez « Déjà remboursé » dans la dépense une fois fait)</div>` : ''}`;
+}
 function tablePaiements(d) {
   const t = Object.entries(reglements(d));
   if (!t.length) return '<p class="note">Aucun règlement sur la période.</p>';
-  return `<div class="doc police"><table><tr><th>Mode</th><th>Encaissé (ventes)</th><th>Payé (achats de véhicules)</th></tr>
+  return `<div class="doc police"><table><tr><th>Mode</th><th>Encaissé (ventes)</th><th>Payé (achats de véhicules et notes de frais)</th></tr>
     ${t.map(([mode, x]) => `<tr><td>${esc(mode)}</td><td class="droite">${euros(x.entree)}</td><td class="droite">${euros(x.sortie)}</td></tr>`).join('')}</table></div>`;
 }
 
@@ -144,11 +171,13 @@ function rendreCompta() {
     <div class="chiffre"><b>${d.achats.length} · ${prixFr(d.totalAchats)}</b><span>véhicules achetés</span></div>
     <div class="chiffre"><b>${prixFr(d.totalFraisP)}</b><span>frais (préparation, pièces…)</span></div>
     <div class="chiffre"><b class="${d.margeBrute >= 0 ? 'marge-pos' : 'marge-neg'}">${prixFr(d.margeBrute)}</b><span>marge sur les véhicules vendus</span></div>
+    <div class="chiffre"><b>${prixFr(Math.round(d.totalDepenses))}</b><span>notes de frais (loyer, essence, repas…)</span></div>
+    <div class="chiffre"><b class="${d.margeBrute - d.totalDepenses >= 0 ? 'marge-pos' : 'marge-neg'}">${prixFr(Math.round(d.margeBrute - d.totalDepenses))}</b><span>reste après notes de frais (avant impôts)</span></div>
     <div class="chiffre"><b>${prixFr(Math.round(d.tva))}</b><span>TVA estimée sur les ventes</span></div>`;
   const m = piecesManquantes(d);
   $('#comptaManques').innerHTML = `<h3>📋 À réunir pour le comptable <span class="nb">${m.length}</span></h3>
     ${m.length ? `<p class="aide">Cliquez sur une ligne pour compléter la fiche du véhicule.</p><ul class="liste-manques">${m.map((x) =>
-      `<li data-ouvrir-v="${x.v.id}" class="${x.grave ? 'grave' : ''}">${x.grave ? '⛔ ' : ''}${esc(x.txt)}</li>`).join('')}</ul>`
+      `<li ${x.dep ? `data-depense="${x.dep}"` : `data-ouvrir-v="${x.v.id}"`} class="${x.grave ? 'grave' : ''}">${x.grave ? '⛔ ' : ''}${esc(x.txt)}</li>`).join('')}</ul>`
     : '<p class="ok-jour">✅ Tout est complet pour cette période : le dossier peut partir chez le comptable.</p>'}`;
   $('#nbVentesC').textContent = d.ventes.length;
   $('#nbAchatsC').textContent = d.achats.length;
@@ -157,15 +186,36 @@ function rendreCompta() {
   $('#comptaAchats').innerHTML = tableAchats(d, true);
   $('#comptaFrais').innerHTML = tableFrais(d, true);
   $('#comptaPaiements').innerHTML = tablePaiements(d);
+  $('#nbDepensesC').textContent = d.deps.length;
+  $('#comptaDepensesResume').innerHTML = resumeDepenses(d);
+  $('#comptaDepenses').innerHTML = tableDepenses(d, true);
+  $('#btnFixes').hidden = !/^\d{4}-\d{2}$/.test($('#comptaPeriode').value);
 }
 
 $('#comptaPeriode').addEventListener('change', rendreCompta);
 $('#vueCompta').addEventListener('click', (e) => {
   if (e.target.closest('input, label')) return;
+  if (e.target.closest('#btnNouvelleDepense')) { ouvrirDepense(null); return; }
+  if (e.target.closest('#btnFixes')) {
+    const mois = $('#comptaPeriode').value;
+    const r = reprendreFixes(mois);
+    if (!r.trouvees) { alert('Aucune dépense fixe le mois précédent.\nCochez « Dépense fixe chaque mois » sur le loyer, l’assurance, les abonnements…'); return; }
+    enregistrerDepenses();
+    toast(r.ajoutees ? `${r.ajoutees} dépense(s) fixe(s) ajoutée(s) pour ${libellePeriode(mois)}` : 'Les dépenses fixes sont déjà là pour ce mois');
+    return;
+  }
+  const dep = e.target.closest('[data-depense]');
+  if (dep) { ouvrirDepense(dep.dataset.depense); return; }
   const l = e.target.closest('[data-ouvrir-v]');
   if (l) ouvrirVehicule(l.dataset.ouvrirV);
 });
 $('#vueCompta').addEventListener('change', (e) => {
+  const cd = e.target.closest('[data-justif-d]');
+  if (cd) {
+    const x = depenses.find((y) => y.id === cd.dataset.justifD);
+    if (x) { x.justificatif = cd.checked; enregistrerDepenses(); }
+    return;
+  }
   const c = e.target.closest('[data-justif]');
   if (!c) return;
   const [id, index] = c.dataset.justif.split('|');
@@ -188,11 +238,13 @@ $('#comptaDossier').addEventListener('click', () => {
       <tr><th>Achats de véhicules</th><td>${d.achats.length} véhicule(s)</td><td class="droite">${euros(d.totalAchats)}</td></tr>
       <tr><th>Frais</th><td>${d.frais.length} dépense(s)</td><td class="droite">${euros(d.totalFraisP)} TTC</td></tr>
       <tr><th>Marge sur les véhicules vendus</th><td></td><td class="droite">${euros(d.margeBrute)}</td></tr>
+      <tr><th>Notes de frais</th><td>${d.deps.length} dépense(s)</td><td class="droite">${euros(d.totalDepenses)} TTC (dont TVA ${euros(d.tvaDepenses)})</td></tr>
       <tr><th>TVA estimée sur les ventes</th><td></td><td class="droite">${euros(d.tva)}</td></tr>
     </table>
     <h2>Ventes</h2>${tableVentes(d, false)}
     <h2>Achats de véhicules</h2>${tableAchats(d, false)}
     <h2>Frais</h2>${tableFrais(d, false)}
+    <h2>Notes de frais</h2>${tableDepenses(d, false)}
     <h2>Règlements par mode de paiement</h2>${tablePaiements(d)}
     ${m.length ? `<h2>Pièces manquantes ou points à vérifier</h2><ul>${m.map((x) => `<li>${esc(x.txt)}</li>`).join('')}</ul>` : ''}
     <p class="petit">TVA estimée : régime de la marge = 20/120 de (prix de vente − prix d’achat), véhicule par véhicule, frais non inclus ; régime normal = 20/120 du prix TTC. Chiffres à vérifier par l’expert-comptable.</p>
@@ -217,6 +269,11 @@ $('#comptaExcel').addEventListener('click', () => {
   for (const v of d.achats) L.push(ligne([dateCourte(v.dateAchat), v.numPolice || '', titreVehicule(v), (v.immat || '').toUpperCase(), v.vin, PROVENANCES[v.provenance] || '', nomComplet(client(v.vendeurId)), v.paiementAchat, nombre(v.prixAchat)]));
   L.push('', ligne(['FRAIS']), ligne(['Date', 'Nature', 'Véhicule', 'Immatriculation', 'Montant TTC', 'Facture reçue']));
   for (const f of d.frais) L.push(ligne([dateCourte(f.date), f.libelle, titreVehicule(f.v), (f.v.immat || '').toUpperCase(), nombre(f.montant), f.justificatif ? 'Oui' : 'Non']));
+  L.push('', ligne(['NOTES DE FRAIS']), ligne(['Date', 'Catégorie', 'Détail', 'Véhicule', 'Payé avec', 'Payé par', 'Montant TTC', 'dont TVA', 'Justificatif', 'Dépense fixe']));
+  for (const x of d.deps) {
+    const v = vehicules.find((y) => y.id === x.vehiculeId);
+    L.push(ligne([dateCourte(x.date), x.categorie, x.libelle, v ? titreVehicule(v) : '', libellePaiement(x.paiement), x.payePar, nombre(x.montant), x.tva === '' ? '' : nombre(x.tva), x.justificatif ? 'Oui' : 'Non', x.fixe ? 'Oui' : '']));
+  }
   telecharger(`compta-${p}.csv`, '﻿' + L.join('\r\n'), 'text/csv;charset=utf-8');
   toast('Export Excel prêt pour le comptable');
 });

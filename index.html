@@ -156,6 +156,8 @@
   details.bloc-identite .grille { margin-top: 10px; }
   .boutons-docs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
   .groupe-docs { margin-top: 14px; }
+  .resume-depenses { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; }
+  .puce-info { background: var(--bleu-clair); border-radius: 999px; padding: 3px 10px; font-size: 13px; }
   .liste-manques { margin: 0; padding-left: 20px; font-size: 14px; }
   .liste-manques li { padding: 3px 0; cursor: pointer; }
   .liste-manques li:hover { text-decoration: underline; }
@@ -386,6 +388,16 @@
         <div class="tableau-police" id="comptaFrais"></div>
       </div>
       <div class="section-jour">
+        <h3>🧾 Notes de frais <span class="nb" id="nbDepensesC">0</span></h3>
+        <p class="aide">Essence, repas, péages, transport, annonces, téléphone… Ajoutez chaque dépense avec « ＋ Nouvelle dépense », puis cochez quand le ticket est récupéré. Cliquez sur une ligne pour la modifier.</p>
+        <div class="boutons-docs" style="margin-bottom:8px">
+          <button class="btn" id="btnNouvelleDepense">＋ Nouvelle dépense</button>
+          <button class="btn" id="btnFixes">🔁 Reprendre les dépenses fixes du mois précédent</button>
+        </div>
+        <div id="comptaDepensesResume"></div>
+        <div class="tableau-police" id="comptaDepenses"></div>
+      </div>
+      <div class="section-jour">
         <h3>💳 Règlements par mode de paiement</h3>
         <div class="tableau-police" id="comptaPaiements"></div>
       </div>
@@ -580,6 +592,32 @@
   </form>
 </dialog>
 
+<!-- Note de frais -->
+<dialog id="dlgDepense">
+  <form method="dialog" id="formDepense">
+    <div class="d-tete"><h2 id="titreDepense">🧾 Note de frais</h2><button class="btn" value="annuler" formnovalidate>✕</button></div>
+    <div class="d-corps">
+      <div class="grille">
+        <label>Date<input name="date" type="date" required></label>
+        <label>Catégorie<select name="categorie"></select></label>
+        <label class="large">Détail / fournisseur<input name="libelle" placeholder="ex. Plein Total A7, déjeuner Lyon, péage, billet de train…"></label>
+        <label>Montant TTC (€)<input name="montant" type="number" min="0" step="0.01" inputmode="decimal" required></label>
+        <label>dont TVA (€, si indiquée sur le ticket)<input name="tva" type="number" min="0" step="0.01" inputmode="decimal"></label>
+        <label>Payé avec<select name="paiement">
+          <option>Carte de la société</option><option>Espèces (caisse)</option><option>Virement</option><option>Chèque</option>
+          <option value="perso">Payé personnellement (à rembourser)</option></select></label>
+        <label id="blocPayePar">Payé par (nom)<input name="payePar" placeholder="ex. Karim"></label>
+        <label class="large">Lié à un véhicule (facultatif)<select name="vehiculeId"></select></label>
+      </div>
+      <label class="case"><input type="checkbox" name="justificatif"> Justificatif (ticket, facture) récupéré</label>
+      <label class="case"><input type="checkbox" name="fixe"> Dépense fixe chaque mois (loyer, assurance, abonnement…)</label>
+      <label class="case" id="blocRembourse"><input type="checkbox" name="rembourse"> Déjà remboursé</label>
+      <label style="margin-top:8px">Notes<textarea name="notes" rows="2"></textarea></label>
+    </div>
+    <div class="d-pied"><button class="btn danger" type="button" id="btnSupprimerD">Supprimer</button><span class="espace"></span><button class="btn" value="annuler" formnovalidate>Annuler</button><button class="btn primaire" value="ok">Enregistrer</button></div>
+  </form>
+</dialog>
+
 <!-- Aperçu avant impression -->
 <dialog id="dlgApercu" class="apercu-doc">
   <div class="d-tete"><h2 id="titreApercu">Aperçu</h2>
@@ -633,6 +671,7 @@
 <script src="app.js"></script>
 <script src="vehicules.js"></script>
 <script src="documents.js"></script>
+<script src="depenses.js"></script>
 <script src="compta.js"></script>
 <script src="aujourdhui.js"></script>
 </body>
