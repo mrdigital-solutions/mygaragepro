@@ -298,19 +298,19 @@
               box-shadow: 0 4px 14px rgba(0,0,0,.3); font-size: 17px;
               background: #111 !important; border: 1px solid var(--or) !important; color: var(--or-clair) !important; }
 
-  /* ---------- Thème MyGarage Pro (par défaut) : bleu nuit + orange. Le thème « Noir et or » garde le style d'origine. ---------- */
-  body.theme-mgp { --or: #ff7a1a; --or-clair: #ffd2ad; --or-fonce: #d9650f; --bleu: #0f1b2d; }
-  body.theme-mgp header { background: linear-gradient(135deg, #0f1b2d 0%, #16294a 100%); border-bottom: 3px solid #ff7a1a; }
+  /* ---------- Thème MyGarage Pro (par défaut) : bleu nuit + vert d'eau. Le thème « Noir et or » garde le style d'origine. ---------- */
+  body.theme-mgp { --or: #2dd4bf; --or-clair: #99f6e4; --or-fonce: #0f766e; --bleu: #0f1b2d; }
+  body.theme-mgp header { background: linear-gradient(135deg, #0f1b2d 0%, #16294a 100%); border-bottom: 3px solid #2dd4bf; }
   body.theme-mgp .marque { align-items: flex-start; }
   body.theme-mgp .marque .elite { font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; font-weight: 800;
                                   letter-spacing: .04em; margin-right: 0; background: none; color: #fff; }
-  body.theme-mgp .marque .signature { color: #ffb27a; letter-spacing: .18em; margin-right: 0; font-weight: 600; }
+  body.theme-mgp .marque .signature { color: #5eead4; letter-spacing: .18em; margin-right: 0; font-weight: 600; }
   body.theme-mgp .marque .signature::before, body.theme-mgp .marque .signature::after { display: none; }
-  body.theme-mgp .sep-or { background: linear-gradient(transparent, rgba(255,122,26,.7), transparent); }
+  body.theme-mgp .sep-or { background: linear-gradient(transparent, rgba(45,212,191,.7), transparent); }
   body.theme-mgp .logo .voiture.defaut { width: 46px; height: 46px; border-radius: 10px; }
   body.theme-mgp .prive small { color: #a9b6cc; }
-  body.theme-mgp .flottant { background: #ff7a1a !important; border-color: #ff7a1a !important; color: #1a0d00 !important; font-weight: 700; }
-  body.theme-mgp #recherche:focus { box-shadow: 0 0 0 3px rgba(255,122,26,.4); }
+  body.theme-mgp .flottant { background: #2dd4bf !important; border-color: #2dd4bf !important; color: #042f2e !important; font-weight: 700; }
+  body.theme-mgp #recherche:focus { box-shadow: 0 0 0 3px rgba(45,212,191,.45); }
   @media (max-width: 640px) {
       .marque .elite { font-size: 18px; letter-spacing: .18em; margin-right: -.18em; }
     .marque .signature { font-size: 8px; letter-spacing: .3em; margin-right: -.3em; }
@@ -694,7 +694,7 @@
       <div class="grille">
         <label>Nom affiché (ligne 1)<input name="enseigne" placeholder="ex. Elite Autos (sinon : le nom de la société)"></label>
         <label>Slogan (ligne 2, facultatif)<input name="slogan" placeholder="ex. Signature, Véhicules d’occasion…"></label>
-        <label>Couleurs de l’appli<select name="theme"><option value="mgp">Bleu nuit et orange (MyGarage Pro)</option><option value="or">Noir et or</option></select></label>
+        <label>Couleurs de l’appli<select name="theme"><option value="mgp">Bleu nuit et vert d’eau (MyGarage Pro)</option><option value="or">Noir et or</option></select></label>
         <label class="large">Logo (image PNG ou JPG)<input type="file" id="fichierLogo" accept="image/*"></label>
       </div>
       <div class="apercu-logo" id="apercuLogo"></div>

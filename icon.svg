@@ -2,6 +2,6 @@
 <defs><linearGradient id="f" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0f1b2d"/><stop offset="1" stop-color="#19294b"/></linearGradient></defs>
 <rect width="512" height="512" fill="url(#f)"/>
 <text x="256" y="280" text-anchor="middle" font-family="Segoe UI Black, Segoe UI, Arial Black, sans-serif" font-weight="900" font-size="200" fill="#fff">MG</text>
-<rect x="131" y="320" width="250" height="80" rx="17" fill="#ff7a1a"/>
+<rect x="131" y="320" width="250" height="80" rx="17" fill="#2dd4bf"/>
 <text x="256" y="380" text-anchor="middle" font-family="Segoe UI Black, Segoe UI, Arial Black, sans-serif" font-weight="900" font-size="60" fill="#0f1b2d">PRO</text>
 </svg>
