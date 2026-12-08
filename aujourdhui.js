@@ -32,8 +32,8 @@ function ligneVehicule(v, detail, alerte = '', boutons = '') {
   </div>`;
 }
 
-function section(icone, titre, aide, nb, contenu, rienAFaire) {
-  return `<div class="section-jour">
+function section(icone, titre, aide, nb, contenu, rienAFaire, teinte = '') {
+  return `<div class="section-jour ${teinte}">
     <h3>${icone} ${titre} <span class="nb">${nb}</span></h3>
     ${nb ? `<p class="aide">${aide}</p>${contenu}` : `<p class="ok-jour">✓ ${rienAFaire}</p>`}
   </div>`;
@@ -111,12 +111,12 @@ function rendreAujourdhui() {
   $('#titreJour').innerHTML = `Bonjour 👋 <small>${dateLongue.charAt(0).toUpperCase() + dateLongue.slice(1)} · ${total ? `${total} point${total > 1 ? 's' : ''} à voir aujourd'hui` : 'rien d\'urgent aujourd\'hui'}</small>`;
 
   $('#jour').innerHTML = [
-    section('🔔', 'Clients à rappeler', 'Appelez, puis cliquez sur « ✓ Fait » ou « 📅 Reporter ».', rappels.length, htmlRappels, 'Aucun rappel prévu aujourd\'hui.'),
-    section('🤝', 'Réservations en cours', 'Véhicules réservés : relancer le client pour finaliser la vente.', reserves.length, `<div class="lignes">${htmlReserves}</div>`, 'Aucune réservation en cours.'),
-    section('🔧', 'À préparer', 'Ce qu\'il reste à faire avant de mettre en vente.', preparer.length, `<div class="lignes">${htmlPreparer}</div>`, 'Aucun véhicule à préparer.'),
-    section('📋', 'Contrôle technique', `Véhicules de plus de 4 ans : le CT doit avoir moins de ${MOIS_VALIDITE_CT} mois le jour de la vente.`, ct.length, `<div class="lignes">${htmlCt}</div>`, 'Tous les contrôles techniques sont en règle.'),
-    section('⏳', 'Stock qui dort', `En vente depuis plus de ${JOURS_STOCK_DORMANT} jours.`, dormants.length, `<div class="lignes">${htmlDormants}</div>`, 'Aucun véhicule ne traîne en stock.'),
-    section('🛒', 'Achats à conclure', 'Véhicules repérés, pas encore achetés.', achats.length, `<div class="lignes">${htmlAchats}</div>`, 'Aucun achat en attente.'),
+    section('🔔', 'Clients à rappeler', 'Appelez, puis cliquez sur « ✓ Fait » ou « 📅 Reporter ».', rappels.length, htmlRappels, 'Aucun rappel prévu aujourd\'hui.', 't-or'),
+    section('🤝', 'Réservations en cours', 'Véhicules réservés : relancer le client pour finaliser la vente.', reserves.length, `<div class="lignes">${htmlReserves}</div>`, 'Aucune réservation en cours.', 't-vert'),
+    section('🔧', 'À préparer', 'Ce qu\'il reste à faire avant de mettre en vente.', preparer.length, `<div class="lignes">${htmlPreparer}</div>`, 'Aucun véhicule à préparer.', 't-orange'),
+    section('📋', 'Contrôle technique', `Véhicules de plus de 4 ans : le CT doit avoir moins de ${MOIS_VALIDITE_CT} mois le jour de la vente.`, ct.length, `<div class="lignes">${htmlCt}</div>`, 'Tous les contrôles techniques sont en règle.', 't-rouge'),
+    section('⏳', 'Stock qui dort', `En vente depuis plus de ${JOURS_STOCK_DORMANT} jours.`, dormants.length, `<div class="lignes">${htmlDormants}</div>`, 'Aucun véhicule ne traîne en stock.', 't-gris'),
+    section('🛒', 'Achats à conclure', 'Véhicules repérés, pas encore achetés.', achats.length, `<div class="lignes">${htmlAchats}</div>`, 'Aucun achat en attente.', 't-bleu'),
   ].join('');
 }
 

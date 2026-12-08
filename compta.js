@@ -171,13 +171,13 @@ function rendreCompta() {
     `<optgroup label="${groupe}">${liste.map(([v, l]) => `<option value="${v}" ${v === ancien ? 'selected' : ''}>${l}</option>`).join('')}</optgroup>`).join('');
   const d = donneesCompta(sel.value);
   $('#comptaChiffres').innerHTML = `
-    <div class="chiffre"><b>${d.ventes.length} · ${prixFr(d.ca)}</b><span>ventes · chiffre d’affaires TTC</span></div>
-    <div class="chiffre"><b>${d.achats.length} · ${prixFr(d.totalAchats)}</b><span>véhicules achetés</span></div>
-    <div class="chiffre"><b>${prixFr(d.totalFraisP)}</b><span>frais (préparation, pièces…)</span></div>
-    <div class="chiffre"><b class="${d.margeBrute >= 0 ? 'marge-pos' : 'marge-neg'}">${prixFr(d.margeBrute)}</b><span>marge sur les véhicules vendus</span></div>
-    <div class="chiffre"><b>${prixFr(Math.round(d.totalDepenses))}</b><span>notes de frais (loyer, essence, repas…)</span></div>
-    <div class="chiffre"><b class="${d.reste >= 0 ? 'marge-pos' : 'marge-neg'}">${prixFr(Math.round(d.reste))}</b><span>reste après notes de frais (avant impôts)</span></div>
-    <div class="chiffre"><b>${prixFr(Math.round(d.tva))}</b><span>TVA estimée sur les ventes</span></div>`;
+    <div class="chiffre t-vert"><b>${d.ventes.length} · ${prixFr(d.ca)}</b><span>ventes · chiffre d’affaires TTC</span></div>
+    <div class="chiffre t-bleu"><b>${d.achats.length} · ${prixFr(d.totalAchats)}</b><span>véhicules achetés</span></div>
+    <div class="chiffre t-orange"><b>${prixFr(d.totalFraisP)}</b><span>frais (préparation, pièces…)</span></div>
+    <div class="chiffre t-or"><b class="${d.margeBrute >= 0 ? 'marge-pos' : 'marge-neg'}">${prixFr(d.margeBrute)}</b><span>marge sur les véhicules vendus</span></div>
+    <div class="chiffre t-violet"><b>${prixFr(Math.round(d.totalDepenses))}</b><span>notes de frais (loyer, essence, repas…)</span></div>
+    <div class="chiffre t-or"><b class="${d.reste >= 0 ? 'marge-pos' : 'marge-neg'}">${prixFr(Math.round(d.reste))}</b><span>reste après notes de frais (avant impôts)</span></div>
+    <div class="chiffre t-or"><b>${prixFr(Math.round(d.tva))}</b><span>TVA estimée sur les ventes</span></div>`;
   const m = piecesManquantes(d);
   $('#comptaManques').innerHTML = `<h3>📋 À réunir pour le comptable <span class="nb">${m.length}</span></h3>
     ${m.length ? `<p class="aide">Cliquez sur une ligne pour compléter la fiche du véhicule.</p><ul class="liste-manques">${m.map((x) =>

@@ -161,6 +161,19 @@
   .liste-dep-v { margin: 6px 0; padding-left: 18px; font-size: 14px; }
   .liste-dep-v li { cursor: pointer; padding: 2px 0; }
   .liste-dep-v li:hover { text-decoration: underline; }
+  /* Code couleur des blocs : vert = ventes, bleu = achats, orange = atelier, violet = notes de frais, or = à faire, rouge = obligation, gris = info */
+  .section-jour.t-vert { border-left: 4px solid #2e9b54; background: #f4fbf6; }
+  .section-jour.t-bleu { border-left: 4px solid #3b6fc4; background: #f4f7fd; }
+  .section-jour.t-orange { border-left: 4px solid #d27a1c; background: #fdf8f1; }
+  .section-jour.t-violet { border-left: 4px solid #8a5cc0; background: #f8f5fc; }
+  .section-jour.t-or { border-left: 4px solid #c9a646; background: #fdfaf0; }
+  .section-jour.t-rouge { border-left: 4px solid #c5221f; background: #fdf5f4; }
+  .section-jour.t-gris { border-left: 4px solid #8a8f96; background: #f7f8f9; }
+  .chiffre.t-vert { border-top: 3px solid #2e9b54; background: #f4fbf6; }
+  .chiffre.t-bleu { border-top: 3px solid #3b6fc4; background: #f4f7fd; }
+  .chiffre.t-orange { border-top: 3px solid #d27a1c; background: #fdf8f1; }
+  .chiffre.t-violet { border-top: 3px solid #8a5cc0; background: #f8f5fc; }
+  .chiffre.t-or { border-top: 3px solid #c9a646; }
   .resume-depenses { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; }
   .puce-info { background: var(--bleu-clair); border-radius: 999px; padding: 3px 10px; font-size: 13px; }
   .liste-manques { margin: 0; padding-left: 20px; font-size: 14px; }
@@ -377,22 +390,22 @@
     </div>
     <div class="chiffres" id="comptaChiffres"></div>
     <div class="jour">
-      <div class="section-jour" id="comptaManques"></div>
-      <div class="section-jour">
+      <div class="section-jour t-or" id="comptaManques"></div>
+      <div class="section-jour t-vert">
         <h3>💰 Ventes <span class="nb" id="nbVentesC">0</span></h3>
         <p class="aide">Cliquez sur une ligne pour ouvrir la fiche du véhicule.</p>
         <div class="tableau-police" id="comptaVentes"></div>
       </div>
-      <div class="section-jour">
+      <div class="section-jour t-bleu">
         <h3>📥 Achats de véhicules <span class="nb" id="nbAchatsC">0</span></h3>
         <div class="tableau-police" id="comptaAchats"></div>
       </div>
-      <div class="section-jour">
+      <div class="section-jour t-orange">
         <h3>🔧 Frais <span class="nb" id="nbFraisC">0</span></h3>
         <p class="aide">Cochez « Facture reçue » dès que vous avez la facture du fournisseur : le comptable en aura besoin.</p>
         <div class="tableau-police" id="comptaFrais"></div>
       </div>
-      <div class="section-jour">
+      <div class="section-jour t-violet">
         <h3>🧾 Notes de frais <span class="nb" id="nbDepensesC">0</span></h3>
         <p class="aide">Essence, repas, péages, transport, annonces, téléphone… Ajoutez chaque dépense avec « ＋ Nouvelle dépense », puis cochez quand le ticket est récupéré. Cliquez sur une ligne pour la modifier.</p>
         <div class="boutons-docs" style="margin-bottom:8px">
@@ -402,7 +415,7 @@
         <div id="comptaDepensesResume"></div>
         <div class="tableau-police" id="comptaDepenses"></div>
       </div>
-      <div class="section-jour">
+      <div class="section-jour t-gris">
         <h3>💳 Règlements par mode de paiement</h3>
         <div class="tableau-police" id="comptaPaiements"></div>
       </div>
