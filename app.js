@@ -33,6 +33,7 @@ function enregistrer() {
 function rafraichir() {
   if (vue === 'aujourdhui') rendreAujourdhui();
   else if (vue === 'vehicules') rendreVehicules();
+  else if (vue === 'documents') rendreDocuments();
   else rendre();
 }
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
@@ -169,11 +170,13 @@ function rendre() {
 }
 
 /* ---------- Fiche client ---------- */
+// Identité : utile pour le livre de police et les documents de vente
+const CHAMPS_IDENTITE = ['adresse', 'cp', 'naissance', 'pieceType', 'pieceNumero', 'pieceDate', 'pieceAutorite'];
 function ouvrirFiche(id) {
   enEdition = id || null;
   const c = id ? clients.find((x) => x.id === id) : {};
   const f = $('#formClient');
-  for (const champ of ['nom', 'prenom', 'tel', 'tel2', 'email', 'ville', 'type', 'rappel', 'vehicule', 'prix', 'notes']) {
+  for (const champ of ['nom', 'prenom', 'tel', 'tel2', 'email', 'ville', 'type', 'rappel', 'vehicule', 'prix', 'notes', ...CHAMPS_IDENTITE]) {
     f.elements[champ].value = c[champ] || '';
   }
   if (id) f.elements.tel.value = telLisible(c.tel);
@@ -201,6 +204,7 @@ $('#dlgClient').addEventListener('close', () => {
   const donnees = {
     nom: v('nom'), prenom: v('prenom'), tel: telInternational(v('tel')) || v('tel'), tel2: v('tel2') ? telInternational(v('tel2')) : '',
     email: v('email'), ville: v('ville'), type: v('type'), rappel: v('rappel'), vehicule: v('vehicule'), prix: v('prix') ? Number(v('prix')) : '', notes: v('notes'),
+    ...Object.fromEntries(CHAMPS_IDENTITE.map((k) => [k, v(k)])),
   };
   if (enEdition) {
     Object.assign(clients.find((x) => x.id === enEdition), donnees);
@@ -597,6 +601,10 @@ function clientsTest() {
   return L.map(([nom, prenom, type, ville, vehicule, prix, rappel, contact, notes, hist], i) => ({
     id: 'test' + i, creeLe: quand(-40), nom, prenom, type, ville, vehicule, prix, notes,
     tel: '+3363998' + String(11 + i * 31).padStart(4, '0'), tel2: '', email: '',
+    // Identité fictive (une sur trois sans pièce d'identité, pour voir les alertes)
+    adresse: `${3 + i * 7} rue des Exemples`, cp: '690' + String(i % 10).padStart(2, '0'), naissance: '',
+    pieceType: i % 3 === 2 ? '' : 'Carte d’identité', pieceNumero: i % 3 === 2 ? '' : `EXEMPLE${1000 + i}`,
+    pieceDate: i % 3 === 2 ? '' : quand(-900 - i * 40).slice(0, 10), pieceAutorite: i % 3 === 2 ? '' : 'Préfecture (exemple)',
     rappel: rappel === null ? '' : jour(rappel),
     dernierContact: contact === null ? '' : quand(contact),
     historique: hist.map(([j, texte]) => ({ date: quand(j, 9 + (texte.length % 8)), texte })),
@@ -618,12 +626,13 @@ $('#mTestReset').addEventListener('click', () => {
   clients = clientsTest();
   localStorage.setItem('eas-clients-test-version', VERSION_TEST);
   vehicules = vehiculesTest();
+  localStorage.removeItem('eas-compteurs-test');
   enregistrerVehicules();
   enregistrer();
   $('#dlgMenu').close();
   toast('Clients de test recréés');
 });
-const VERSION_TEST = '3';
+const VERSION_TEST = '4';
 if (MODE_TEST) {
   if (!localStorage.getItem('eas-clients-test') || localStorage.getItem('eas-clients-test-version') !== VERSION_TEST) {
     localStorage.setItem('eas-clients-test-version', VERSION_TEST);

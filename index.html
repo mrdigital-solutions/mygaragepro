@@ -149,6 +149,45 @@
   .alerte-v { color: var(--orange); font-weight: 600; font-size: 13px; }
   .section-jour.repliee .liste, .section-jour.repliee .lignes { display: none; }
   .plus-jour { margin-top: 6px; }
+  details.bloc-identite { margin-top: 14px; border: 1px solid var(--bord); border-radius: 12px; padding: 10px 14px; }
+  details.bloc-identite summary { cursor: pointer; font-weight: 600; }
+  details.bloc-identite .grille { margin-top: 10px; }
+  .boutons-docs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .police-outils { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; margin-bottom: 10px; }
+  .police-outils label { min-width: 110px; }
+  .tableau-police { overflow-x: auto; }
+  .alerte-doc { background: var(--orange-clair); border: 1px solid #f5c98f; color: #7a3e00; border-radius: 10px; padding: 8px 12px; font-size: 14px; margin-top: 10px; }
+  .alerte-doc ul { margin: 4px 0 0; padding-left: 18px; }
+  .societe-resume { font-size: 14px; line-height: 1.5; }
+  dialog.apercu-doc { width: min(940px, 98vw); }
+  dialog.apercu-doc .d-corps { background: #e9ecef; max-height: calc(92vh - 70px); }
+  .feuille { background: #fff; margin: 0 auto; padding: 32px 36px; max-width: 820px; box-shadow: 0 2px 10px rgba(0,0,0,.15); }
+  #impression { display: none; }
+  /* Mise en page des documents */
+  .doc { font-family: "Segoe UI", Arial, sans-serif; color: #111; font-size: 12.5px; line-height: 1.45; }
+  .doc h1 { font-size: 20px; margin: 18px 0 4px; letter-spacing: .02em; }
+  .doc h2 { font-size: 14px; margin: 16px 0 6px; border-bottom: 1.5px solid #111; padding-bottom: 3px; text-transform: uppercase; letter-spacing: .04em; }
+  .doc .entete { display: flex; justify-content: space-between; gap: 20px; border-bottom: 2px solid #b8952f; padding-bottom: 10px; }
+  .doc .entete .soc b { font-size: 16px; }
+  .doc .entete .meta { text-align: right; }
+  .doc table { border-collapse: collapse; width: 100%; }
+  .doc td, .doc th { border: 1px solid #999; padding: 5px 7px; text-align: left; vertical-align: top; }
+  .doc th { background: #f1f1f1; font-weight: 600; }
+  .doc .deux { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .doc .cadre { border: 1px solid #999; padding: 8px 10px; }
+  .doc .total td { font-weight: 700; font-size: 14px; }
+  .doc .droite { text-align: right; }
+  .doc .petit { font-size: 10.5px; color: #444; }
+  .doc .signatures { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-top: 26px; }
+  .doc .signatures div { border: 1px solid #999; height: 90px; padding: 6px 8px; }
+  .doc .manque { color: #c5221f; font-style: italic; }
+  .doc.police { font-size: 10px; }
+  .doc.police td, .doc.police th { padding: 3px 4px; }
+  @media print {
+    body.impression > *:not(#impression) { display: none !important; }
+    body.impression #impression { display: block; }
+    body.impression { background: #fff; }
+  }
   .b-retard { background: #fce8e6; color: var(--rouge); }
   .vide { text-align: center; color: var(--gris); padding: 50px 10px; }
   .vide .btn { margin: 6px; }
@@ -202,6 +241,8 @@
     #recherche { order: 3; flex-basis: 100%; }
     .appel, .wa { padding: 7px 10px; }
     .grille, .grille.g3 { grid-template-columns: 1fr; }
+    .feuille { padding: 16px; }
+    .doc .deux, .doc .signatures { grid-template-columns: 1fr; }
     .client { grid-template-columns: 1fr; }
     .client .actions { grid-row: auto; }
     .client .actions .appel { flex: 1; justify-content: center; }
@@ -229,6 +270,7 @@
     <button class="onglet actif" data-vue="aujourdhui">🏠 Aujourd'hui</button>
     <button class="onglet" data-vue="clients">👥 Clients</button>
     <button class="onglet" data-vue="vehicules">🚗 Véhicules</button>
+    <button class="onglet" data-vue="documents">📄 Documents</button>
   </nav>
   <section id="vueAujourdhui">
     <h2 class="titre-jour" id="titreJour"></h2>
@@ -262,6 +304,35 @@
     </div>
     <div class="liste" id="listeV"></div>
   </section>
+  <section id="vueDocuments" hidden>
+    <div class="jour">
+      <div class="section-jour" id="carteSociete"></div>
+      <div class="section-jour">
+        <h3>🧾 Documents d'une vente</h3>
+        <p class="aide">Choisissez un véhicule : les documents sont préremplis avec la fiche du véhicule, du client et de votre société.</p>
+        <label>Véhicule<select id="docVehicule"></select></label>
+        <div id="docAlertes"></div>
+        <div class="boutons-docs" id="docBoutons">
+          <button class="btn" data-doc="commande">📝 Bon de commande</button>
+          <button class="btn" data-doc="facture">🧾 Facture de vente</button>
+          <button class="btn" data-doc="cession">🔁 Récapitulatif pour la cession</button>
+          <button class="btn" data-doc="achat">📥 Récapitulatif pour la déclaration d'achat</button>
+        </div>
+      </div>
+      <div class="section-jour">
+        <h3>📒 Livre de police <span class="nb" id="nbPolice">0</span></h3>
+        <p class="aide">Registre des véhicules achetés et revendus, rempli automatiquement à partir du stock.</p>
+        <div class="police-outils">
+          <label>Année<select id="anneePolice"></select></label>
+          <button class="btn" id="imprimerPolice">🖨️ Imprimer / PDF</button>
+          <button class="btn" id="excelPolice">📤 Excel</button>
+        </div>
+        <div id="alertesPolice"></div>
+        <div class="tableau-police" id="tableauPolice"></div>
+      </div>
+      <p class="note">⚠️ Ces modèles sont fournis pour gagner du temps. Faites-les valider par votre expert-comptable avant de vous en servir (mentions obligatoires, TVA, numérotation des factures).</p>
+    </div>
+  </section>
 </main>
 
 <button class="btn primaire flottant" id="btnAjouter">＋ Nouveau client</button>
@@ -291,6 +362,20 @@
         <label><span id="libellePrix">Prix / budget (€)</span><input name="prix" type="number" min="0" step="100" inputmode="numeric" placeholder="ex. 8500"></label>
         <label class="large">Notes<textarea name="notes"></textarea></label>
       </div>
+      <details class="bloc-identite" id="blocIdentite">
+        <summary>🪪 Adresse et pièce d'identité <span class="note">(pour le livre de police et les documents de vente)</span></summary>
+        <div class="grille">
+          <label class="large">Adresse<input name="adresse" autocomplete="off" placeholder="N° et rue"></label>
+          <label>Code postal<input name="cp" autocomplete="off" inputmode="numeric"></label>
+          <label>Date de naissance<input name="naissance" type="date"></label>
+          <label>Pièce d'identité
+            <select name="pieceType"><option value="">—</option><option>Carte d'identité</option><option>Passeport</option><option>Permis de conduire</option><option>Titre de séjour</option><option>Extrait Kbis (société)</option></select>
+          </label>
+          <label>Numéro de la pièce<input name="pieceNumero" autocomplete="off"></label>
+          <label>Délivrée le<input name="pieceDate" type="date"></label>
+          <label>Délivrée par<input name="pieceAutorite" autocomplete="off" placeholder="ex. Préfecture du Rhône"></label>
+        </div>
+      </details>
       <div class="historique" id="blocHistorique">
         <h3>Historique</h3>
         <div class="h-ajout"><input id="hTexte" placeholder="Ajouter une note (ex. a rappelé, attend une offre…)"><button type="button" class="btn" id="hAjouter">Ajouter</button></div>
@@ -350,6 +435,10 @@
         <label>Vendeur (client)<select name="vendeurId" class="choixClient"></select></label>
         <label>Date d'achat<input name="dateAchat" type="date"></label>
         <label>Contrôle technique<input name="ct" type="date" title="Date du dernier contrôle technique"></label>
+        <label>1re mise en circulation<input name="dateMEC" type="date" title="Date de première immatriculation (case B de la carte grise)"></label>
+        <label>Paiement de l'achat
+          <select name="paiementAchat"><option value="">—</option><option>Virement</option><option>Chèque</option><option>Chèque de banque</option><option>Espèces</option></select>
+        </label>
         <label class="large">Lien de l'annonce (Leboncoin…)<input name="annonce" type="url" autocomplete="off" placeholder="https://www.leboncoin.fr/…"></label>
       </div>
 
@@ -384,6 +473,12 @@
           <label>Vendu à (client)<select name="acheteurId" class="choixClient"></select></label>
           <label>Prix de vente final (€)<input name="prixVendu" type="number" min="0" step="100" inputmode="numeric"></label>
           <label>Date de vente<input name="dateVente" type="date"></label>
+          <label>Paiement de la vente
+            <select name="paiementVente"><option value="">—</option><option>Virement</option><option>Chèque de banque</option><option>Chèque</option><option>Espèces</option><option>Financement / crédit</option></select>
+          </label>
+          <label>TVA
+            <select name="regimeTVA"><option value="marge">TVA sur la marge (véhicule d'occasion)</option><option value="normal">TVA sur le prix total (20 %)</option></select>
+          </label>
         </div>
         <div class="bilan" id="bilanV"></div>
       </fieldset>
@@ -400,6 +495,40 @@
     </div>
   </form>
 </dialog>
+
+<!-- Ma société -->
+<dialog id="dlgSociete">
+  <form method="dialog" id="formSociete">
+    <div class="d-tete"><h2>🏢 Ma société</h2><button class="btn" value="annuler" formnovalidate>✕</button></div>
+    <div class="d-corps">
+      <p class="note" style="margin-top:0">Ces informations apparaissent en haut des bons de commande et des factures.</p>
+      <div class="grille">
+        <label>Nom de la société<input name="nom" required></label>
+        <label>Forme juridique<input name="forme" placeholder="ex. SAS, SARL, EI"></label>
+        <label class="large">Adresse<input name="adresse"></label>
+        <label>Code postal<input name="cp" inputmode="numeric"></label>
+        <label>Ville<input name="ville"></label>
+        <label>SIRET<input name="siret" inputmode="numeric"></label>
+        <label>RCS (ville)<input name="rcs" placeholder="ex. RCS Lyon"></label>
+        <label>N° de TVA intracommunautaire<input name="tva"></label>
+        <label>Capital social<input name="capital" placeholder="ex. 5 000 €"></label>
+        <label>Téléphone<input name="tel" type="tel"></label>
+        <label>E-mail<input name="email" type="email"></label>
+        <label class="large">IBAN (pour les virements, facultatif)<input name="iban"></label>
+      </div>
+    </div>
+    <div class="d-pied"><span class="espace"></span><button class="btn" value="annuler" formnovalidate>Annuler</button><button class="btn primaire" value="ok">Enregistrer</button></div>
+  </form>
+</dialog>
+
+<!-- Aperçu avant impression -->
+<dialog id="dlgApercu" class="apercu-doc">
+  <div class="d-tete"><h2 id="titreApercu">Aperçu</h2>
+    <button class="btn primaire" id="btnImprimer">🖨️ Imprimer / Enregistrer en PDF</button>
+    <button class="btn" data-fermer>✕</button></div>
+  <div class="d-corps"><div class="feuille" id="feuille"></div></div>
+</dialog>
+<div id="impression"></div>
 
 <!-- Reporter un rappel -->
 <dialog id="dlgReport" style="width:min(380px,94vw)">
@@ -444,6 +573,7 @@
 
 <script src="app.js"></script>
 <script src="vehicules.js"></script>
+<script src="documents.js"></script>
 <script src="aujourdhui.js"></script>
 </body>
 </html>

@@ -3,7 +3,7 @@
    Même principe que les clients : tout reste sur l'appareil. */
 
 const CLE_V = MODE_TEST ? 'eas-vehicules-test' : 'eas-vehicules-v1';
-const VERSION_VEHICULES_TEST = '3';
+const VERSION_VEHICULES_TEST = '6';
 
 const STATUTS = {
   'a-acheter': 'À acheter', preparation: 'En préparation', 'en-vente': 'En vente', reserve: 'Réservé', vendu: 'Vendu',
@@ -170,7 +170,8 @@ function rendreVehicules() {
 
 /* ---------- Fiche véhicule ---------- */
 const CHAMPS_V = ['marque', 'modele', 'version', 'annee', 'km', 'immat', 'vin', 'energie', 'boite', 'couleur', 'provenance', 'statut',
-  'dateAchat', 'ct', 'annonce', 'prixAchat', 'prixVente', 'vendeurId', 'acheteurId', 'prixVendu', 'dateVente', 'notes'];
+  'dateAchat', 'ct', 'dateMEC', 'paiementAchat', 'annonce', 'prixAchat', 'prixVente', 'vendeurId', 'acheteurId', 'prixVendu', 'dateVente',
+  'paiementVente', 'regimeTVA', 'notes'];
 const CASES_V = ['deposeLumineux', 'deposeTaximetre', 'deposeTerminal', 'deposeMarquage', 'batterieControlee'];
 
 function remplirChoixClients(select, typeConseille) {
@@ -204,8 +205,7 @@ function majFormulaireV() {
   $('#blocTaxi').hidden = !(prov === 'ex-taxi' || prov === 'ex-vtc');
   $('#caseBatterie').hidden = !/hybride|electrique/i.test(sansAccent(f.elements.energie.value));
   $('#blocVente').hidden = !['reserve', 'vendu'].includes(f.elements.statut.value);
-  f.elements.prixVendu.closest('label').hidden = f.elements.statut.value !== 'vendu';
-  f.elements.dateVente.closest('label').hidden = f.elements.statut.value !== 'vendu';
+  for (const k of ['prixVendu', 'dateVente', 'paiementVente']) f.elements[k].closest('label').hidden = f.elements.statut.value !== 'vendu';
   f.elements.acheteurId.closest('label').firstChild.textContent = f.elements.statut.value === 'vendu' ? 'Vendu à (client)' : 'Réservé par (client)';
   // Bilan en direct
   const v = lireFormulaireV();
@@ -251,6 +251,7 @@ function ouvrirVehicule(id, versInteresses = false) {
   remplirChoixClients(f.elements.vendeurId, 'vendeur');
   remplirChoixClients(f.elements.acheteurId, 'acheteur');
   for (const k of CHAMPS_V) f.elements[k].value = v[k] ?? '';
+  if (!f.elements.regimeTVA.value) f.elements.regimeTVA.value = 'marge';
   for (const k of CASES_V) f.elements[k].checked = !!v[k];
   $('#listeFrais').innerHTML = '';
   (v.frais || []).forEach(ligneFrais);
@@ -332,6 +333,8 @@ function changerVue(nouvelle) {
   $('#vueAujourdhui').hidden = vue !== 'aujourdhui';
   $('#vueClients').hidden = vue !== 'clients';
   $('#vueVehicules').hidden = vue !== 'vehicules';
+  $('#vueDocuments').hidden = vue !== 'documents';
+  $('#btnAjouter').hidden = vue === 'documents';
   $('#btnAjouter').textContent = vue === 'vehicules' ? '＋ Nouveau véhicule' : '＋ Nouveau client';
   $('#recherche').placeholder = vue === 'vehicules' ? 'Rechercher une marque, un modèle, une immatriculation…' : 'Rechercher un nom, un numéro, une voiture…';
   rafraichir();
@@ -387,10 +390,12 @@ function vehiculesTest() {
     const [deposeLumineux, deposeTaximetre, deposeTerminal, deposeMarquage, batterieControlee] = (cases || []).map(Boolean);
     return {
       id: 'vtest' + i, creeLe: new Date().toISOString(), marque, modele, version, annee, km, energie, boite, couleur: '', provenance, statut,
-      immat: `${'ABCDEFGHJK'[i % 10]}${'LMNPQRSTVW'[(i * 3) % 10]}-${String(100 + i * 37).slice(-3)}-${'XYZ'[i % 3]}${'ABC'[(i * 2) % 3]}`, vin: '',
+      immat: `${'ABCDEFGHJK'[i % 10]}${'LMNPQRSTVW'[(i * 3) % 10]}-${String(100 + i * 37).slice(-3)}-${'XYZ'[i % 3]}${'ABC'[(i * 2) % 3]}`, vin: `EXEMPLE${String(100000000 + i * 7919).slice(-10)}`,
       dateAchat: statut === 'a-acheter' ? '' : jour(achat), ct: CT_TEST[i] === null ? '' : jour(CT_TEST[i]), prixAchat, prixVente, prixVendu: prixVendu || '',
-      dateVente: vente === null ? '' : jour(vente), vendeurId, acheteurId, notes,
+      dateVente: vente === null ? '' : jour(vente), acheteurId, notes,
+      vendeurId: vendeurId || (statut === 'a-acheter' ? '' : ['test7', 'test10', 'test16', 'test19', 'test22', 'test25', 'test2'][i % 7]),
       annonce: statut === 'en-vente' ? 'https://www.leboncoin.fr/' : '',
+      dateMEC: `${annee}-0${1 + (i % 9)}-15`, paiementAchat: 'Virement', regimeTVA: 'marge', paiementVente: statut === 'vendu' ? 'Virement' : '',
       frais: frais.map(([libelle, montant]) => ({ libelle, montant })),
       deposeLumineux: !!deposeLumineux, deposeTaximetre: !!deposeTaximetre, deposeTerminal: !!deposeTerminal, deposeMarquage: !!deposeMarquage, batterieControlee: !!batterieControlee,
     };
@@ -399,6 +404,7 @@ function vehiculesTest() {
 
 if (MODE_TEST && (!localStorage.getItem(CLE_V) || localStorage.getItem('eas-vehicules-test-version') !== VERSION_VEHICULES_TEST)) {
   vehicules = vehiculesTest();
+  localStorage.removeItem('eas-compteurs-test');
   localStorage.setItem('eas-vehicules-test-version', VERSION_VEHICULES_TEST);
   localStorage.setItem(CLE_V, JSON.stringify(vehicules));
 }
