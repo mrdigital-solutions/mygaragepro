@@ -34,6 +34,7 @@ function rafraichir() {
   if (vue === 'aujourdhui') rendreAujourdhui();
   else if (vue === 'vehicules') rendreVehicules();
   else if (vue === 'documents') rendreDocuments();
+  else if (vue === 'compta') rendreCompta();
   else rendre();
 }
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});

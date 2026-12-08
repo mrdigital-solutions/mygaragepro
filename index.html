@@ -119,7 +119,9 @@
   label.case { flex-direction: row; align-items: center; gap: 8px; display: inline-flex; margin: 4px 16px 4px 0; color: var(--texte); }
   .frais-tete { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 12px 0 6px; font-weight: 600; font-size: 14px; }
   .frais-rapides { display: inline-flex; gap: 4px; flex-wrap: wrap; font-weight: 400; }
-  .ligne-frais { display: flex; gap: 8px; margin-bottom: 6px; }
+  .ligne-frais { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 6px; }
+  .ligne-frais input.date { width: 140px; }
+  .ligne-frais label.justif { display: flex; flex-direction: row; align-items: center; gap: 4px; font-size: 13px; color: var(--gris); min-width: 0; margin: 0; }
   .ligne-frais input { padding: 7px 10px; border: 1px solid var(--bord); border-radius: 8px; }
   .ligne-frais input.libelle { flex: 1; min-width: 0; }
   .ligne-frais input.montant { width: 120px; }
@@ -154,6 +156,12 @@
   details.bloc-identite .grille { margin-top: 10px; }
   .boutons-docs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
   .groupe-docs { margin-top: 14px; }
+  .liste-manques { margin: 0; padding-left: 20px; font-size: 14px; }
+  .liste-manques li { padding: 3px 0; cursor: pointer; }
+  .liste-manques li:hover { text-decoration: underline; }
+  .liste-manques li.grave { color: var(--rouge); font-weight: 600; }
+  .justif-c { display: inline-flex; flex-direction: row; white-space: nowrap; align-items: center; gap: 4px; cursor: pointer; margin: 0; font-size: inherit; color: inherit; }
+  #vueCompta .doc td.droite { white-space: nowrap; }
   .groupe-docs .aide { color: var(--gris); font-size: 13px; }
   .police-outils { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; margin-bottom: 10px; }
   .police-outils label { min-width: 110px; }
@@ -241,7 +249,8 @@
     .logo { gap: 8px; }
     .chiffres { grid-template-columns: 1fr 1fr; }
     .chiffre b { font-size: 17px; }
-    .onglet { flex: 1; }
+    .onglets { gap: 0; }
+    .onglet { flex: 1 1 0; min-width: 0; padding: 8px 2px; font-size: 12px; }
     .barre { flex-wrap: wrap; }
     .prive span { display: none; }
     .prive { font-size: 20px; }
@@ -279,6 +288,7 @@
     <button class="onglet" data-vue="clients">👥 Clients</button>
     <button class="onglet" data-vue="vehicules">🚗 Véhicules</button>
     <button class="onglet" data-vue="documents">📄 Documents</button>
+    <button class="onglet" data-vue="compta">💶 Compta</button>
   </nav>
   <section id="vueAujourdhui">
     <h2 class="titre-jour" id="titreJour"></h2>
@@ -350,6 +360,36 @@
         <div class="tableau-police" id="tableauPolice"></div>
       </div>
       <p class="note">⚠️ Ces modèles sont fournis pour gagner du temps. Faites-les valider par votre expert-comptable avant de vous en servir (mentions obligatoires, TVA, numérotation des factures).</p>
+    </div>
+  </section>
+  <section id="vueCompta" hidden>
+    <div class="police-outils">
+      <label>Période<select id="comptaPeriode"></select></label>
+      <button class="btn primaire" id="comptaDossier">🖨️ Dossier pour le comptable (PDF)</button>
+      <button class="btn" id="comptaExcel">📤 Export Excel</button>
+    </div>
+    <div class="chiffres" id="comptaChiffres"></div>
+    <div class="jour">
+      <div class="section-jour" id="comptaManques"></div>
+      <div class="section-jour">
+        <h3>💰 Ventes <span class="nb" id="nbVentesC">0</span></h3>
+        <p class="aide">Cliquez sur une ligne pour ouvrir la fiche du véhicule.</p>
+        <div class="tableau-police" id="comptaVentes"></div>
+      </div>
+      <div class="section-jour">
+        <h3>📥 Achats de véhicules <span class="nb" id="nbAchatsC">0</span></h3>
+        <div class="tableau-police" id="comptaAchats"></div>
+      </div>
+      <div class="section-jour">
+        <h3>🔧 Frais <span class="nb" id="nbFraisC">0</span></h3>
+        <p class="aide">Cochez « Facture reçue » dès que vous avez la facture du fournisseur : le comptable en aura besoin.</p>
+        <div class="tableau-police" id="comptaFrais"></div>
+      </div>
+      <div class="section-jour">
+        <h3>💳 Règlements par mode de paiement</h3>
+        <div class="tableau-police" id="comptaPaiements"></div>
+      </div>
+      <p class="note">⚠️ La TVA indiquée est une estimation (TVA sur la marge : 20/120 de la différence entre prix de vente et prix d’achat, véhicule par véhicule ; frais non inclus). Les chiffres sont à vérifier et à déclarer par votre expert-comptable.</p>
     </div>
   </section>
 </main>
@@ -593,6 +633,7 @@
 <script src="app.js"></script>
 <script src="vehicules.js"></script>
 <script src="documents.js"></script>
+<script src="compta.js"></script>
 <script src="aujourdhui.js"></script>
 </body>
 </html>

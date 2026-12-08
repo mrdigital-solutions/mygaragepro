@@ -3,7 +3,7 @@
    Même principe que les clients : tout reste sur l'appareil. */
 
 const CLE_V = MODE_TEST ? 'eas-vehicules-test' : 'eas-vehicules-v1';
-const VERSION_VEHICULES_TEST = '6';
+const VERSION_VEHICULES_TEST = '7';
 
 const STATUTS = {
   'a-acheter': 'À acheter', preparation: 'En préparation', 'en-vente': 'En vente', reserve: 'Réservé', vendu: 'Vendu',
@@ -184,18 +184,25 @@ function remplirChoixClients(select, typeConseille) {
     + (autres.length ? `<optgroup label="Autres clients">${autres.map(opt).join('')}</optgroup>` : '');
 }
 
-function ligneFrais(f = {}) {
+function ligneFrais(f = { date: aujourdhui() }) {
   const div = document.createElement('div');
   div.className = 'ligne-frais';
   div.innerHTML = `<input class="libelle" placeholder="Nature des frais" value="${esc(f.libelle || '')}">
-    <input class="montant" type="number" min="0" step="10" inputmode="numeric" placeholder="€" value="${esc(f.montant ?? '')}">
+    <input class="montant" type="number" min="0" step="10" inputmode="numeric" placeholder="€ TTC" value="${esc(f.montant ?? '')}">
+    <input class="date" type="date" title="Date de la dépense" value="${esc(f.date || '')}">
+    <label class="justif" title="Cochez quand vous avez la facture du fournisseur"><input type="checkbox" class="justificatif" ${f.justificatif ? 'checked' : ''}> facture</label>
     <button type="button" class="btn" data-suppr-frais title="Retirer">✕</button>`;
   $('#listeFrais').appendChild(div);
   return div;
 }
 function lireFrais() {
   return Array.from(document.querySelectorAll('#listeFrais .ligne-frais'))
-    .map((l) => ({ libelle: l.querySelector('.libelle').value.trim(), montant: l.querySelector('.montant').value === '' ? '' : Number(l.querySelector('.montant').value) }))
+    .map((l) => ({
+      libelle: l.querySelector('.libelle').value.trim(),
+      montant: l.querySelector('.montant').value === '' ? '' : Number(l.querySelector('.montant').value),
+      date: l.querySelector('.date').value,
+      justificatif: l.querySelector('.justificatif').checked,
+    }))
     .filter((f) => f.libelle || f.montant !== '');
 }
 
@@ -269,7 +276,7 @@ $('#formVehicule').addEventListener('change', majFormulaireV);
 $('#formVehicule').addEventListener('click', (e) => {
   const rapide = e.target.closest('[data-frais]');
   if (rapide) {
-    const l = ligneFrais({ libelle: rapide.dataset.frais });
+    const l = ligneFrais({ libelle: rapide.dataset.frais, date: aujourdhui() });
     (rapide.dataset.frais ? l.querySelector('.montant') : l.querySelector('.libelle')).focus();
     majFormulaireV();
   }
@@ -334,7 +341,8 @@ function changerVue(nouvelle) {
   $('#vueClients').hidden = vue !== 'clients';
   $('#vueVehicules').hidden = vue !== 'vehicules';
   $('#vueDocuments').hidden = vue !== 'documents';
-  $('#btnAjouter').hidden = vue === 'documents';
+  $('#vueCompta').hidden = vue !== 'compta';
+  $('#btnAjouter').hidden = vue === 'documents' || vue === 'compta';
   $('#btnAjouter').textContent = vue === 'vehicules' ? '＋ Nouveau véhicule' : '＋ Nouveau client';
   $('#recherche').placeholder = vue === 'vehicules' ? 'Rechercher une marque, un modèle, une immatriculation…' : 'Rechercher un nom, un numéro, une voiture…';
   rafraichir();
@@ -396,7 +404,7 @@ function vehiculesTest() {
       vendeurId: vendeurId || (statut === 'a-acheter' ? '' : ['test7', 'test10', 'test16', 'test19', 'test22', 'test25', 'test2'][i % 7]),
       annonce: statut === 'en-vente' ? 'https://www.leboncoin.fr/' : '',
       dateMEC: `${annee}-0${1 + (i % 9)}-15`, paiementAchat: 'Virement', regimeTVA: 'marge', paiementVente: statut === 'vendu' ? 'Virement' : '',
-      frais: frais.map(([libelle, montant]) => ({ libelle, montant })),
+      frais: frais.map(([libelle, montant], k) => ({ libelle, montant, date: jour(Math.min(0, achat + 2 + k * 3)), justificatif: (i + k) % 4 !== 1 })),
       deposeLumineux: !!deposeLumineux, deposeTaximetre: !!deposeTaximetre, deposeTerminal: !!deposeTerminal, deposeMarquage: !!deposeMarquage, batterieControlee: !!batterieControlee,
     };
   });
