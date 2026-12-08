@@ -19,6 +19,7 @@ const $$ = (s) => Array.from(document.querySelectorAll(s));
 let clients = charger();
 let filtre = 'tous';
 let enEdition = null; // id du client ouvert dans la fiche
+let vue = 'clients'; // onglet affiché : clients ou vehicules
 
 /* ---------- Stockage ---------- */
 function charger() {
@@ -284,7 +285,7 @@ $('#filtres').addEventListener('click', (e) => {
   rendre();
 });
 $('#alerteRappels').addEventListener('click', () => $('[data-filtre="rappel"]').click());
-$('#btnAjouter').addEventListener('click', () => ouvrirFiche(null));
+$('#btnAjouter').addEventListener('click', () => (vue === 'vehicules' ? ouvrirVehicule(null) : ouvrirFiche(null)));
 $('#btnPrive').addEventListener('click', () => $('#dlgPrive').showModal());
 $$('[data-fermer]').forEach((b) => b.addEventListener('click', () => b.closest('dialog').close()));
 
@@ -307,7 +308,7 @@ function telecharger(nom, contenu, type) {
 }
 
 $('#mSauvegarder').addEventListener('click', () => {
-  telecharger(`sauvegarde-clients-${aujourdhui()}.json`, JSON.stringify({ application: 'elite-autos-clients', version: 1, date: new Date().toISOString(), clients }, null, 1), 'application/json');
+  telecharger(`sauvegarde-clients-${aujourdhui()}.json`, JSON.stringify({ application: 'elite-autos-clients', version: 2, date: new Date().toISOString(), clients, vehicules }, null, 1), 'application/json');
   localStorage.setItem(CLE + '-derniere-sauvegarde', new Date().toISOString());
   $('#dlgMenu').close();
   toast('Sauvegarde téléchargée');
@@ -319,8 +320,10 @@ $('#fichierRestaurer').addEventListener('change', async (e) => {
   try {
     const d = JSON.parse(await f.text());
     if (!Array.isArray(d.clients)) throw new Error();
-    if (!confirm(`Remplacer les ${clients.length} clients actuels par les ${d.clients.length} de la sauvegarde du ${dateFr(d.date)} ?`)) return;
+    const nbV = Array.isArray(d.vehicules) ? d.vehicules.length : 0;
+    if (!confirm(`Remplacer les ${clients.length} clients et ${vehicules.length} véhicules actuels par les ${d.clients.length} clients et ${nbV} véhicules de la sauvegarde du ${dateFr(d.date)} ?`)) return;
     clients = d.clients;
+    if (Array.isArray(d.vehicules)) { vehicules = d.vehicules; enregistrerVehicules(); }
     enregistrer();
     toast('Sauvegarde restaurée');
   } catch { alert("Ce fichier n'est pas une sauvegarde valide."); }
@@ -601,9 +604,11 @@ function changerModeTest(actif) {
 $('#mTest').addEventListener('click', () => changerModeTest(!MODE_TEST));
 $('#quitterTest').addEventListener('click', () => changerModeTest(false));
 $('#mTestReset').addEventListener('click', () => {
-  if (!confirm('Remettre les clients de test de départ ?')) return;
+  if (!confirm('Remettre les clients et véhicules de test de départ ?')) return;
   clients = clientsTest();
   localStorage.setItem('eas-clients-test-version', VERSION_TEST);
+  vehicules = vehiculesTest();
+  enregistrerVehicules();
   enregistrer();
   $('#dlgMenu').close();
   toast('Clients de test recréés');

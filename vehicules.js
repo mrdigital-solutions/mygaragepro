@@ -1,0 +1,393 @@
+'use strict';
+/* Elite Autos Signature – stock de véhicules.
+   Même principe que les clients : tout reste sur l'appareil. */
+
+const CLE_V = MODE_TEST ? 'eas-vehicules-test' : 'eas-vehicules-v1';
+const VERSION_VEHICULES_TEST = '2';
+
+const STATUTS = {
+  'a-acheter': 'À acheter', preparation: 'En préparation', 'en-vente': 'En vente', reserve: 'Réservé', vendu: 'Vendu',
+};
+const PROVENANCES = {
+  particulier: 'Particulier', 'ex-taxi': 'Ex-taxi', 'ex-vtc': 'Ex-VTC', flotte: 'Flotte / société', reprise: 'Reprise client', autre: 'Autre',
+};
+const EN_STOCK = ['preparation', 'en-vente', 'reserve'];
+
+let vehicules = chargerVehicules();
+let filtreV = 'stock';
+let enEditionV = null;
+
+function chargerVehicules() {
+  try { return JSON.parse(localStorage.getItem(CLE_V)) || []; } catch { return []; }
+}
+function enregistrerVehicules() {
+  localStorage.setItem(CLE_V, JSON.stringify(vehicules));
+  if (vue === 'vehicules') rendreVehicules();
+}
+
+/* ---------- Calculs ---------- */
+const nombre = (v) => (v === '' || v === null || v === undefined ? 0 : Number(v) || 0);
+const totalFrais = (v) => (v.frais || []).reduce((t, f) => t + nombre(f.montant), 0);
+const coutRevient = (v) => nombre(v.prixAchat) + totalFrais(v);
+function margeVehicule(v) {
+  const vente = v.statut === 'vendu' && v.prixVendu ? nombre(v.prixVendu) : nombre(v.prixVente);
+  if (!vente || !v.prixAchat) return null;
+  return vente - coutRevient(v);
+}
+function joursEnStock(v) {
+  if (!v.dateAchat) return null;
+  const fin = v.statut === 'vendu' && v.dateVente ? new Date(v.dateVente + 'T12:00:00') : new Date();
+  return Math.max(0, Math.round((fin - new Date(v.dateAchat + 'T12:00:00')) / 86400000));
+}
+const kmFr = (n) => (n ? Number(n).toLocaleString('fr-FR') + ' km' : '');
+const nomClient = (id) => {
+  const c = clients.find((x) => x.id === id);
+  return c ? `${(c.nom || '').toUpperCase()} ${c.prenom || ''}`.trim() : '';
+};
+const titreVehicule = (v) => [v.marque, v.modele, v.version].filter(Boolean).join(' ');
+
+/* ---------- Acheteurs intéressés ----------
+   Un acheteur (ou prospect) est proposé si ce qu'il cherche cite la marque ou le modèle,
+   ou si son budget correspond au prix et qu'il ne cherche rien de précis. */
+const MOTS_VIDES = new Set(['ou', 'et', 'de', 'la', 'le', 'les', 'des', 'une', 'un', 'pour', 'avec', 'sans', 'classe', 'serie']);
+// Mots qui décrivent un besoin général, pas un modèle précis
+const MOTS_GENERIQUES = new Set(['citadine', 'suv', 'compact', 'automatique', 'auto', 'hybride', 'diesel', 'essence', 'electrique', 'familiale',
+  'break', 'rien', 'precis', 'voiture', 'vehicule', 'interessee', 'interesse', 'hesite', 'entre', 'achat', 'loa', 'credit', 'premiere',
+  'boite', 'petite', 'conso', 'jeune', 'conductrice', 'conducteur', 'places', 'budget']);
+function motsCles(texte) {
+  return sansAccent(texte).split(/[^a-z0-9]+/).filter((m) => m.length >= 3 && !MOTS_VIDES.has(m));
+}
+function acheteursInteresses(v) {
+  if (v.statut === 'vendu') return [];
+  const prix = nombre(v.prixVente);
+  const motsMarque = new Set(motsCles(v.marque));
+  const motsModele = new Set(motsCles(v.modele));
+  const modele = sansAccent(v.modele || '').trim();
+  const energieV = sansAccent(v.energie || '');
+  return clients
+    .filter((c) => c.type === 'acheteur' || c.type === 'prospect')
+    .map((c) => {
+      const cherche = sansAccent(c.vehicule || '');
+      const mots = motsCles(c.vehicule || '');
+      const specifiques = mots.filter((m) => !MOTS_GENERIQUES.has(m));
+      // Le modèle est cité (« 5008 », « Corolla », « Classe E »…)
+      const espace = (t) => ` ${t.replace(/[^a-z0-9]+/g, ' ').trim()} `;
+      const parModele = mots.some((m) => motsModele.has(m)) || (modele.length >= 2 && espace(cherche).includes(espace(modele)));
+      // Seule la marque est citée, sans autre modèle (« une Peugeot »)
+      const parMarque = !parModele && mots.some((m) => motsMarque.has(m)) && specifiques.every((m) => motsMarque.has(m));
+      const budget = nombre(c.prix);
+      const budgetOk = !prix || !budget || budget >= prix * 0.9;
+      const budgetProche = prix && budget && budget >= prix * 0.9 && budget <= prix * 1.35;
+      // Énergie demandée (diesel, essence, hybride, électrique) différente de celle du véhicule
+      const energiesDemandees = ['diesel', 'essence', 'hybride', 'electrique'].filter((e) => cherche.includes(e));
+      const energieDiff = energiesDemandees.length && !energiesDemandees.some((e) => energieV.includes(e));
+      let score = 0;
+      if (parModele && budgetOk) score = 4;
+      else if (parMarque && budgetOk) score = 3;
+      else if (!specifiques.length && budgetProche) score = 1;
+      if (!score) return { c, score: 0 };
+      if (energieDiff) score = score >= 3 ? score - 1 : 0;
+      else if (energiesDemandees.length) score += 1;
+      if (score && v.boite === 'Automatique' && /auto/.test(cherche)) score += 1;
+      return { c, score, parNom: parModele || parMarque };
+    })
+    .filter((x) => x.score > 0)
+    .sort((a, b) => b.score - a.score);
+}
+
+/* ---------- Affichage ---------- */
+function rendreVehicules() {
+  const q = sansAccent($('#recherche').value.trim());
+  const enStock = vehicules.filter((v) => EN_STOCK.includes(v.statut));
+  const debutMois = aujourdhui().slice(0, 7);
+  const vendusMois = vehicules.filter((v) => v.statut === 'vendu' && (v.dateVente || '').startsWith(debutMois));
+  const valeurStock = enStock.reduce((t, v) => t + coutRevient(v), 0);
+  const margePrevue = enStock.reduce((t, v) => t + (margeVehicule(v) || 0), 0);
+  const margeMois = vendusMois.reduce((t, v) => t + (margeVehicule(v) || 0), 0);
+  const jours = enStock.map(joursEnStock).filter((j) => j !== null);
+  const moyenne = jours.length ? Math.round(jours.reduce((a, b) => a + b, 0) / jours.length) : 0;
+  $('#chiffresStock').innerHTML = `
+    <div class="chiffre"><b>${enStock.length}</b><span>véhicules en stock</span></div>
+    <div class="chiffre"><b>${prixFr(valeurStock)}</b><span>argent immobilisé (achat + frais)</span></div>
+    <div class="chiffre"><b class="${margePrevue >= 0 ? 'marge-pos' : 'marge-neg'}">${prixFr(margePrevue)}</b><span>marge prévue sur le stock</span></div>
+    <div class="chiffre"><b>${vendusMois.length} · <span class="${margeMois >= 0 ? 'marge-pos' : 'marge-neg'}">${prixFr(margeMois)}</span></b><span>vendus ce mois · marge</span></div>
+    <div class="chiffre"><b>${moyenne} j</b><span>durée moyenne en stock</span></div>`;
+
+  let liste = vehicules.filter((v) => {
+    if (filtreV === 'stock' && !EN_STOCK.includes(v.statut)) return false;
+    if (!['stock', 'tous'].includes(filtreV) && v.statut !== filtreV) return false;
+    if (!q) return true;
+    const texte = sansAccent([v.marque, v.modele, v.version, v.immat, v.vin, v.couleur, v.energie, v.annee, v.notes, PROVENANCES[v.provenance], nomClient(v.vendeurId), nomClient(v.acheteurId)].join(' '));
+    return texte.includes(q) || sansAccent(v.immat || '').replace(/[^a-z0-9]/g, '').includes(q.replace(/[^a-z0-9]/g, '') || '§');
+  });
+  const ordre = Object.keys(STATUTS);
+  liste.sort((a, b) => ordre.indexOf(a.statut) - ordre.indexOf(b.statut) || (b.dateAchat || '').localeCompare(a.dateAchat || ''));
+  $('#compteurV').textContent = `${liste.length} véhicule${liste.length > 1 ? 's' : ''}`;
+
+  const zone = $('#listeV');
+  if (!vehicules.length) {
+    zone.innerHTML = `<div class="vide"><p><b>Aucun véhicule pour l'instant.</b></p>
+      <p>Ajoutez votre premier véhicule : achat, frais, prix de vente, et l'appli calcule la marge.</p>
+      <button class="btn primaire" data-action="ajouterV">＋ Ajouter un véhicule</button></div>`;
+    return;
+  }
+  if (!liste.length) { zone.innerHTML = '<div class="vide">Aucun véhicule ne correspond.</div>'; return; }
+
+  zone.innerHTML = liste.map((v) => {
+    const marge = margeVehicule(v);
+    const j = joursEnStock(v);
+    const interesses = acheteursInteresses(v);
+    const badges = [`<span class="badge s-${v.statut}">${STATUTS[v.statut]}</span>`];
+    if (v.provenance && v.provenance !== 'particulier') badges.push(`<span class="badge b-prov">${PROVENANCES[v.provenance]}</span>`);
+    if ((v.provenance === 'ex-taxi' || v.provenance === 'ex-vtc') && v.statut !== 'vendu') {
+      const aFaire = ['deposeLumineux', 'deposeTaximetre', 'deposeTerminal', 'deposeMarquage'].filter((k) => !v[k]).length;
+      if (v.provenance === 'ex-taxi' && aFaire) badges.push(`<span class="badge b-retard">Dépose taxi : ${aFaire} à faire</span>`);
+    }
+    const infos = [v.annee, kmFr(v.km), v.energie, v.boite, v.immat ? esc(v.immat.toUpperCase()) : ''].filter(Boolean).map((x) => `<span>${x}</span>`).join('');
+    const prix = [
+      v.prixAchat ? `Achat <b>${prixFr(v.prixAchat)}</b>` : '',
+      totalFrais(v) ? `Frais <b>${prixFr(totalFrais(v))}</b>` : '',
+      v.statut === 'vendu' && v.prixVendu ? `Vendu <b>${prixFr(v.prixVendu)}</b>` : (v.prixVente ? `Vente <b>${prixFr(v.prixVente)}</b>` : ''),
+      marge !== null ? `Marge <b class="${marge >= 0 ? 'marge-pos' : 'marge-neg'}">${prixFr(marge)}</b>` : '',
+      j !== null ? (v.statut === 'vendu' ? `Vendu en ${j} j` : `En stock depuis <b>${j} j</b>`) : '',
+      v.statut === 'vendu' && v.acheteurId ? `Acheteur : ${esc(nomClient(v.acheteurId))}` : '',
+    ].filter(Boolean).map((x) => `<span>${x}</span>`).join('');
+    return `<div class="client vehicule" data-id="${v.id}">
+      <div><span class="titre" data-action="ouvrirV">${esc(titreVehicule(v))}</span> ${badges.join(' ')}</div>
+      <div class="actions">
+        ${interesses.length ? `<button class="btn-interesses" data-action="interesses" title="Acheteurs qui cherchent ce type de véhicule">👥 ${interesses.length} acheteur${interesses.length > 1 ? 's' : ''}</button>` : ''}
+        <button class="btn" data-action="ouvrirV" title="Ouvrir la fiche">✏️</button>
+      </div>
+      <div class="infos">${infos}</div>
+      <div class="prix-ligne">${prix}</div>
+    </div>`;
+  }).join('');
+}
+
+/* ---------- Fiche véhicule ---------- */
+const CHAMPS_V = ['marque', 'modele', 'version', 'annee', 'km', 'immat', 'vin', 'energie', 'boite', 'couleur', 'provenance', 'statut',
+  'dateAchat', 'ct', 'prixAchat', 'prixVente', 'vendeurId', 'acheteurId', 'prixVendu', 'dateVente', 'notes'];
+const CASES_V = ['deposeLumineux', 'deposeTaximetre', 'deposeTerminal', 'deposeMarquage', 'batterieControlee'];
+
+function remplirChoixClients(select, typeConseille) {
+  const tri = clients.slice().sort((a, b) => sansAccent(a.nom + a.prenom).localeCompare(sansAccent(b.nom + b.prenom)));
+  const avant = tri.filter((c) => c.type === typeConseille);
+  const autres = tri.filter((c) => c.type !== typeConseille);
+  const opt = (c) => `<option value="${c.id}">${esc(`${(c.nom || '').toUpperCase()} ${c.prenom || ''}`)} — ${esc(telLisible(c.tel))}</option>`;
+  select.innerHTML = '<option value="">—</option>'
+    + (avant.length ? `<optgroup label="${typeConseille === 'vendeur' ? 'Vendeurs' : 'Acheteurs'}">${avant.map(opt).join('')}</optgroup>` : '')
+    + (autres.length ? `<optgroup label="Autres clients">${autres.map(opt).join('')}</optgroup>` : '');
+}
+
+function ligneFrais(f = {}) {
+  const div = document.createElement('div');
+  div.className = 'ligne-frais';
+  div.innerHTML = `<input class="libelle" placeholder="Nature des frais" value="${esc(f.libelle || '')}">
+    <input class="montant" type="number" min="0" step="10" inputmode="numeric" placeholder="€" value="${esc(f.montant ?? '')}">
+    <button type="button" class="btn" data-suppr-frais title="Retirer">✕</button>`;
+  $('#listeFrais').appendChild(div);
+  return div;
+}
+function lireFrais() {
+  return Array.from(document.querySelectorAll('#listeFrais .ligne-frais'))
+    .map((l) => ({ libelle: l.querySelector('.libelle').value.trim(), montant: l.querySelector('.montant').value === '' ? '' : Number(l.querySelector('.montant').value) }))
+    .filter((f) => f.libelle || f.montant !== '');
+}
+
+function majFormulaireV() {
+  const f = $('#formVehicule');
+  const prov = f.elements.provenance.value;
+  $('#blocTaxi').hidden = !(prov === 'ex-taxi' || prov === 'ex-vtc');
+  $('#caseBatterie').hidden = !/hybride|electrique/i.test(sansAccent(f.elements.energie.value));
+  $('#blocVente').hidden = !['reserve', 'vendu'].includes(f.elements.statut.value);
+  f.elements.prixVendu.closest('label').hidden = f.elements.statut.value !== 'vendu';
+  f.elements.dateVente.closest('label').hidden = f.elements.statut.value !== 'vendu';
+  f.elements.acheteurId.closest('label').firstChild.textContent = f.elements.statut.value === 'vendu' ? 'Vendu à (client)' : 'Réservé par (client)';
+  // Bilan en direct
+  const v = lireFormulaireV();
+  const marge = margeVehicule(v);
+  $('#bilanV').innerHTML = `<span>Coût de revient : <b>${prixFr(coutRevient(v))}</b></span>`
+    + `<span>Frais : <b>${prixFr(totalFrais(v))}</b></span>`
+    + (marge !== null ? `<span>${v.statut === 'vendu' ? 'Marge réalisée' : 'Marge prévue'} : <b class="${marge >= 0 ? 'marge-pos' : 'marge-neg'}">${prixFr(marge)}</b></span>` : '<span class="note">Indiquez le prix d\'achat et le prix de vente pour voir la marge.</span>');
+}
+
+function lireFormulaireV() {
+  const f = $('#formVehicule');
+  const v = {};
+  for (const k of CHAMPS_V) v[k] = f.elements[k].value.trim();
+  for (const k of ['annee', 'km', 'prixAchat', 'prixVente', 'prixVendu']) v[k] = v[k] === '' ? '' : Number(v[k]);
+  v.immat = v.immat.toUpperCase();
+  v.vin = v.vin.toUpperCase();
+  for (const k of CASES_V) v[k] = f.elements[k].checked;
+  v.frais = lireFrais();
+  return v;
+}
+
+function rendreInteresses(v) {
+  const bloc = $('#blocInteresses');
+  if (!v || v.statut === 'vendu') { bloc.hidden = true; return; }
+  const liste = acheteursInteresses(v);
+  bloc.hidden = false;
+  bloc.innerHTML = `<h3 style="margin:0 0 6px;font-size:15px">👥 Acheteurs qui peuvent être intéressés (${liste.length})</h3>`
+    + (liste.length ? liste.map(({ c, parNom }) => {
+      const intl = telInternational(c.tel);
+      return `<div class="interesse" data-client="${c.id}">
+        <span class="qui"><b>${esc((c.nom || '').toUpperCase())} ${esc(c.prenom || '')}</b>
+          <small>${parNom ? 'Cherche : ' : 'Budget proche, rien de précis : '}${esc(c.vehicule || '—')}${c.prix ? ` · ${libellePrix(c.type)} ${prixFr(c.prix)}` : ''}</small></span>
+        ${intl ? `<a class="appel" href="tel:${esc(intl)}" data-appel-client="${c.id}">📞 <span class="b-txt"><small>Appel normal</small>${esc(telLisible(c.tel))}</span></a>
+        <a class="wa" href="https://wa.me/${intl.slice(1)}" target="_blank" rel="noopener"><span class="b-txt"><small>Appel ou message</small>WhatsApp</span></a>` : ''}
+      </div>`;
+    }).join('') : '<p class="note" style="margin:0">Aucun acheteur ne correspond pour l\'instant (marque, modèle ou budget).</p>');
+}
+
+function ouvrirVehicule(id, versInteresses = false) {
+  enEditionV = id || null;
+  const v = id ? vehicules.find((x) => x.id === id) : { provenance: 'particulier', statut: 'preparation', dateAchat: aujourdhui(), frais: [] };
+  const f = $('#formVehicule');
+  remplirChoixClients(f.elements.vendeurId, 'vendeur');
+  remplirChoixClients(f.elements.acheteurId, 'acheteur');
+  for (const k of CHAMPS_V) f.elements[k].value = v[k] ?? '';
+  for (const k of CASES_V) f.elements[k].checked = !!v[k];
+  $('#listeFrais').innerHTML = '';
+  (v.frais || []).forEach(ligneFrais);
+  $('#titreVehicule').textContent = id ? titreVehicule(v) : 'Nouveau véhicule';
+  $('#btnSupprimerV').hidden = !id;
+  rendreInteresses(id ? v : null);
+  majFormulaireV();
+  $('#dlgVehicule').showModal();
+  if (versInteresses) $('#blocInteresses').scrollIntoView({ block: 'start' });
+  else if (!id) f.elements.marque.focus();
+}
+
+$('#formVehicule').addEventListener('input', majFormulaireV);
+$('#formVehicule').addEventListener('change', majFormulaireV);
+$('#formVehicule').addEventListener('click', (e) => {
+  const rapide = e.target.closest('[data-frais]');
+  if (rapide) {
+    const l = ligneFrais({ libelle: rapide.dataset.frais });
+    (rapide.dataset.frais ? l.querySelector('.montant') : l.querySelector('.libelle')).focus();
+    majFormulaireV();
+  }
+  const suppr = e.target.closest('[data-suppr-frais]');
+  if (suppr) { suppr.closest('.ligne-frais').remove(); majFormulaireV(); }
+  const appel = e.target.closest('[data-appel-client]');
+  if (appel) {
+    const c = clients.find((x) => x.id === appel.dataset.appelClient);
+    const v = enEditionV && vehicules.find((x) => x.id === enEditionV);
+    c.dernierContact = new Date().toISOString();
+    (c.historique ||= []).push({ date: c.dernierContact, texte: `📞 Appel passé (proposition : ${v ? titreVehicule(v) : 'véhicule'})` });
+    localStorage.setItem(CLE, JSON.stringify(clients));
+  }
+});
+
+$('#dlgVehicule').addEventListener('close', () => {
+  if ($('#dlgVehicule').returnValue !== 'ok') return;
+  const donnees = lireFormulaireV();
+  if (donnees.statut === 'vendu' && !donnees.dateVente) donnees.dateVente = aujourdhui();
+  if (donnees.statut === 'vendu' && !donnees.prixVendu && donnees.prixVente) donnees.prixVendu = donnees.prixVente;
+  if (enEditionV) {
+    Object.assign(vehicules.find((x) => x.id === enEditionV), donnees);
+    toast('Véhicule enregistré');
+  } else {
+    vehicules.push({ id: idNouveau(), creeLe: new Date().toISOString(), ...donnees });
+    toast('Véhicule ajouté');
+  }
+  enregistrerVehicules();
+});
+
+$('#btnSupprimerV').addEventListener('click', () => {
+  const v = vehicules.find((x) => x.id === enEditionV);
+  if (!v || !confirm(`Supprimer définitivement ${titreVehicule(v)} ?`)) return;
+  vehicules = vehicules.filter((x) => x.id !== enEditionV);
+  $('#dlgVehicule').close();
+  enregistrerVehicules();
+  toast('Véhicule supprimé');
+});
+
+$('#listeV').addEventListener('click', (e) => {
+  const cible = e.target.closest('[data-action]');
+  if (!cible) return;
+  const id = cible.closest('.vehicule')?.dataset.id;
+  if (cible.dataset.action === 'ouvrirV') ouvrirVehicule(id);
+  if (cible.dataset.action === 'interesses') ouvrirVehicule(id, true);
+  if (cible.dataset.action === 'ajouterV') ouvrirVehicule(null);
+});
+
+$('#filtresV').addEventListener('click', (e) => {
+  const p = e.target.closest('.puce');
+  if (!p) return;
+  filtreV = p.dataset.statut;
+  $$('#filtresV .puce').forEach((x) => x.classList.toggle('actif', x === p));
+  rendreVehicules();
+});
+
+/* ---------- Onglets ---------- */
+function changerVue(nouvelle) {
+  vue = nouvelle;
+  $$('.onglet').forEach((o) => o.classList.toggle('actif', o.dataset.vue === vue));
+  $('#vueClients').hidden = vue !== 'clients';
+  $('#vueVehicules').hidden = vue !== 'vehicules';
+  $('#btnAjouter').textContent = vue === 'vehicules' ? '＋ Nouveau véhicule' : '＋ Nouveau client';
+  $('#recherche').placeholder = vue === 'vehicules' ? 'Rechercher une marque, un modèle, une immatriculation…' : 'Rechercher un nom, un numéro, une voiture…';
+  if (vue === 'vehicules') rendreVehicules(); else rendre();
+}
+$('#onglets').addEventListener('click', (e) => {
+  const o = e.target.closest('.onglet');
+  if (o) changerVue(o.dataset.vue);
+});
+$('#recherche').addEventListener('input', () => { if (vue === 'vehicules') rendreVehicules(); });
+
+/* ---------- Export Excel du stock ---------- */
+$('#mExporterV').addEventListener('click', () => {
+  const cellule = (x) => { const s = String(x ?? ''); return /[;"\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  const entetes = ['Marque', 'Modèle', 'Version', 'Année', 'Kilométrage', 'Immatriculation', 'VIN', 'Énergie', 'Boîte', 'Couleur', 'Provenance', 'Statut',
+    'Date d\'achat', 'Prix d\'achat', 'Frais', 'Détail des frais', 'Coût de revient', 'Prix de vente affiché', 'Prix vendu', 'Date de vente', 'Marge', 'Jours en stock', 'Vendeur', 'Acheteur', 'Notes'];
+  const lignes = [entetes.join(';')];
+  for (const v of vehicules) {
+    lignes.push([v.marque, v.modele, v.version, v.annee, v.km, v.immat, v.vin, v.energie, v.boite, v.couleur, PROVENANCES[v.provenance], STATUTS[v.statut],
+      v.dateAchat ? dateFr(v.dateAchat) : '', v.prixAchat, totalFrais(v) || '', (v.frais || []).map((f) => `${f.libelle} ${f.montant} €`).join(' + '),
+      coutRevient(v) || '', v.prixVente, v.prixVendu, v.dateVente ? dateFr(v.dateVente) : '', margeVehicule(v) ?? '', joursEnStock(v) ?? '',
+      nomClient(v.vendeurId), nomClient(v.acheteurId), v.notes].map(cellule).join(';'));
+  }
+  telecharger(`stock-vehicules-${aujourdhui()}.csv`, '﻿' + lignes.join('\r\n'), 'text/csv;charset=utf-8');
+  $('#dlgMenu').close();
+  toast('Stock exporté pour Excel');
+});
+
+/* ---------- Véhicules fictifs du mode test ---------- */
+function vehiculesTest() {
+  const jour = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
+  const L = [
+    // marque, modèle, version, année, km, énergie, boîte, provenance, statut, achat(j), prixAchat, prixVente, frais, vendeur, acheteur, prixVendu, vente(j), cases taxi, notes
+    ['Toyota', 'Corolla', '1.8 Hybride Design', 2020, 248000, 'Hybride', 'Automatique', 'ex-taxi', 'en-vente', -21, 9500, 13900, [['Dépose équipement taxi', 250], ['Entretien / vidange', 320], ['Pneus', 380]], '', '', '', null, [1, 1, 1, 1, 1], 'Entretien complet chez Toyota, factures disponibles.'],
+    ['Toyota', 'Prius+', '1.8 Hybride 7 places', 2019, 312000, 'Hybride', 'Automatique', 'ex-taxi', 'preparation', -6, 7200, 11500, [['Dépose équipement taxi', 250], ['Carrosserie', 600]], '', '', '', null, [1, 1, 0, 0, 0], 'Rayure porte arrière droite à reprendre.'],
+    ['Skoda', 'Octavia', '2.0 TDI 150 Style DSG', 2019, 285000, 'Diesel', 'Automatique', 'ex-taxi', 'en-vente', -34, 6300, 9900, [['Dépose équipement taxi', 250], ['Contrôle technique', 79], ['Entretien / vidange', 290]], '', '', '', null, [1, 1, 1, 1, 0], ''],
+    ['Mercedes', 'Classe E', '300 de Hybride rechargeable', 2021, 198000, 'Hybride rechargeable', 'Automatique', 'ex-taxi', 'en-vente', -12, 15500, 21900, [['Dépose équipement taxi', 300], ['Pneus', 520]], '', '', '', null, [1, 1, 1, 1, 1], 'Toit ouvrant, sellerie cuir.'],
+    ['Kia', 'Niro', '1.6 GDi Hybride Premium', 2021, 176000, 'Hybride', 'Automatique', 'ex-taxi', 'a-acheter', 0, 10800, 15500, [], '', '', '', null, [0, 0, 0, 0, 0], 'Proposé par une société de taxis (3 véhicules dispo).'],
+    ['Toyota', 'C-HR', '1.8 Hybride Distinctive', 2020, 142000, 'Hybride', 'Automatique', 'ex-vtc', 'reserve', -15, 12400, 16900, [['Entretien / vidange', 300]], '', 'test6', '', null, [1, 1, 1, 1, 1], 'Acompte de 1 000 € versé.'],
+    ['Peugeot', '208', '1.2 PureTech 100 Allure', 2020, 61000, 'Essence', 'Manuelle', 'particulier', 'en-vente', -9, 6800, 8900, [['Contrôle technique', 79], ['Carrosserie', 250]], 'test13', '', '', null, [], 'Première main, carnet à jour.'],
+    ['Renault', 'Clio', 'IV 1.5 dCi 90 Intens', 2018, 98000, 'Diesel', 'Manuelle', 'particulier', 'en-vente', -46, 5900, 8500, [['Pneus', 340], ['Entretien / vidange', 210]], '', '', '', null, [], 'Prix à baisser : en stock depuis longtemps.'],
+    ['Volkswagen', 'Golf', '7 2.0 TDI 150 Carat DSG', 2018, 112000, 'Diesel', 'Automatique', 'reprise', 'preparation', -3, 10900, 14200, [['Entretien / vidange', 350]], '', '', '', null, [], 'Reprise contre la vente d’un 3008.'],
+    ['Peugeot', '5008', '1.5 BlueHDi 130 GT Line EAT8', 2019, 104000, 'Diesel', 'Automatique', 'flotte', 'en-vente', -17, 17600, 22500, [['Contrôle technique', 79], ['Pneus', 560]], '', '', '', null, [], '7 places, attelage.'],
+    ['Dacia', 'Sandero', 'Stepway 0.9 TCe 90', 2019, 54000, 'Essence', 'Manuelle', 'particulier', 'vendu', -40, 6900, 9400, [['Entretien / vidange', 180]], '', 'test11', 9200, -3, [], ''],
+    ['Toyota', 'Corolla', '1.8 Hybride Dynamic', 2019, 276000, 'Hybride', 'Automatique', 'ex-taxi', 'vendu', -55, 8200, 12500, [['Dépose équipement taxi', 250], ['Pneus', 380]], '', 'test9', 12200, -20, [1, 1, 1, 1, 1], ''],
+    ['Audi', 'A3', 'Sportback 1.4 TFSI 150 S line', 2017, 120000, 'Essence', 'Manuelle', 'particulier', 'vendu', -70, 11000, 13900, [['Carrosserie', 420]], 'test4', 'test3', 13500, -45, [], ''],
+  ];
+  return L.map(([marque, modele, version, annee, km, energie, boite, provenance, statut, achat, prixAchat, prixVente, frais, vendeurId, acheteurId, prixVendu, vente, cases, notes], i) => {
+    const [deposeLumineux, deposeTaximetre, deposeTerminal, deposeMarquage, batterieControlee] = (cases || []).map(Boolean);
+    return {
+      id: 'vtest' + i, creeLe: new Date().toISOString(), marque, modele, version, annee, km, energie, boite, couleur: '', provenance, statut,
+      immat: `${'ABCDEFGHJK'[i % 10]}${'LMNPQRSTVW'[(i * 3) % 10]}-${String(100 + i * 37).slice(-3)}-${'XYZ'[i % 3]}${'ABC'[(i * 2) % 3]}`, vin: '',
+      dateAchat: statut === 'a-acheter' ? '' : jour(achat), ct: '', prixAchat, prixVente, prixVendu: prixVendu || '',
+      dateVente: vente === null ? '' : jour(vente), vendeurId, acheteurId, notes,
+      frais: frais.map(([libelle, montant]) => ({ libelle, montant })),
+      deposeLumineux: !!deposeLumineux, deposeTaximetre: !!deposeTaximetre, deposeTerminal: !!deposeTerminal, deposeMarquage: !!deposeMarquage, batterieControlee: !!batterieControlee,
+    };
+  });
+}
+
+if (MODE_TEST && (!localStorage.getItem(CLE_V) || localStorage.getItem('eas-vehicules-test-version') !== VERSION_VEHICULES_TEST)) {
+  vehicules = vehiculesTest();
+  localStorage.setItem('eas-vehicules-test-version', VERSION_VEHICULES_TEST);
+  localStorage.setItem(CLE_V, JSON.stringify(vehicules));
+}

@@ -15,6 +15,7 @@
     --bord: #dadce0; --fond: #f5f7fa; --carte: #fff; --texte: #202124;
   }
   * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
   body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
          background: var(--fond); color: var(--texte); font-size: 16px; }
   button, input, select, textarea { font: inherit; }
@@ -90,6 +91,44 @@
           cursor: pointer; color: var(--texte); }
   .mini:hover { background: #f1f3f4; }
   .mini.fait { border-color: #9fd3ae; color: var(--vert); font-weight: 600; }
+  .onglets { display: flex; gap: 6px; margin-bottom: 14px; border-bottom: 2px solid var(--bord); }
+  .onglet { border: 0; background: transparent; padding: 10px 18px; font-size: 16px; font-weight: 600; color: var(--gris);
+            cursor: pointer; border-bottom: 3px solid transparent; margin-bottom: -2px; }
+  .onglet.actif { color: var(--texte); border-bottom-color: var(--or); }
+  .chiffres { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; margin-bottom: 12px; }
+  .chiffre { background: #fff; border: 1px solid var(--bord); border-radius: 12px; padding: 10px 14px; }
+  .chiffre b { display: block; font-size: 20px; font-variant-numeric: tabular-nums; }
+  .chiffre span { color: var(--gris); font-size: 13px; }
+  .vehicule .titre { font-weight: 600; font-size: 17px; cursor: pointer; }
+  .vehicule .titre:hover { text-decoration: underline; }
+  .prix-ligne { display: flex; gap: 6px 16px; flex-wrap: wrap; font-size: 14px; color: var(--gris); }
+  .prix-ligne b { color: var(--texte); font-variant-numeric: tabular-nums; }
+  .marge-pos { color: var(--vert) !important; }
+  .marge-neg { color: var(--rouge) !important; }
+  .s-a-acheter { background: #f1f3f4; color: var(--gris); }
+  .s-preparation { background: var(--orange-clair); color: var(--orange); }
+  .s-en-vente { background: var(--vert-clair); color: var(--vert); }
+  .s-reserve { background: #e8eaf6; color: #3949ab; }
+  .s-vendu { background: #263238; color: #fff; }
+  .b-prov { background: #fff3c4; color: #7a5b00; }
+  .btn-interesses { border: 1px solid #9fd3ae; background: var(--vert-clair); color: var(--vert); border-radius: 10px;
+                    padding: 8px 12px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+  .grille.g3 { grid-template-columns: repeat(3, 1fr); }
+  fieldset.bloc, div.bloc { border: 1px solid var(--bord); border-radius: 12px; padding: 10px 14px 12px; margin: 14px 0 0; }
+  fieldset.bloc legend { font-weight: 600; padding: 0 6px; }
+  label.case { flex-direction: row; align-items: center; gap: 8px; display: inline-flex; margin: 4px 16px 4px 0; color: var(--texte); }
+  .frais-tete { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 12px 0 6px; font-weight: 600; font-size: 14px; }
+  .frais-rapides { display: inline-flex; gap: 4px; flex-wrap: wrap; font-weight: 400; }
+  .ligne-frais { display: flex; gap: 8px; margin-bottom: 6px; }
+  .ligne-frais input { padding: 7px 10px; border: 1px solid var(--bord); border-radius: 8px; }
+  .ligne-frais input.libelle { flex: 1; min-width: 0; }
+  .ligne-frais input.montant { width: 120px; }
+  #blocVente { margin-top: 10px; }
+  .bilan { margin-top: 10px; background: #f8f9fa; border-radius: 10px; padding: 10px 12px; font-size: 14px; display: flex; gap: 6px 18px; flex-wrap: wrap; }
+  .bilan b { font-variant-numeric: tabular-nums; }
+  .interesse { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px dashed var(--bord); flex-wrap: wrap; }
+  .interesse .qui { flex: 1; min-width: 180px; }
+  .interesse .qui small { display: block; color: var(--gris); }
   .b-retard { background: #fce8e6; color: var(--rouge); }
   .vide { text-align: center; color: var(--gris); padding: 50px 10px; }
   .vide .btn { margin: 6px; }
@@ -131,14 +170,18 @@
     .marque .signature { font-size: 8px; letter-spacing: .3em; margin-right: -.3em; }
     .marque .signature::before, .marque .signature::after { width: 8px; }
     .sep-or { display: none; }
-    .logo .voiture { width: 80px; }
+    .logo .voiture { width: 58px; }
+    .logo { gap: 8px; }
+    .chiffres { grid-template-columns: 1fr 1fr; }
+    .chiffre b { font-size: 17px; }
+    .onglet { flex: 1; }
     .barre { flex-wrap: wrap; }
     .prive span { display: none; }
     .prive { font-size: 20px; }
     .logo { flex: 1; }
     #recherche { order: 3; flex-basis: 100%; }
     .appel, .wa { padding: 7px 10px; }
-    .grille { grid-template-columns: 1fr; }
+    .grille, .grille.g3 { grid-template-columns: 1fr; }
     .client { grid-template-columns: 1fr; }
     .client .actions { grid-row: auto; }
     .client .actions .appel { flex: 1; justify-content: center; }
@@ -162,6 +205,11 @@
 </header>
 
 <main>
+  <nav class="onglets" id="onglets">
+    <button class="onglet actif" data-vue="clients">👥 Clients</button>
+    <button class="onglet" data-vue="vehicules">🚗 Véhicules</button>
+  </nav>
+  <section id="vueClients">
   <div id="alerteRappels" class="alerte" hidden></div>
   <div class="filtres" id="filtres">
     <button class="puce actif" data-filtre="tous">Tous</button>
@@ -172,6 +220,22 @@
     <span class="compteur" id="compteur"></span>
   </div>
   <div class="liste" id="liste"></div>
+  </section>
+
+  <section id="vueVehicules" hidden>
+    <div class="chiffres" id="chiffresStock"></div>
+    <div class="filtres" id="filtresV">
+      <button class="puce actif" data-statut="stock">En stock</button>
+      <button class="puce" data-statut="a-acheter">À acheter</button>
+      <button class="puce" data-statut="preparation">En préparation</button>
+      <button class="puce" data-statut="en-vente">En vente</button>
+      <button class="puce" data-statut="reserve">Réservés</button>
+      <button class="puce" data-statut="vendu">Vendus</button>
+      <button class="puce" data-statut="tous">Tous</button>
+      <span class="compteur" id="compteurV"></span>
+    </div>
+    <div class="liste" id="listeV"></div>
+  </section>
 </main>
 
 <button class="btn primaire flottant" id="btnAjouter">＋ Nouveau client</button>
@@ -222,12 +286,92 @@
   <div class="d-corps menu-liste">
     <button class="btn" id="mImporter">📥 Importer un fichier Excel ou CSV<small>Ajoute les clients de votre fichier actuel (.xlsx ou .csv). Les numéros déjà présents ne sont pas ajoutés en double.</small></button>
     <button class="btn" id="mExporter">📤 Exporter vers Excel<small>Crée un fichier .csv qui s'ouvre dans Excel.</small></button>
-    <button class="btn" id="mSauvegarder">💾 Faire une sauvegarde<small>Télécharge une copie complète (clients et historique). À faire régulièrement.</small></button>
+    <button class="btn" id="mExporterV">🚗 Exporter le stock vers Excel<small>Crée un fichier .csv avec tous les véhicules, prix, frais et marges.</small></button>
+    <button class="btn" id="mSauvegarder">💾 Faire une sauvegarde<small>Télécharge une copie complète (clients, véhicules et historique). À faire régulièrement.</small></button>
     <button class="btn" id="mRestaurer">♻️ Restaurer une sauvegarde<small>Remplace la liste actuelle par celle d'un fichier de sauvegarde.</small></button>
     <button class="btn" id="mTest">🧪 <span id="mTestTitre">Mode test</span><small id="mTestTexte">Essayer l'appli avec des clients et des prix fictifs, sans toucher aux vrais clients.</small></button>
     <button class="btn" id="mTestReset" hidden>🔄 Recréer les clients de test<small>Efface les modifications faites en mode test et remet la liste de départ.</small></button>
     <p class="note" id="infoStockage"></p>
   </div>
+</dialog>
+
+<!-- Fiche véhicule -->
+<dialog id="dlgVehicule" style="width:min(760px,97vw)">
+  <form method="dialog" id="formVehicule">
+    <div class="d-tete"><h2 id="titreVehicule">Nouveau véhicule</h2><button class="btn" value="annuler" formnovalidate>✕</button></div>
+    <div class="d-corps">
+      <div class="grille g3">
+        <label>Marque<input name="marque" required autocomplete="off" placeholder="ex. Toyota"></label>
+        <label>Modèle<input name="modele" required autocomplete="off" placeholder="ex. Corolla"></label>
+        <label>Version / finition<input name="version" autocomplete="off" placeholder="ex. 1.8 Hybride Design"></label>
+        <label>Année<input name="annee" type="number" min="1980" max="2100" inputmode="numeric"></label>
+        <label>Kilométrage<input name="km" type="number" min="0" step="1000" inputmode="numeric" placeholder="km"></label>
+        <label>Immatriculation<input name="immat" autocomplete="off" placeholder="AB-123-CD" style="text-transform:uppercase"></label>
+        <label>Énergie
+          <select name="energie"><option value="">—</option><option>Essence</option><option>Diesel</option><option>Hybride</option><option>Hybride rechargeable</option><option>Électrique</option><option>GPL</option></select>
+        </label>
+        <label>Boîte
+          <select name="boite"><option value="">—</option><option>Manuelle</option><option>Automatique</option></select>
+        </label>
+        <label>Couleur<input name="couleur" autocomplete="off"></label>
+        <label>Provenance
+          <select name="provenance"><option value="particulier">Particulier</option><option value="ex-taxi">Ex-taxi</option><option value="ex-vtc">Ex-VTC</option><option value="flotte">Flotte / société</option><option value="reprise">Reprise client</option><option value="autre">Autre</option></select>
+        </label>
+        <label>Statut
+          <select name="statut"><option value="a-acheter">À acheter</option><option value="preparation">En préparation</option><option value="en-vente">En vente</option><option value="reserve">Réservé</option><option value="vendu">Vendu</option></select>
+        </label>
+        <label>N° de série (VIN)<input name="vin" autocomplete="off" style="text-transform:uppercase"></label>
+        <label>Vendeur (client)<select name="vendeurId" class="choixClient"></select></label>
+        <label>Date d'achat<input name="dateAchat" type="date"></label>
+        <label>Contrôle technique<input name="ct" type="date" title="Date du dernier contrôle technique"></label>
+      </div>
+
+      <fieldset class="bloc" id="blocTaxi">
+        <legend>Équipement taxi / VTC</legend>
+        <label class="case"><input type="checkbox" name="deposeLumineux"> Lumineux déposé</label>
+        <label class="case"><input type="checkbox" name="deposeTaximetre"> Taximètre déposé</label>
+        <label class="case"><input type="checkbox" name="deposeTerminal"> Terminal de paiement déposé</label>
+        <label class="case"><input type="checkbox" name="deposeMarquage"> Autocollants / marquage retirés</label>
+        <label class="case" id="caseBatterie"><input type="checkbox" name="batterieControlee"> Batterie hybride contrôlée</label>
+      </fieldset>
+
+      <fieldset class="bloc">
+        <legend>Prix et frais</legend>
+        <div class="grille g3">
+          <label>Prix d'achat (€)<input name="prixAchat" type="number" min="0" step="100" inputmode="numeric"></label>
+          <label>Prix de vente affiché (€)<input name="prixVente" type="number" min="0" step="100" inputmode="numeric"></label>
+          <span></span>
+        </div>
+        <div class="frais-tete">Frais de remise en état
+          <span class="frais-rapides">
+            <button type="button" class="mini" data-frais="Contrôle technique">+ CT</button>
+            <button type="button" class="mini" data-frais="Entretien / vidange">+ Entretien</button>
+            <button type="button" class="mini" data-frais="Pneus">+ Pneus</button>
+            <button type="button" class="mini" data-frais="Carrosserie">+ Carrosserie</button>
+            <button type="button" class="mini" data-frais="Dépose équipement taxi">+ Dépose taxi</button>
+            <button type="button" class="mini" data-frais="">+ Autre</button>
+          </span>
+        </div>
+        <div id="listeFrais"></div>
+        <div class="grille g3" id="blocVente">
+          <label>Vendu à (client)<select name="acheteurId" class="choixClient"></select></label>
+          <label>Prix de vente final (€)<input name="prixVendu" type="number" min="0" step="100" inputmode="numeric"></label>
+          <label>Date de vente<input name="dateVente" type="date"></label>
+        </div>
+        <div class="bilan" id="bilanV"></div>
+      </fieldset>
+
+      <label class="large">Notes<textarea name="notes" placeholder="État, options, historique d'entretien, défauts…"></textarea></label>
+
+      <div class="bloc" id="blocInteresses"></div>
+    </div>
+    <div class="d-pied">
+      <button type="button" class="btn danger" id="btnSupprimerV">Supprimer</button>
+      <span class="espace"></span>
+      <button class="btn" value="annuler" formnovalidate>Annuler</button>
+      <button class="btn primaire" value="ok">Enregistrer</button>
+    </div>
+  </form>
 </dialog>
 
 <!-- Reporter un rappel -->
@@ -272,5 +416,6 @@
 <div class="toast" id="toast"></div>
 
 <script src="app.js"></script>
+<script src="vehicules.js"></script>
 </body>
 </html>
