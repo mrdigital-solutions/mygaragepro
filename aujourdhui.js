@@ -1,0 +1,141 @@
+'use strict';
+/* Elite Autos Signature – onglet « Aujourd'hui » : tout ce qu'il y a à faire dans la journée. */
+
+const JOURS_STOCK_DORMANT = 45; // au-delà, on suggère de baisser le prix ou de relancer l'annonce
+const MOIS_VALIDITE_CT = 6;     // pour vendre un véhicule de plus de 4 ans, le CT doit avoir moins de 6 mois
+
+function ajouterMois(iso, mois) {
+  const d = new Date(iso + 'T12:00:00');
+  d.setMonth(d.getMonth() + mois);
+  return d.toISOString().slice(0, 10);
+}
+function ecartJours(isoA, isoB) {
+  return Math.round((new Date(isoB + 'T12:00:00') - new Date(isoA + 'T12:00:00')) / 86400000);
+}
+
+/* Bouton d'appel vers un client lié à un véhicule */
+function boutonAppelClient(id, contexte) {
+  const c = clients.find((x) => x.id === id);
+  if (!c) return '';
+  const intl = telInternational(c.tel);
+  if (!intl) return '';
+  return `<a class="appel" href="tel:${esc(intl)}" data-appel-client="${c.id}" data-contexte="${esc(contexte)}" title="Appeler ${esc(c.nom)}">📞 <span class="b-txt"><small>${esc((c.nom || '').toUpperCase())} ${esc(c.prenom || '')}</small>${esc(telLisible(c.tel))}</span></a>`;
+}
+
+function ligneVehicule(v, detail, alerte = '', boutons = '') {
+  return `<div class="ligne-v" data-id="${v.id}">
+    <span class="quoi"><b data-ouvrir-v="${v.id}">${esc(titreVehicule(v))}</b> <span class="badge s-${v.statut}">${STATUTS[v.statut]}</span>
+      ${v.provenance && v.provenance !== 'particulier' ? `<span class="badge b-prov">${PROVENANCES[v.provenance]}</span>` : ''}
+      <small>${detail}</small>${alerte ? `<span class="alerte-v">${alerte}</span>` : ''}</span>
+    ${boutons}
+    <button class="btn" data-ouvrir-v="${v.id}" title="Ouvrir la fiche">✏️</button>
+  </div>`;
+}
+
+function section(icone, titre, aide, nb, contenu, rienAFaire) {
+  return `<div class="section-jour">
+    <h3>${icone} ${titre} <span class="nb">${nb}</span></h3>
+    ${nb ? `<p class="aide">${aide}</p>${contenu}` : `<p class="ok-jour">✓ ${rienAFaire}</p>`}
+  </div>`;
+}
+
+function rendreAujourdhui() {
+  const auj = aujourdhui();
+  const enStock = vehicules.filter((v) => EN_STOCK.includes(v.statut));
+  const infosV = (v) => [v.annee, kmFr(v.km), v.energie, v.immat].filter(Boolean).join(' · ');
+
+  // 1. Clients à rappeler
+  const rappels = clients.filter(estARappeler).sort((a, b) => (a.rappel || '').localeCompare(b.rappel || ''));
+  const MAX_RAPPELS = 5;
+  const htmlRappels = `<div class="liste" id="listeJour">${rappels.slice(0, MAX_RAPPELS).map(carteClient).join('')}</div>`
+    + (rappels.length > MAX_RAPPELS ? `<button class="btn plus-jour" data-voir="rappel">Voir les ${rappels.length} clients à rappeler</button>` : '');
+
+  // 2. Réservations en cours
+  const reserves = vehicules.filter((v) => v.statut === 'reserve');
+  const htmlReserves = reserves.map((v) => ligneVehicule(v,
+    `${infosV(v)} · Prix <b>${prixFr(v.prixVente || 0)}</b>${v.acheteurId ? ` · Réservé par ${esc(nomClient(v.acheteurId))}` : ''}${v.notes ? ` · ${esc(v.notes)}` : ''}`,
+    v.acheteurId ? '' : 'Client de la réservation non indiqué',
+    v.acheteurId ? boutonAppelClient(v.acheteurId, `réservation ${titreVehicule(v)}`) : '')).join('');
+
+  // 3. À préparer : véhicules en préparation ou dépose taxi pas terminée
+  const preparer = [];
+  for (const v of enStock) {
+    const raisons = [];
+    if (v.provenance === 'ex-taxi' || v.provenance === 'ex-vtc') {
+      const manque = [['deposeLumineux', 'lumineux'], ['deposeTaximetre', 'taximètre'], ['deposeTerminal', 'terminal de paiement'], ['deposeMarquage', 'marquage']]
+        .filter(([k]) => !v[k]).map(([, nom]) => nom);
+      if (v.provenance === 'ex-taxi' && manque.length) raisons.push(`Dépose à faire : ${manque.join(', ')}`);
+    }
+    if (/hybride|electrique/i.test(sansAccent(v.energie || '')) && (v.provenance === 'ex-taxi' || v.provenance === 'ex-vtc') && !v.batterieControlee) raisons.push('Batterie hybride à contrôler');
+    if (v.statut === 'preparation' && !raisons.length) raisons.push('En préparation');
+    if (raisons.length) preparer.push({ v, raisons });
+  }
+  const htmlPreparer = preparer.map(({ v, raisons }) => ligneVehicule(v,
+    `${infosV(v)}${totalFrais(v) ? ` · Frais engagés ${prixFr(totalFrais(v))}` : ''}`, raisons.join(' · '))).join('');
+
+  // 4. Contrôle technique : véhicules de plus de 4 ans en stock
+  const anneeLimite = Number(auj.slice(0, 4)) - 4;
+  const ct = [];
+  for (const v of enStock) {
+    if (v.annee && Number(v.annee) > anneeLimite) continue; // moins de 4 ans : pas de CT exigé pour la vente
+    if (!v.ct) { ct.push({ v, texte: 'Date du contrôle technique non renseignée', ordre: 0 }); continue; }
+    const fin = ajouterMois(v.ct, MOIS_VALIDITE_CT);
+    const reste = ecartJours(auj, fin);
+    if (reste < 0) ct.push({ v, texte: `CT de plus de ${MOIS_VALIDITE_CT} mois (fait le ${dateFr(v.ct)}) : à refaire avant la vente`, ordre: 1 });
+    else if (reste <= 30) ct.push({ v, texte: `CT valable pour la vente jusqu'au ${dateFr(fin)} (encore ${reste} j)`, ordre: 2 });
+  }
+  ct.sort((a, b) => a.ordre - b.ordre);
+  const htmlCt = ct.map(({ v, texte }) => ligneVehicule(v, infosV(v), texte)).join('');
+
+  // 5. Stock qui dort
+  const dormants = vehicules
+    .filter((v) => v.statut === 'en-vente' && (joursEnStock(v) ?? 0) > JOURS_STOCK_DORMANT)
+    .sort((a, b) => joursEnStock(b) - joursEnStock(a));
+  const htmlDormants = dormants.map((v) => {
+    const marge = margeVehicule(v);
+    return ligneVehicule(v,
+      `${infosV(v)} · Prix <b>${prixFr(v.prixVente || 0)}</b>${marge !== null ? ` · Marge actuelle <b class="${marge >= 0 ? 'marge-pos' : 'marge-neg'}">${prixFr(marge)}</b>` : ''}`,
+      `En stock depuis ${joursEnStock(v)} jours : baisser le prix ou relancer l'annonce`, lienAnnonce(v));
+  }).join('');
+
+  // 6. Achats à conclure
+  const achats = vehicules.filter((v) => v.statut === 'a-acheter');
+  const htmlAchats = achats.map((v) => ligneVehicule(v,
+    `${infosV(v)}${v.prixAchat ? ` · Achat prévu <b>${prixFr(v.prixAchat)}</b>` : ''}${v.prixVente ? ` · Revente visée <b>${prixFr(v.prixVente)}</b>` : ''}${v.notes ? ` · ${esc(v.notes)}` : ''}`,
+    '',
+    v.vendeurId ? boutonAppelClient(v.vendeurId, `achat ${titreVehicule(v)}`) : '')).join('');
+
+  // En-tête du jour
+  const total = rappels.length + reserves.length + preparer.length + ct.length + dormants.length + achats.length;
+  const dateLongue = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+  $('#titreJour').innerHTML = `Bonjour 👋 <small>${dateLongue.charAt(0).toUpperCase() + dateLongue.slice(1)} · ${total ? `${total} point${total > 1 ? 's' : ''} à voir aujourd'hui` : 'rien d\'urgent aujourd\'hui'}</small>`;
+
+  $('#jour').innerHTML = [
+    section('🔔', 'Clients à rappeler', 'Appelez, puis cliquez sur « ✓ Fait » ou « 📅 Reporter ».', rappels.length, htmlRappels, 'Aucun rappel prévu aujourd\'hui.'),
+    section('🤝', 'Réservations en cours', 'Véhicules réservés : relancer le client pour finaliser la vente.', reserves.length, `<div class="lignes">${htmlReserves}</div>`, 'Aucune réservation en cours.'),
+    section('🔧', 'À préparer', 'Ce qu\'il reste à faire avant de mettre en vente.', preparer.length, `<div class="lignes">${htmlPreparer}</div>`, 'Aucun véhicule à préparer.'),
+    section('📋', 'Contrôle technique', `Véhicules de plus de 4 ans : le CT doit avoir moins de ${MOIS_VALIDITE_CT} mois le jour de la vente.`, ct.length, `<div class="lignes">${htmlCt}</div>`, 'Tous les contrôles techniques sont en règle.'),
+    section('⏳', 'Stock qui dort', `En vente depuis plus de ${JOURS_STOCK_DORMANT} jours.`, dormants.length, `<div class="lignes">${htmlDormants}</div>`, 'Aucun véhicule ne traîne en stock.'),
+    section('🛒', 'Achats à conclure', 'Véhicules repérés, pas encore achetés.', achats.length, `<div class="lignes">${htmlAchats}</div>`, 'Aucun achat en attente.'),
+  ].join('');
+}
+
+/* Clics dans l'onglet Aujourd'hui */
+$('#jour').addEventListener('click', (e) => {
+  // Les cartes clients (rappels) gardent leur comportement habituel
+  if (e.target.closest('#listeJour')) { gererClicClient(e); return; }
+  const ouvrir = e.target.closest('[data-ouvrir-v]');
+  if (ouvrir) { ouvrirVehicule(ouvrir.dataset.ouvrirV); return; }
+  const voir = e.target.closest('[data-voir]');
+  if (voir) { changerVue('clients'); $(`[data-filtre="${voir.dataset.voir}"]`).click(); return; }
+  const appel = e.target.closest('[data-appel-client]');
+  if (appel) {
+    const c = clients.find((x) => x.id === appel.dataset.appelClient);
+    c.dernierContact = new Date().toISOString();
+    (c.historique ||= []).push({ date: c.dernierContact, texte: `📞 Appel passé (${appel.dataset.contexte})` });
+    localStorage.setItem(CLE, JSON.stringify(clients));
+  }
+});
+
+/* Premier affichage : l'onglet Aujourd'hui */
+changerVue('aujourdhui');

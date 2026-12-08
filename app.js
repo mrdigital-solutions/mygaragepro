@@ -19,7 +19,7 @@ const $$ = (s) => Array.from(document.querySelectorAll(s));
 let clients = charger();
 let filtre = 'tous';
 let enEdition = null; // id du client ouvert dans la fiche
-let vue = 'clients'; // onglet affiché : clients ou vehicules
+let vue = 'aujourdhui'; // onglet affiché : aujourdhui, clients ou vehicules
 
 /* ---------- Stockage ---------- */
 function charger() {
@@ -27,7 +27,13 @@ function charger() {
 }
 function enregistrer() {
   localStorage.setItem(CLE, JSON.stringify(clients));
-  rendre();
+  rafraichir();
+}
+/* Réaffiche l'onglet ouvert */
+function rafraichir() {
+  if (vue === 'aujourdhui') rendreAujourdhui();
+  else if (vue === 'vehicules') rendreVehicules();
+  else rendre();
 }
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 
@@ -81,6 +87,40 @@ function telLisible(brut) {
   return String(brut ?? '').trim();
 }
 
+/* Carte d'un client (liste Clients et onglet Aujourd'hui) */
+function carteClient(c) {
+  const intl = telInternational(c.tel);
+  const badges = [];
+  if (c.type) badges.push(`<span class="badge b-${c.type}">${c.type[0].toUpperCase() + c.type.slice(1)}</span>`);
+  if (c.rappel) {
+    const retard = c.rappel < aujourdhui();
+    const auj = c.rappel === aujourdhui();
+    badges.push(`<span class="badge ${retard ? 'b-retard' : 'b-rappel'}">🔔 ${auj ? "Aujourd'hui" : (retard ? 'En retard · ' : '') + dateFr(c.rappel)}</span>`);
+    if (estARappeler(c)) {
+      badges.push(`<span class="rappel-actions">
+        <button class="mini fait" data-action="rappel-fait" title="Le rappel est fait : il sort de la liste">✓ Fait</button>
+        <button class="mini" data-action="reporter" title="Choisir une nouvelle date de rappel">📅 Reporter</button>
+      </span>`);
+    }
+  }
+  const infos = [
+    c.vehicule ? `🚗 ${esc(c.vehicule)}` : '',
+    c.prix ? `💶 ${libellePrix(c.type)} : <b>${prixFr(c.prix)}</b>` : '',
+    c.ville ? `📍 ${esc(c.ville)}` : '',
+    c.dernierContact ? `Dernier appel : ${dateFr(c.dernierContact)}` : '',
+  ].filter(Boolean).map((x) => `<span>${x}</span>`).join('');
+  const wa = intl.startsWith('+') ? `<a class="wa" href="https://wa.me/${intl.slice(1)}" target="_blank" rel="noopener" title="Appeler ou écrire sur WhatsApp"><span class="b-txt"><small>Appel ou message</small>WhatsApp</span></a>` : '';
+  return `<div class="client" data-id="${c.id}">
+    <div><span class="nom" data-action="ouvrir">${esc((c.nom || '').toUpperCase())} ${esc(c.prenom || '')}</span> ${badges.join(' ')}</div>
+    <div class="actions">
+      ${intl ? `<a class="appel" href="tel:${esc(intl)}" data-action="appel" title="Appel normal depuis votre téléphone">📞 <span class="b-txt"><small>Appel normal</small>${esc(telLisible(c.tel))}</span></a>` : ''}
+      ${wa}
+      <button class="btn" data-action="ouvrir" title="Ouvrir la fiche">✏️</button>
+    </div>
+    <div class="infos">${infos}</div>
+  </div>`;
+}
+
 /* ---------- Affichage de la liste ---------- */
 function estARappeler(c) { return c.rappel && c.rappel <= aujourdhui(); }
 
@@ -125,38 +165,7 @@ function rendre() {
     return;
   }
 
-  zone.innerHTML = liste.slice(0, 500).map((c) => {
-    const intl = telInternational(c.tel);
-    const badges = [];
-    if (c.type) badges.push(`<span class="badge b-${c.type}">${c.type[0].toUpperCase() + c.type.slice(1)}</span>`);
-    if (c.rappel) {
-      const retard = c.rappel < aujourdhui();
-      const auj = c.rappel === aujourdhui();
-      badges.push(`<span class="badge ${retard ? 'b-retard' : 'b-rappel'}">🔔 ${auj ? "Aujourd'hui" : (retard ? 'En retard · ' : '') + dateFr(c.rappel)}</span>`);
-      if (estARappeler(c)) {
-        badges.push(`<span class="rappel-actions">
-          <button class="mini fait" data-action="rappel-fait" title="Le rappel est fait : il sort de la liste">✓ Fait</button>
-          <button class="mini" data-action="reporter" title="Choisir une nouvelle date de rappel">📅 Reporter</button>
-        </span>`);
-      }
-    }
-    const infos = [
-      c.vehicule ? `🚗 ${esc(c.vehicule)}` : '',
-      c.prix ? `💶 ${libellePrix(c.type)} : <b>${prixFr(c.prix)}</b>` : '',
-      c.ville ? `📍 ${esc(c.ville)}` : '',
-      c.dernierContact ? `Dernier appel : ${dateFr(c.dernierContact)}` : '',
-    ].filter(Boolean).map((x) => `<span>${x}</span>`).join('');
-    const wa = intl.startsWith('+') ? `<a class="wa" href="https://wa.me/${intl.slice(1)}" target="_blank" rel="noopener" title="Appeler ou écrire sur WhatsApp"><span class="b-txt"><small>Appel ou message</small>WhatsApp</span></a>` : '';
-    return `<div class="client" data-id="${c.id}">
-      <div><span class="nom" data-action="ouvrir">${esc((c.nom || '').toUpperCase())} ${esc(c.prenom || '')}</span> ${badges.join(' ')}</div>
-      <div class="actions">
-        ${intl ? `<a class="appel" href="tel:${esc(intl)}" data-action="appel" title="Appel normal depuis votre téléphone">📞 <span class="b-txt"><small>Appel normal</small>${esc(telLisible(c.tel))}</span></a>` : ''}
-        ${wa}
-        <button class="btn" data-action="ouvrir" title="Ouvrir la fiche">✏️</button>
-      </div>
-      <div class="infos">${infos}</div>
-    </div>`;
-  }).join('') + (liste.length > 500 ? `<div class="vide">… ${liste.length - 500} autres : affinez la recherche.</div>` : '');
+  zone.innerHTML = liste.slice(0, 500).map(carteClient).join('') + (liste.length > 500 ? `<div class="vide">… ${liste.length - 500} autres : affinez la recherche.</div>` : '');
 }
 
 /* ---------- Fiche client ---------- */
@@ -228,7 +237,7 @@ $('#btnSupprimer').addEventListener('click', () => {
 });
 
 /* ---------- Événements de la liste ---------- */
-$('#liste').addEventListener('click', (e) => {
+function gererClicClient(e) {
   const cible = e.target.closest('[data-action]');
   if (!cible) return;
   const action = cible.dataset.action;
@@ -242,7 +251,7 @@ $('#liste').addEventListener('click', (e) => {
     c.dernierContact = new Date().toISOString();
     (c.historique ||= []).push({ date: c.dernierContact, texte: '📞 Appel passé' });
     localStorage.setItem(CLE, JSON.stringify(clients));
-    setTimeout(rendre, 300);
+    setTimeout(rafraichir, 300);
   }
   if (action === 'rappel-fait') {
     const c = clients.find((x) => x.id === id);
@@ -252,7 +261,8 @@ $('#liste').addEventListener('click', (e) => {
     toast(`Rappel fait : ${c.nom} ${c.prenom || ''}`);
   }
   if (action === 'reporter') ouvrirReport(id);
-});
+}
+$('#liste').addEventListener('click', gererClicClient);
 
 /* Reporter un rappel à la date choisie */
 let enReport = null;
@@ -276,7 +286,7 @@ $('#reportValider').addEventListener('click', () => {
   toast(`${enReport.nom} ${enReport.prenom || ''} : rappel reporté au ${dateFr(v)}`);
 });
 
-$('#recherche').addEventListener('input', rendre);
+$('#recherche').addEventListener('input', () => { if (vue === 'clients') rendre(); });
 $('#filtres').addEventListener('click', (e) => {
   const p = e.target.closest('.puce');
   if (!p) return;
@@ -628,7 +638,7 @@ if (MODE_TEST) {
 }
 
 /* ---------- Démarrage ---------- */
-rendre();
+// L'affichage de départ (onglet Aujourd'hui) est lancé par aujourdhui.js
 if (location.protocol.startsWith('http') && 'serviceWorker' in navigator) {
   navigator.serviceWorker.register('sw.js').catch(() => {});
 }

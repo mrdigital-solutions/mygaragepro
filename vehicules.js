@@ -3,7 +3,7 @@
    Même principe que les clients : tout reste sur l'appareil. */
 
 const CLE_V = MODE_TEST ? 'eas-vehicules-test' : 'eas-vehicules-v1';
-const VERSION_VEHICULES_TEST = '2';
+const VERSION_VEHICULES_TEST = '3';
 
 const STATUTS = {
   'a-acheter': 'À acheter', preparation: 'En préparation', 'en-vente': 'En vente', reserve: 'Réservé', vendu: 'Vendu',
@@ -22,7 +22,7 @@ function chargerVehicules() {
 }
 function enregistrerVehicules() {
   localStorage.setItem(CLE_V, JSON.stringify(vehicules));
-  if (vue === 'vehicules') rendreVehicules();
+  rafraichir();
 }
 
 /* ---------- Calculs ---------- */
@@ -44,6 +44,9 @@ const nomClient = (id) => {
   const c = clients.find((x) => x.id === id);
   return c ? `${(c.nom || '').toUpperCase()} ${c.prenom || ''}`.trim() : '';
 };
+// Lien vers l'annonce, seulement si c'est une vraie adresse web
+const lienAnnonce = (v) => (/^https?:\/\//i.test(v.annonce || '') && v.statut !== 'vendu'
+  ? `<a class="lien-annonce" href="${esc(v.annonce)}" target="_blank" rel="noopener" title="Ouvrir l'annonce">🔗 Annonce</a>` : '');
 const titreVehicule = (v) => [v.marque, v.modele, v.version].filter(Boolean).join(' ');
 
 /* ---------- Acheteurs intéressés ----------
@@ -156,6 +159,7 @@ function rendreVehicules() {
       <div><span class="titre" data-action="ouvrirV">${esc(titreVehicule(v))}</span> ${badges.join(' ')}</div>
       <div class="actions">
         ${interesses.length ? `<button class="btn-interesses" data-action="interesses" title="Acheteurs qui cherchent ce type de véhicule">👥 ${interesses.length} acheteur${interesses.length > 1 ? 's' : ''}</button>` : ''}
+        ${lienAnnonce(v)}
         <button class="btn" data-action="ouvrirV" title="Ouvrir la fiche">✏️</button>
       </div>
       <div class="infos">${infos}</div>
@@ -166,7 +170,7 @@ function rendreVehicules() {
 
 /* ---------- Fiche véhicule ---------- */
 const CHAMPS_V = ['marque', 'modele', 'version', 'annee', 'km', 'immat', 'vin', 'energie', 'boite', 'couleur', 'provenance', 'statut',
-  'dateAchat', 'ct', 'prixAchat', 'prixVente', 'vendeurId', 'acheteurId', 'prixVendu', 'dateVente', 'notes'];
+  'dateAchat', 'ct', 'annonce', 'prixAchat', 'prixVente', 'vendeurId', 'acheteurId', 'prixVendu', 'dateVente', 'notes'];
 const CASES_V = ['deposeLumineux', 'deposeTaximetre', 'deposeTerminal', 'deposeMarquage', 'batterieControlee'];
 
 function remplirChoixClients(select, typeConseille) {
@@ -325,17 +329,21 @@ $('#filtresV').addEventListener('click', (e) => {
 function changerVue(nouvelle) {
   vue = nouvelle;
   $$('.onglet').forEach((o) => o.classList.toggle('actif', o.dataset.vue === vue));
+  $('#vueAujourdhui').hidden = vue !== 'aujourdhui';
   $('#vueClients').hidden = vue !== 'clients';
   $('#vueVehicules').hidden = vue !== 'vehicules';
   $('#btnAjouter').textContent = vue === 'vehicules' ? '＋ Nouveau véhicule' : '＋ Nouveau client';
   $('#recherche').placeholder = vue === 'vehicules' ? 'Rechercher une marque, un modèle, une immatriculation…' : 'Rechercher un nom, un numéro, une voiture…';
-  if (vue === 'vehicules') rendreVehicules(); else rendre();
+  rafraichir();
 }
 $('#onglets').addEventListener('click', (e) => {
   const o = e.target.closest('.onglet');
   if (o) changerVue(o.dataset.vue);
 });
-$('#recherche').addEventListener('input', () => { if (vue === 'vehicules') rendreVehicules(); });
+$('#recherche').addEventListener('input', () => {
+  if (vue === 'aujourdhui') { changerVue('clients'); return; } // taper une recherche ouvre la liste des clients
+  if (vue === 'vehicules') rendreVehicules();
+});
 
 /* ---------- Export Excel du stock ---------- */
 $('#mExporterV').addEventListener('click', () => {
@@ -355,6 +363,8 @@ $('#mExporterV').addEventListener('click', () => {
 });
 
 /* ---------- Véhicules fictifs du mode test ---------- */
+// Date du dernier CT de chaque véhicule de test (en jours avant aujourd'hui), null = non renseignée
+const CT_TEST = [-30, null, -200, -170, null, -40, -20, -60, null, -15, -50, -70, -90];
 function vehiculesTest() {
   const jour = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
   const L = [
@@ -378,8 +388,9 @@ function vehiculesTest() {
     return {
       id: 'vtest' + i, creeLe: new Date().toISOString(), marque, modele, version, annee, km, energie, boite, couleur: '', provenance, statut,
       immat: `${'ABCDEFGHJK'[i % 10]}${'LMNPQRSTVW'[(i * 3) % 10]}-${String(100 + i * 37).slice(-3)}-${'XYZ'[i % 3]}${'ABC'[(i * 2) % 3]}`, vin: '',
-      dateAchat: statut === 'a-acheter' ? '' : jour(achat), ct: '', prixAchat, prixVente, prixVendu: prixVendu || '',
+      dateAchat: statut === 'a-acheter' ? '' : jour(achat), ct: CT_TEST[i] === null ? '' : jour(CT_TEST[i]), prixAchat, prixVente, prixVendu: prixVendu || '',
       dateVente: vente === null ? '' : jour(vente), vendeurId, acheteurId, notes,
+      annonce: statut === 'en-vente' ? 'https://www.leboncoin.fr/' : '',
       frais: frais.map(([libelle, montant]) => ({ libelle, montant })),
       deposeLumineux: !!deposeLumineux, deposeTaximetre: !!deposeTaximetre, deposeTerminal: !!deposeTerminal, deposeMarquage: !!deposeMarquage, batterieControlee: !!batterieControlee,
     };

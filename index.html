@@ -129,6 +129,26 @@
   .interesse { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px dashed var(--bord); flex-wrap: wrap; }
   .interesse .qui { flex: 1; min-width: 180px; }
   .interesse .qui small { display: block; color: var(--gris); }
+  .lien-annonce { border: 1px solid #f3b98a; background: #fff4ea; color: #b4530b; border-radius: 10px; padding: 8px 12px;
+                  font-weight: 600; text-decoration: none; white-space: nowrap; }
+  .titre-jour { font-size: 20px; margin: 4px 0 12px; font-weight: 600; }
+  .titre-jour small { display: block; font-size: 14px; font-weight: 400; color: var(--gris); margin-top: 2px; }
+  .jour { display: flex; flex-direction: column; gap: 14px; }
+  .section-jour { background: #fff; border: 1px solid var(--bord); border-radius: 14px; padding: 12px 14px; }
+  .section-jour > h3 { margin: 0 0 4px; font-size: 16px; display: flex; align-items: center; gap: 8px; }
+  .section-jour > h3 .nb { background: var(--bleu); color: #fff; border-radius: 999px; font-size: 13px; padding: 1px 9px; }
+  .section-jour > .aide { margin: 0 0 10px; color: var(--gris); font-size: 13px; }
+  .section-jour .liste .client { border-color: #eceff1; }
+  .ok-jour { color: var(--vert); font-size: 14px; margin: 4px 0 0; }
+  .ligne-v { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; padding: 9px 0; border-top: 1px solid #f1f3f4; }
+  .ligne-v:first-of-type { border-top: 0; }
+  .ligne-v .quoi { flex: 1; min-width: 220px; }
+  .ligne-v .quoi b { cursor: pointer; }
+  .ligne-v .quoi b:hover { text-decoration: underline; }
+  .ligne-v .quoi small { display: block; color: var(--gris); }
+  .alerte-v { color: var(--orange); font-weight: 600; font-size: 13px; }
+  .section-jour.repliee .liste, .section-jour.repliee .lignes { display: none; }
+  .plus-jour { margin-top: 6px; }
   .b-retard { background: #fce8e6; color: var(--rouge); }
   .vide { text-align: center; color: var(--gris); padding: 50px 10px; }
   .vide .btn { margin: 6px; }
@@ -206,10 +226,16 @@
 
 <main>
   <nav class="onglets" id="onglets">
-    <button class="onglet actif" data-vue="clients">👥 Clients</button>
+    <button class="onglet actif" data-vue="aujourdhui">🏠 Aujourd'hui</button>
+    <button class="onglet" data-vue="clients">👥 Clients</button>
     <button class="onglet" data-vue="vehicules">🚗 Véhicules</button>
   </nav>
-  <section id="vueClients">
+  <section id="vueAujourdhui">
+    <h2 class="titre-jour" id="titreJour"></h2>
+    <div class="jour" id="jour"></div>
+  </section>
+
+  <section id="vueClients" hidden>
   <div id="alerteRappels" class="alerte" hidden></div>
   <div class="filtres" id="filtres">
     <button class="puce actif" data-filtre="tous">Tous</button>
@@ -324,6 +350,7 @@
         <label>Vendeur (client)<select name="vendeurId" class="choixClient"></select></label>
         <label>Date d'achat<input name="dateAchat" type="date"></label>
         <label>Contrôle technique<input name="ct" type="date" title="Date du dernier contrôle technique"></label>
+        <label class="large">Lien de l'annonce (Leboncoin…)<input name="annonce" type="url" autocomplete="off" placeholder="https://www.leboncoin.fr/…"></label>
       </div>
 
       <fieldset class="bloc" id="blocTaxi">
@@ -417,5 +444,6 @@
 
 <script src="app.js"></script>
 <script src="vehicules.js"></script>
+<script src="aujourdhui.js"></script>
 </body>
 </html>
