@@ -277,6 +277,11 @@
   .d-pied { padding: 12px 20px; border-top: 1px solid var(--bord); display: flex; gap: 8px; flex-wrap: wrap; }
   .d-pied .espace { flex: 1; }
   .grille { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; }
+  /* Les champs rétrécissent avec la fenêtre au lieu de faire déborder la fiche */
+  .grille > * { min-width: 0; }
+  .grille input, .grille select, .grille textarea { min-width: 0; width: 100%; box-sizing: border-box; }
+  /* Liste avant remise des clés : une case par ligne */
+  #blocChecklist label.case { display: flex; margin: 6px 0; }
   .grille .large { grid-column: 1 / -1; }
   label { display: flex; flex-direction: column; gap: 4px; font-size: 14px; color: var(--gris); }
   label input, label select, label textarea { padding: 9px 11px; border: 1px solid var(--bord); border-radius: 8px;
