@@ -8,9 +8,9 @@ const CLE_COMPTEURS = MODE_TEST ? 'eas-compteurs-test' : 'eas-compteurs';
 
 let societe = (() => { try { return JSON.parse(localStorage.getItem(CLE_SOCIETE)) || {}; } catch { return {}; } })();
 if (MODE_TEST && !societe.nom) {
-  societe = { nom: 'Elite Autos Signature', forme: 'SAS (exemple)', adresse: '1 rue de l’Exemple', cp: '69000', ville: 'Lyon',
+  societe = { nom: 'Garage du Centre', forme: 'SAS (exemple)', adresse: '1 rue de l’Exemple', cp: '69000', ville: 'Lyon',
     siret: '000 000 000 00000 (exemple)', rcs: 'RCS Lyon (exemple)', tva: 'FR00000000000 (exemple)', capital: '1 000 € (exemple)',
-    tel: '04 00 00 00 00', email: 'contact@exemple.fr', iban: '', enseigne: 'Elite Autos', slogan: 'Signature', theme: 'or' };
+    tel: '04 00 00 00 00', email: 'contact@exemple.fr', iban: '', enseigne: 'Garage du Centre', slogan: '', theme: 'mgp' };
   localStorage.setItem(CLE_SOCIETE, JSON.stringify(societe));
 }
 
