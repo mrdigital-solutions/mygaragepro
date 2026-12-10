@@ -77,10 +77,10 @@ function envoyerBienvenue(d) {
     '<li>Indiquez le nom de votre garage et votre logo, puis importez votre fichier clients si vous en avez un.</li>' +
     '<li>Astuce : installez-la comme une application (icône d’installation dans la barre d’adresse sur ordinateur, « Ajouter à l’écran d’accueil » sur téléphone).</li>' +
     '</ol>' +
-    '<p style="background:#f0fdfa;border-left:4px solid #2dd4bf;padding:10px 14px;border-radius:8px">Formule ' + echap(d.formule) + '. Vous recevrez un rappel 7 jours avant la fin de l’essai. Résiliation à tout moment par simple e-mail.</p>' +
-    '<p>Une question ? Répondez simplement à cet e-mail, ou écrivez-nous sur WhatsApp au <b>' + WHATSAPP + '</b>.</p>' +
+    '<p style="background:#f0fdfa;border-left:4px solid #2dd4bf;padding:10px 14px;border-radius:8px">Formule <span style="white-space:nowrap">' + echap(d.formule) + '</span>. Vous recevrez un rappel 7 jours avant la fin de l’essai. Résiliation à tout moment par simple e-mail.</p>' +
+    '<p>Une question ? Répondez simplement à cet e-mail, ou écrivez-nous sur WhatsApp au <a href="https://wa.me/33668139751" style="color:#0d9488;font-weight:700;white-space:nowrap;text-decoration:none">' + WHATSAPP + '</a>.</p>' +
     '<p>À bientôt,<br><b>MR Digital Solutions</b>, éditeur de MyGarage Pro</p>' +
-    '<p style="color:#6b7280;font-size:12px;border-top:1px solid #e5e7eb;padding-top:12px;margin-top:22px">MR Digital Solutions – Entrepreneur individuel – SIREN 834 059 453 – ' + CONTACT +
+    '<p style="color:#6b7280;font-size:12px;border-top:1px solid #e5e7eb;padding-top:12px;margin-top:22px">MR Digital Solutions – Entrepreneur individuel – <span style="white-space:nowrap">SIREN 834 059 453</span> – ' + CONTACT +
     ' – <a href="' + APPLI + 'cgv.html" style="color:#6b7280">Conditions générales de vente</a></p>' +
     '</div></div>';
 
