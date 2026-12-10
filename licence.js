@@ -110,7 +110,7 @@ $('#formLicence').addEventListener('submit', async (e) => {
       if (MODE_TEST) setTimeout(() => { $('#dlgLicence').close(); changerModeTest(false); }, 1800);
       else { // directement la Bienvenue (ou un simple message si le garage est déjà renseigné)
         $('#dlgLicence').close();
-        if (!proposerBienvenue()) toast('Abonnement activé : ' + texteLicence(true));
+        if (!proposerBienvenue()) grandMessage('Abonnement activé', texteLicence(true));
       }
     } else {
       msg.className = 'note lic-ko';
@@ -146,7 +146,7 @@ $('#dlgBienvenue').addEventListener('close', () => {
   }
   const v = $('#dlgBienvenue').returnValue;
   if (v === 'importer') $('#fichierImport').click();
-  else if (v === 'ok') toast(nom ? `C’est parti, ${nom} !` : 'C’est parti !');
+  else if (v === 'ok') grandMessage(nom ? `C’est parti, ${nom} !` : 'C’est parti !', 'MyGarage Pro est prêt. Ajoutez vos clients et vos véhicules quand vous voulez.');
 });
 $('#bvImporter').addEventListener('click', () => $('#dlgBienvenue').close('importer'));
 

@@ -69,6 +69,21 @@ function toast(msg) {
   toast.t = setTimeout(() => t.classList.remove('visible'), 2600);
 }
 
+// Grand message au centre de l'écran (moments importants : bienvenue, activation). Un clic le ferme.
+function grandMessage(titre, texte) {
+  let m = $('#grandMessage');
+  if (!m) {
+    m = document.createElement('div');
+    m.id = 'grandMessage'; m.className = 'grand-message'; m.setAttribute('role', 'status');
+    m.addEventListener('click', () => m.classList.remove('visible'));
+    document.body.append(m);
+  }
+  m.innerHTML = `<div class="gm-carte"><div class="gm-icone">${ic('circle-check')}</div><b>${esc(titre)}</b>${texte ? `<p>${esc(texte)}</p>` : ''}</div>`;
+  requestAnimationFrame(() => m.classList.add('visible'));
+  clearTimeout(grandMessage.t);
+  grandMessage.t = setTimeout(() => m.classList.remove('visible'), 4500);
+}
+
 const prixFr = (n) => { const x = Number(n); return x.toLocaleString('fr-FR', Number.isInteger(Math.round(x * 100) / 100) ? {} : { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €'; };
 const libellePrix = (type) => ({ acheteur: 'Budget', vendeur: 'Prix demandé' }[type] || 'Prix');
 const lirePrix = (s) => {
