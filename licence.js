@@ -84,6 +84,8 @@ function ouvrirLicence() {
   $('#licEtat').textContent = texteLicence();
   $('#licMessage').textContent = '';
   $('#licMessage').className = 'note';
+  // Déjà abonné ou retour de Stripe : seulement la case e-mail. Sinon : 1. s'abonner, 2. activer.
+  $('#dlgLicence .licence').classList.toggle('direct', VIENT_DE_SABONNER || etatLicence() === 'ok');
   const d = $('#dlgLicence');
   if (!d.open) d.showModal();
 }
@@ -166,7 +168,7 @@ if (!MODE_TEST) {
     ouvrirLicence();
     if (VIENT_DE_SABONNER) {
       $('#licMessage').className = 'note lic-ok';
-      $('#licMessage').textContent = 'Merci pour votre inscription ! Saisissez l’adresse e-mail utilisée pour le paiement, puis « Activer ».';
+      $('#licMessage').textContent = 'Merci pour votre inscription ! Dernière étape : saisissez l’adresse e-mail utilisée pour le paiement, puis « Activer ».';
       $('#licEmail').focus();
     }
   }, 400);

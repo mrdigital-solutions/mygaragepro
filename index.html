@@ -415,7 +415,13 @@
   .lic-offres { border: 1px solid var(--bord); border-left: 5px solid #2e9b54; background: #f4fbf6; border-radius: 12px; padding: 10px 14px; margin: 14px 0; }
   .lic-offres p { margin: 4px 0 8px; }
   .lic-offres .btn { display: inline-flex; margin: 0 6px 6px 0; text-decoration: none; }
-  .lic-offres .btn small { margin-left: 6px; color: #2e9b54; font-weight: 600; }
+  .lic-offres .btn small { margin-left: 6px; color: inherit; opacity: .85; font-weight: 600; }
+  .lic-activer { border: 1px solid var(--bord); border-radius: 12px; padding: 10px 14px; margin: 14px 0; }
+  .lic-etape { margin: 4px 0 8px; }
+  .lic-etape > span { margin-right: 4px; vertical-align: 1px; display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: #0d9488; color: #fff; font-size: 13px; font-weight: 700; }
+  .licence.direct .lic-offres { display: none; }
+  .licence.direct .lic-etape { display: none; }
+  .licence.direct #licActiver { background: #2e9b54; color: #fff; border-color: #2e9b54; }
   .lic-ok { color: #1e8e3e; font-weight: 600; } .lic-ko { color: #c5221f; font-weight: 600; }
   #licTest { width: 100%; justify-content: center; margin-top: 4px; }
   #dlgBienvenue { width: min(520px, 96vw); }
@@ -902,15 +908,18 @@
   <div class="d-tete"><h2><svg class="ic" aria-hidden="true"><use href="#i-credit-card"/></svg> Activer MyGarage <span class="pro-titre">Pro</span></h2><button type="button" class="btn" data-fermer title="Fermer"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button></div>
   <div class="d-corps licence">
     <p class="note" id="licEtat"></p>
-    <label>Adresse e-mail utilisée pour l’abonnement
-      <input type="email" id="licEmail" required autocomplete="email" placeholder="garage@exemple.fr"></label>
-    <p class="note" id="licMessage"></p>
-    <button class="btn primaire" id="licActiver"><svg class="ic" aria-hidden="true"><use href="#i-circle-check"/></svg> Activer</button>
-    <div class="lic-offres">
-      <p><b>Pas encore abonné ?</b> 1 mois d’essai gratuit, sans engagement.</p>
-      <a class="btn" id="licLienMois" target="_blank" rel="noopener">29 € / mois</a>
-      <a class="btn" id="licLienAn" target="_blank" rel="noopener">290 € / an <small>2 mois offerts</small></a>
-      <p class="note">Paiement sécurisé par Stripe. TVA non applicable, art. 293 B du CGI. <a href="cgv.html" target="_blank" rel="noopener">Conditions générales de vente</a></p>
+    <div class="lic-offres" id="licOffres">
+      <p class="lic-etape"><span>1</span> <b>Pas encore abonné ?</b> Choisissez votre formule : 1 mois d’essai gratuit, sans engagement.</p>
+      <a class="btn primaire" id="licLienMois">29 € / mois</a>
+      <a class="btn primaire" id="licLienAn">290 € / an <small>2 mois offerts</small></a>
+      <p class="note">Après l’inscription sur la page de paiement sécurisée (Stripe), vous revenez ici automatiquement. TVA non applicable, art. 293 B du CGI. <a href="cgv.html" target="_blank" rel="noopener">Conditions générales de vente</a></p>
+    </div>
+    <div class="lic-activer">
+      <p class="lic-etape"><span id="licNumActiver">2</span> <b>Déjà abonné ?</b> Activez l’appli avec l’adresse e-mail donnée lors du paiement.</p>
+      <label>Adresse e-mail utilisée pour l’abonnement
+        <input type="email" id="licEmail" required autocomplete="email" placeholder="garage@exemple.fr"></label>
+      <p class="note" id="licMessage"></p>
+      <button class="btn" id="licActiver"><svg class="ic" aria-hidden="true"><use href="#i-circle-check"/></svg> Activer</button>
     </div>
     <p class="note">Seule l’adresse e-mail est envoyée pour vérifier l’abonnement. Vos clients et véhicules restent sur cet appareil.</p>
     <button type="button" class="btn" id="licTest"><svg class="ic" aria-hidden="true"><use href="#i-flask-conical"/></svg> Juste essayer : passer en mode test</button>
