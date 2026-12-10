@@ -412,11 +412,13 @@
   .licence label { display: block; font-weight: 600; margin: 8px 0; }
   .licence label input { display: block; width: 100%; box-sizing: border-box; margin-top: 4px; }
   .licence #licActiver { width: 100%; justify-content: center; }
-  .lic-offres { border: 1px solid var(--bord); border-left: 5px solid #2e9b54; background: #f4fbf6; border-radius: 12px; padding: 10px 14px; margin: 14px 0; }
+  .lic-offres { border: 1px solid #99f6e4; border-left: 5px solid #2dd4bf; background: #f0fdfa; border-radius: 12px; padding: 10px 14px; margin: 14px 0; }
   .lic-offres p { margin: 4px 0 8px; }
   .lic-prix { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 6px; }
   .lic-prix .btn { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 8px; text-decoration: none; text-align: center; }
   .lic-prix .btn b { font-size: 17px; }
+  .lic-prix .btn.primaire { background: #2dd4bf; border-color: #2dd4bf; color: #042f2e; box-shadow: 0 4px 14px rgba(45,212,191,.3); }
+  .lic-prix .btn.primaire:hover { background: #5eead4; border-color: #5eead4; }
   .lic-prix .btn small { font-weight: 500; opacity: .92; font-size: 12.5px; }
   @media (max-width: 420px) { .lic-prix { grid-template-columns: 1fr; } }
   .licence.direct .lic-offres { display: none; }
@@ -426,6 +428,9 @@
   #dlgBienvenue { width: min(520px, 96vw); }
   /* « Pro » à la couleur du logo : vert d’eau sur fond sombre, plus foncé sur fond blanc pour rester lisible */
   .pro-titre { color: #0d9488; }
+  /* Titre façon logo : MYGARAGE bleu nuit, PRO vert cinglant */
+  .marque-titre { font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; font-weight: 800; letter-spacing: .04em; font-size: 1.22em; color: #0f1b2d; margin-left: 4px; }
+  .marque-titre span { color: #14b8a6; }
   body.theme-mgp .pro-marque { color: #2dd4bf; }
   .bienvenue .bv-intro { margin: 0 0 12px; font-weight: 600; }
   .bienvenue fieldset { margin: 0 0 12px; }
@@ -904,7 +909,7 @@
 <!-- Abonnement -->
 <dialog id="dlgLicence">
   <form id="formLicence">
-  <div class="d-tete"><h2><svg class="ic" aria-hidden="true"><use href="#i-credit-card"/></svg> Activer MyGarage <span class="pro-titre">Pro</span></h2><button type="button" class="btn" data-fermer title="Fermer"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+  <div class="d-tete"><h2><svg class="ic" aria-hidden="true"><use href="#i-credit-card"/></svg> Activer <span class="marque-titre">MYGARAGE <span>PRO</span></span></h2><button type="button" class="btn" data-fermer title="Fermer"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button></div>
   <div class="d-corps licence">
     <p class="note" id="licEtat"></p>
     <label>Déjà abonné ? Adresse e-mail utilisée pour l’abonnement
@@ -928,7 +933,7 @@
 <!-- Bienvenue : premiers réglages après l'activation -->
 <dialog id="dlgBienvenue">
   <form method="dialog" id="formBienvenue">
-  <div class="d-tete"><h2><svg class="ic" aria-hidden="true"><use href="#i-hand"/></svg> Bienvenue dans MyGarage <span class="pro-titre">Pro</span></h2><button class="btn" value="plustard" formnovalidate title="Fermer"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+  <div class="d-tete"><h2><svg class="ic" aria-hidden="true"><use href="#i-hand"/></svg> Bienvenue dans <span class="marque-titre">MYGARAGE <span>PRO</span></span></h2><button class="btn" value="plustard" formnovalidate title="Fermer"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button></div>
   <div class="d-corps bienvenue">
     <p class="bv-intro">Votre abonnement est actif. Deux petites choses pour démarrer, et c’est parti.</p>
     <fieldset class="bloc c c-vert">
