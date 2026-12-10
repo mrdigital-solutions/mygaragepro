@@ -10,10 +10,10 @@ const LICENCE = {
   // Vérificateur : sur le PC pendant les tests, en ligne (Cloudflare) une fois déployé.
   url: ['localhost', '127.0.0.1'].includes(location.hostname)
     ? 'http://localhost:8831'
-    : 'https://mygaragepro-verif.mrdigital-solutions.workers.dev', // à confirmer au déploiement
+    : 'https://mygaragepro-verif.mrdigitalsolutions.workers.dev',
   // Liens de paiement Stripe (MODE TEST : à remplacer par les liens réels au lancement)
-  lienMois: 'https://buy.stripe.com/test_eVq5kD8RAegngYy5di4sE00',
-  lienAn: 'https://buy.stripe.com/test_dRmaEX0l40px9w6dJO4sE01',
+  lienMois: 'https://buy.stripe.com/aFa7sLebU4FN7nY7lq4sE06',
+  lienAn: 'https://buy.stripe.com/aFa14n3xg3BJ23EaxC4sE07',
   joursReverif: 7,   // revérification normale
   joursHorsLigne: 21, // sans connexion, l'appli reste utilisable ce temps-là après la dernière vérification
 };
@@ -54,9 +54,9 @@ const LIBELLE_STATUT = {
   aucun_abonnement: 'Aucun abonnement trouvé pour cet e-mail', email_invalide: 'Adresse e-mail invalide',
 };
 
-function texteLicence() {
+function texteLicence(detail) {
   const e = etatLicence(), l = lireLicence();
-  if (e === 'test') return 'Mode test : aucun abonnement nécessaire pour essayer.';
+  if (e === 'test' && !detail) return 'Mode test : aucun abonnement nécessaire pour essayer.';
   if (!l) return 'Pas encore activée.';
   const fin = l.fin ? new Date(l.fin).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
   let t = (LIBELLE_STATUT[l.statut] || l.statut) + (l.formule ? ` (formule ${l.formule})` : '');
@@ -96,8 +96,9 @@ $('#formLicence').addEventListener('submit', async (e) => {
     const l = await verifierLicence(email);
     majAffichageLicence();
     if (l.ok) {
-      msg.className = 'note lic-ok'; msg.textContent = 'C’est bon : ' + texteLicence();
-      setTimeout(() => $('#dlgLicence').close(), 1800);
+      msg.className = 'note lic-ok'; msg.textContent = 'C’est bon : ' + texteLicence(true) + (MODE_TEST ? '. Passage sur vos vrais clients…' : '');
+      // Activé depuis le mode test : on passe directement sur les vrais clients.
+      setTimeout(() => { $('#dlgLicence').close(); if (MODE_TEST) changerModeTest(false); }, 1800);
     } else {
       msg.className = 'note lic-ko';
       msg.textContent = (LIBELLE_STATUT[l.statut] || l.statut) + '. Vérifiez l’adresse, ou abonnez-vous avec les boutons ci-dessous.';
