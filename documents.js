@@ -503,20 +503,22 @@ function majEntete() {
 function apercuLogo() {
   $('#apercuLogo').innerHTML = logoEnCours ? `<img src="${logoEnCours}" alt="Logo"><button type="button" class="btn" id="retirerLogo">Retirer le logo</button>` : '';
 }
-$('#fichierLogo').addEventListener('change', (e) => {
-  const f = e.target.files[0];
-  if (!f) return;
+// Réduit le logo (400 px de large au plus) pour ne pas alourdir les sauvegardes
+function reduireLogo(f, fini) {
   const img = new Image();
   img.onload = () => {
-    // Réduit le logo (400 px de large au plus) pour ne pas alourdir les sauvegardes
     const k = Math.min(1, 400 / img.width, 200 / img.height);
     const c = Object.assign(document.createElement('canvas'), { width: Math.round(img.width * k), height: Math.round(img.height * k) });
     c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-    logoEnCours = c.toDataURL('image/png');
     URL.revokeObjectURL(img.src);
-    apercuLogo();
+    fini(c.toDataURL('image/png'));
   };
   img.src = URL.createObjectURL(f);
+}
+$('#fichierLogo').addEventListener('change', (e) => {
+  const f = e.target.files[0];
+  if (!f) return;
+  reduireLogo(f, (url) => { logoEnCours = url; apercuLogo(); });
 });
 $('#apercuLogo').addEventListener('click', (e) => { if (e.target.id === 'retirerLogo') { logoEnCours = ''; $('#fichierLogo').value = ''; apercuLogo(); } });
 majEntete();

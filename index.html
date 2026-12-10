@@ -418,6 +418,12 @@
   .lic-offres .btn small { margin-left: 6px; color: #2e9b54; font-weight: 600; }
   .lic-ok { color: #1e8e3e; font-weight: 600; } .lic-ko { color: #c5221f; font-weight: 600; }
   #licTest { width: 100%; justify-content: center; margin-top: 4px; }
+  #dlgBienvenue { width: min(520px, 96vw); }
+  .bienvenue .bv-intro { margin: 0 0 12px; font-weight: 600; }
+  .bienvenue fieldset { margin: 0 0 12px; }
+  .bienvenue fieldset label { margin: 6px 0; }
+  .bienvenue fieldset p { margin: 4px 0 8px; }
+  #bvImporter { width: 100%; justify-content: center; }
   body.lecture-seule #btnAjouter { opacity: .45; }
 </style>
 </head>
@@ -906,6 +912,30 @@
     <p class="note">Seule l’adresse e-mail est envoyée pour vérifier l’abonnement. Vos clients et véhicules restent sur cet appareil.</p>
     <button type="button" class="btn" id="licTest"><svg class="ic" aria-hidden="true"><use href="#i-flask-conical"/></svg> Juste essayer : passer en mode test</button>
   </div>
+  </form>
+</dialog>
+
+<!-- Bienvenue : premiers réglages après l'activation -->
+<dialog id="dlgBienvenue">
+  <form method="dialog" id="formBienvenue">
+  <div class="d-tete"><h2><svg class="ic" aria-hidden="true"><use href="#i-hand"/></svg> Bienvenue dans MyGarage Pro</h2><button class="btn" value="plustard" formnovalidate title="Fermer"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+  <div class="d-corps bienvenue">
+    <p class="bv-intro">Votre abonnement est actif. Deux petites choses pour démarrer, et c’est parti.</p>
+    <fieldset class="bloc c c-vert">
+      <legend><svg class="ic" aria-hidden="true"><use href="#i-building-2"/></svg> 1. Votre garage</legend>
+      <label>Nom du garage<input id="bvNom" autocomplete="organization" placeholder="ex. Garage du Centre"></label>
+      <label><span>Logo <small>(facultatif)</small></span><input type="file" id="bvLogo" accept="image/*"></label>
+      <div class="apercu-logo" id="bvApercuLogo"></div>
+    </fieldset>
+    <fieldset class="bloc c c-or">
+      <legend><svg class="ic" aria-hidden="true"><use href="#i-users"/></svg> 2. Vos clients</legend>
+      <p>Vous avez déjà un fichier clients (Excel ou CSV) ? Il s’importe en un clic, sans doublons.</p>
+      <button type="button" class="btn" id="bvImporter"><svg class="ic" aria-hidden="true"><use href="#i-import"/></svg> Importer mon fichier clients</button>
+      <p class="note">Pas de fichier ? Ajoutez vos clients au fur et à mesure avec « Nouveau client ».</p>
+    </fieldset>
+    <p class="note">Adresse, SIRET et TVA pour vos factures : onglet Documents, « Ma société », quand vous voulez.</p>
+  </div>
+  <div class="d-pied"><button class="btn" value="plustard" formnovalidate>Plus tard</button><span class="espace"></span><button class="btn primaire" value="ok"><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg> C’est parti</button></div>
   </form>
 </dialog>
 

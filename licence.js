@@ -98,7 +98,7 @@ $('#formLicence').addEventListener('submit', async (e) => {
     if (l.ok) {
       msg.className = 'note lic-ok'; msg.textContent = 'C’est bon : ' + texteLicence(true) + (MODE_TEST ? '. Passage sur vos vrais clients…' : '');
       // Activé depuis le mode test : on passe directement sur les vrais clients.
-      setTimeout(() => { $('#dlgLicence').close(); if (MODE_TEST) changerModeTest(false); }, 1800);
+      setTimeout(() => { $('#dlgLicence').close(); if (MODE_TEST) changerModeTest(false); else proposerBienvenue(); }, 1800);
     } else {
       msg.className = 'note lic-ko';
       msg.textContent = (LIBELLE_STATUT[l.statut] || l.statut) + '. Vérifiez l’adresse, ou abonnez-vous avec les boutons ci-dessous.';
@@ -108,6 +108,33 @@ $('#formLicence').addEventListener('submit', async (e) => {
     msg.textContent = 'Impossible de vérifier pour l’instant : vérifiez la connexion Internet et réessayez.';
   } finally { btn.disabled = false; }
 });
+
+/* Bienvenue : juste après l'activation, nom du garage, logo (facultatif) et import du fichier clients. */
+let bvLogo = '';
+function proposerBienvenue() {
+  if (MODE_TEST || etatLicence() !== 'ok' || societe.nom || societe.enseigne || localStorage.getItem('mgp-bienvenue')) return;
+  $('#bvNom').value = ''; $('#bvLogo').value = ''; bvLogo = ''; $('#bvApercuLogo').innerHTML = '';
+  $('#dlgBienvenue').showModal();
+}
+$('#bvLogo').addEventListener('change', (e) => {
+  const f = e.target.files[0];
+  if (!f) return;
+  reduireLogo(f, (url) => { bvLogo = url; $('#bvApercuLogo').innerHTML = `<img src="${url}" alt="Logo">`; });
+});
+$('#dlgBienvenue').addEventListener('close', () => {
+  localStorage.setItem('mgp-bienvenue', '1');
+  const nom = $('#bvNom').value.trim();
+  if (nom) societe.nom = nom;
+  if (bvLogo) societe.logo = bvLogo;
+  if (nom || bvLogo) {
+    try { localStorage.setItem(CLE_SOCIETE, JSON.stringify(societe)); } catch { alert('Le logo est trop lourd : choisissez une image plus petite.'); }
+    majEntete(); rendreDocuments();
+  }
+  const v = $('#dlgBienvenue').returnValue;
+  if (v === 'importer') $('#fichierImport').click();
+  else if (v === 'ok') toast(nom ? `C’est parti, ${nom} !` : 'C’est parti !');
+});
+$('#bvImporter').addEventListener('click', () => $('#dlgBienvenue').close('importer'));
 
 /* Consultation seule : on bloque l'enregistrement des formulaires et les ajouts. */
 document.addEventListener('submit', (e) => {
@@ -134,5 +161,6 @@ if (!MODE_TEST) {
     const due = Date.now() - new Date(l.verifieLe).getTime() > LICENCE.joursReverif * JOUR_MS
       || (l.fin && new Date(l.fin).getTime() < Date.now());
     if (due) verifierLicence(l.email).then(majAffichageLicence).catch(() => {});
+    setTimeout(proposerBienvenue, 500);
   }
 }
