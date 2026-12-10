@@ -3,3 +3,10 @@ main = "worker.js"
 compatibility_date = "2026-12-01"
 workers_dev = true
 preview_urls = false
+
+# Synchronisation des données entre appareils (hébergée dans l'UE)
+[[d1_databases]]
+binding = "DB"
+database_name = "mygaragepro-donnees"
+database_id = "4cd79f8e-d8f7-4f6f-a92e-c52e0d12ad65"
+jurisdiction = "eu"

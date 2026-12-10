@@ -18,6 +18,9 @@ function doPost(e) {
   if (!secret || d.secret !== secret) return reponse({ ok: false, erreur: 'secret' });
   if (!d.email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(d.email)) return reponse({ ok: false, erreur: 'email' });
 
+  // Code de connexion pour synchroniser un nouvel appareil
+  if (d.type === 'code') { envoyerCode(d); return reponse({ ok: true }); }
+
   // Une seule fois par adresse (Stripe peut renvoyer le même événement)
   const props = PropertiesService.getScriptProperties();
   const cle = 'envoye:' + d.email.toLowerCase() + ':' + (d.finEssai || '');
@@ -107,4 +110,18 @@ function envoyerCopie(d) {
 // Pour essayer depuis l'éditeur (bouton Exécuter) : s'envoie un e-mail de bienvenue de test à soi-même.
 function essai() {
   envoyerBienvenue({ email: CONTACT, nom: 'Test', entreprise: 'Garage du Centre', formule: 'mensuelle (29 € / mois)', finEssai: new Date(Date.now() + 30 * 864e5).toISOString(), test: true });
+}
+
+function envoyerCode(d) {
+  const code = String(d.code || '').replace(/\D/g, '').slice(0, 6);
+  const texte = 'Votre code MyGarage Pro : ' + code + '\n\nSaisissez-le dans l’application pour synchroniser cet appareil. Il est valable 10 minutes.\n\nVous n’avez rien demandé ? Ignorez simplement cet e-mail.\n\nMR Digital Solutions';
+  const html =
+    '<div style="font-family:Segoe UI,Arial,sans-serif;max-width:480px;margin:auto;color:#1f2937;font-size:15px;line-height:1.55">' +
+    '<div style="background:#0f1b2d;border-bottom:3px solid #2dd4bf;padding:16px 20px;border-radius:12px 12px 0 0;color:#fff;font-weight:800;font-size:20px;letter-spacing:.04em">MYGARAGE <span style="color:#2dd4bf">PRO</span></div>' +
+    '<div style="border:1px solid #e5e7eb;border-top:0;border-radius:0 0 12px 12px;padding:22px;text-align:center">' +
+    '<p style="margin:0 0 12px">Votre code pour synchroniser cet appareil :</p>' +
+    '<p style="font-size:34px;font-weight:800;letter-spacing:.3em;margin:8px 0 16px;color:#0f1b2d">' + code + '</p>' +
+    '<p style="color:#6b7280;font-size:13px;margin:0">Valable 10 minutes. Vous n’avez rien demandé ? Ignorez simplement cet e-mail.</p>' +
+    '</div></div>';
+  MailApp.sendEmail(d.email, 'Votre code MyGarage Pro : ' + code, texte, { htmlBody: html, name: 'MyGarage Pro', replyTo: CONTACT });
 }

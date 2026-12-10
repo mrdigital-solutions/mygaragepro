@@ -2,6 +2,8 @@
 // Partagé par worker.js (Cloudflare, en ligne) et local.mjs (tests sur le PC).
 // La clé Stripe reste ici, côté serveur : elle n'est jamais envoyée à l'appli.
 
+import { PRODUITS } from './bienvenue.js';
+
 const STATUTS_OK = ['active', 'trialing'];
 const STATUTS_GRACE = ['past_due']; // paiement en retard : Stripe relance, on laisse travailler
 
@@ -23,6 +25,8 @@ export async function verifierAbonnement(email, cle) {
     const abos = await stripe(cle, `subscriptions?limit=20&status=all&customer=${c.id}`);
     for (const a of abos.data) {
       const item = a.items && a.items.data && a.items.data[0];
+      const produit = item && item.price && (item.price.product && item.price.product.id || item.price.product);
+      if (!PRODUITS.includes(produit)) continue; // abonnements aux autres applis (Kapto…) ignorés
       const fin = (item && item.current_period_end) || a.current_period_end || a.trial_end || null;
       const rang = STATUTS_OK.includes(a.status) ? 2 : STATUTS_GRACE.includes(a.status) ? 1 : 0;
       if (!meilleur || rang > meilleur.rang || (rang === meilleur.rang && (fin || 0) > (meilleur.fin || 0))) {
@@ -43,7 +47,7 @@ export async function verifierAbonnement(email, cle) {
 export const ENTETES = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type',
+  'Access-Control-Allow-Headers': 'Content-Type, Authorization',
   'Content-Type': 'application/json; charset=utf-8',
   'Cache-Control': 'no-store',
 };

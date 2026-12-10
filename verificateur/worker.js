@@ -5,11 +5,16 @@
 //   npx wrangler secret put MAIL_SECRET             (mot de passe partagé avec le script Google)
 import { verifierAbonnement, ENTETES } from './verifier.js';
 import { signatureValide, traiterEvenement } from './bienvenue.js';
+import { routeSync } from './sync.js';
 
 export default {
   async fetch(req, env) {
+    const chemin = new URL(req.url).pathname;
+    // Synchronisation entre appareils
+    if (chemin === '/sync' || chemin.startsWith('/sync/')) return routeSync(req, env, chemin);
+
     // Stripe : nouvelle inscription → e-mail de bienvenue
-    if (new URL(req.url).pathname === '/stripe') {
+    if (chemin === '/stripe') {
       if (req.method !== 'POST') return new Response('', { status: 405 });
       const corps = await req.text();
       if (!(await signatureValide(corps, req.headers.get('Stripe-Signature'), (env.STRIPE_WEBHOOK_SECRET || '').trim()))) {

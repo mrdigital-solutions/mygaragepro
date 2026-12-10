@@ -440,6 +440,10 @@
   /* Titre façon logo : MYGARAGE bleu nuit, PRO vert cinglant */
   .marque-titre { font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; font-weight: 800; letter-spacing: .04em; font-size: 1.22em; color: #0f1b2d; margin-left: 4px; }
   .marque-titre span { color: #14b8a6; }
+  .sync-code { font-size: 1.6rem; letter-spacing: .4em; text-align: center; font-weight: 700; }
+  #dlgSync { width: min(480px, 96vw); }
+  #dlgSync .d-corps .btn { width: 100%; justify-content: center; margin-top: 8px; }
+  .bv-sync { width: 100%; justify-content: center; margin-top: 6px; }
   /* Abonnement terminé : appli floutée, fenêtre de réactivation */
   .fin-abo { position: fixed; inset: 0; z-index: 900; display: flex; align-items: center; justify-content: center; padding: 20px;
              background: rgba(15,27,45,.35); backdrop-filter: blur(9px); -webkit-backdrop-filter: blur(9px); }
@@ -685,6 +689,7 @@
   <div class="d-corps menu-liste">
     <p class="menu-groupe">Mon garage</p>
     <button class="btn" id="mSociete"><svg class="ic" aria-hidden="true"><use href="#i-building-2"/></svg> Ma société<small>Nom, logo, adresse, SIRET et TVA : ce qui figure sur vos factures et documents.</small></button>
+    <button class="btn" id="mSync"><svg class="ic" aria-hidden="true"><use href="#i-repeat-2"/></svg> Synchroniser mes appareils<small id="mSyncTexte"></small></button>
     <button class="btn" id="mLicence"><svg class="ic" aria-hidden="true"><use href="#i-credit-card"/></svg> Mon abonnement<small id="mLicenceTexte"></small></button>
     <p class="menu-groupe">Mes données</p>
     <button class="btn" id="mImporter"><svg class="ic" aria-hidden="true"><use href="#i-import"/></svg> Importer un fichier Excel ou CSV<small>Ajoute les clients de votre fichier actuel (.xlsx ou .csv). Les numéros déjà présents ne sont pas ajoutés en double.</small></button>
@@ -909,10 +914,12 @@
     <p>Application <b>MyGarage Pro</b> – gestion des clients, du stock de véhicules, des documents et de la comptabilité du garage.</p>
     <h3>Hébergement</h3>
     <p>Lorsque l’application est utilisée en ligne, ses fichiers (pages et code, sans aucune donnée client) sont hébergés par GitHub Pages – GitHub, Inc., 88 Colin P. Kelly Jr. Street, San Francisco, CA 94107, États-Unis.</p>
+    <p>La vérification de l’abonnement et la synchronisation passent par Cloudflare, Inc., 101 Townsend Street, San Francisco, CA 94107, États-Unis ; les données synchronisées sont stockées dans l’Union européenne.</p>
     <h3>Données et confidentialité</h3>
     <ul>
-      <li>Toutes les données saisies (clients, véhicules, documents, comptabilité) sont enregistrées <b>uniquement sur l’appareil</b>, dans le navigateur. Elles ne sont envoyées sur aucun serveur.</li>
-      <li>MR Digital Solutions <b>n’a aucun accès</b> à ces données. Aucun cookie publicitaire, aucun traceur, aucune mesure d’audience.</li>
+      <li>Toutes les données saisies (clients, véhicules, documents, comptabilité) sont enregistrées <b>sur l’appareil</b>, dans le navigateur. Sans synchronisation, elles ne sont envoyées sur aucun serveur.</li>
+      <li><b>Synchronisation (facultative)</b> : si vous l’activez (Paramètres → Synchroniser mes appareils), vos données sont aussi hébergées dans l’<b>Union européenne</b> (Cloudflare D1) pour être retrouvées sur vos autres appareils. Elles ne sont accessibles qu’aux appareils connectés avec un code envoyé à l’adresse de l’abonnement. MR Digital Solutions agit alors en sous-traitant (art. 28 RGPD) : elle ne consulte ni n’utilise ces données, et les supprime sur simple demande.</li>
+      <li>Aucun cookie publicitaire, aucun traceur, aucune mesure d’audience.</li>
       <li>Le garage utilisateur reste <b>responsable du traitement</b> des données de ses clients au sens du RGPD (information des clients, durée de conservation, sécurité de l’appareil et des sauvegardes).</li>
       <li>Les sauvegardes et exports (fichiers .json, .csv, .pdf) sont enregistrés là où l’utilisateur le choisit, sous sa responsabilité.</li>
     </ul>
@@ -932,8 +939,8 @@
   <div class="d-corps confidentialite">
     <p>Les fiches clients (noms, numéros, notes, prix, historique) sont enregistrées <b>uniquement sur cet appareil</b>, dans le navigateur.</p>
     <ul>
-      <li>Elles ne sont <b>envoyées sur aucun serveur</b> et ne transitent pas par Internet.</li>
-      <li>Personne d'autre n'y a accès, pas même le créateur de l'appli.</li>
+      <li>Sans synchronisation, elles ne sont <b>envoyées sur aucun serveur</b>.</li>
+      <li>Avec la synchronisation (facultative, menu Paramètres), elles sont aussi gardées sur un serveur <b>en Europe</b>, uniquement pour vos appareils connectés. Elles ne sont ni consultées, ni vendues, ni utilisées à d’autres fins.</li>
       <li>L'appli fonctionne aussi <b>sans connexion</b>.</li>
     </ul>
     <p class="note">Deux actions transmettent un numéro, et seulement quand vous cliquez : <b>Appeler</b> le passe à votre téléphone, et <b>WhatsApp</b> l'ouvre dans WhatsApp pour appeler ou écrire.</p>
@@ -967,6 +974,30 @@
 </dialog>
 
 <!-- Bienvenue : premiers réglages après l'activation -->
+<dialog id="dlgSync">
+  <div class="d-tete"><h2><svg class="ic" aria-hidden="true"><use href="#i-repeat-2"/></svg> Synchroniser mes appareils</h2><button type="button" class="btn" data-fermer title="Fermer"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+  <div class="d-corps licence">
+    <div id="syncDeconnecte">
+      <p>Travaillez sur l’ordinateur, puis retrouvez tout sur votre téléphone ou votre tablette : clients, véhicules, dépenses et société sont mis à jour en quelques secondes.</p>
+      <p class="note">À faire une fois sur chaque appareil, avec l’adresse e-mail de votre abonnement.</p>
+      <label>Adresse e-mail de l’abonnement<input type="email" id="syncEmail" autocomplete="email" placeholder="garage@exemple.fr"></label>
+      <button type="button" class="btn primaire" id="syncEnvoyer"><svg class="ic" aria-hidden="true"><use href="#i-message-circle"/></svg> Recevoir un code par e-mail</button>
+      <div id="syncEtape2" hidden>
+        <label>Code à 6 chiffres reçu par e-mail<input id="syncCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456" class="sync-code"></label>
+        <button type="button" class="btn primaire" id="syncValider"><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg> Connecter cet appareil</button>
+      </div>
+      <p class="note" id="syncMessage"></p>
+    </div>
+    <div id="syncConnecte" hidden>
+      <p class="note lic-ok" id="syncEtatTexte"></p>
+      <p class="note lic-ko" id="syncErreurCo"></p>
+      <p>Chaque modification part toute seule vers vos autres appareils connectés. Sans réseau, l’appli continue de fonctionner et rattrape son retard dès le retour de la connexion.</p>
+      <button type="button" class="btn" id="syncForcer"><svg class="ic" aria-hidden="true"><use href="#i-rotate-ccw"/></svg> Synchroniser maintenant</button>
+      <button type="button" class="btn" id="syncQuitter"><svg class="ic" aria-hidden="true"><use href="#i-circle-x"/></svg> Déconnecter cet appareil</button>
+    </div>
+    <p class="note">Vos données sont hébergées en Europe (Cloudflare), accessibles uniquement avec un code envoyé à l’adresse de l’abonnement.</p>
+  </div>
+</dialog>
 <dialog id="dlgBienvenue">
   <form method="dialog" id="formBienvenue">
   <div class="d-tete"><h2><svg class="ic" aria-hidden="true"><use href="#i-hand"/></svg> Bienvenue dans <span class="marque-titre">MYGARAGE <span>PRO</span></span></h2><button class="btn" value="plustard" formnovalidate title="Fermer"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button></div>
@@ -985,6 +1016,7 @@
       <p class="note">Pas de fichier ? Ajoutez vos clients au fur et à mesure avec « Nouveau client ».</p>
     </fieldset>
     <p class="note">Adresse, SIRET et TVA pour vos factures : Paramètres → Ma société, quand vous voulez.</p>
+    <button type="button" class="btn bv-sync" id="bvSync"><svg class="ic" aria-hidden="true"><use href="#i-repeat-2"/></svg> J’utilise déjà MyGarage Pro sur un autre appareil : récupérer mes données</button>
   </div>
   <div class="d-pied"><button class="btn" value="plustard" formnovalidate>Plus tard</button><span class="espace"></span><button class="btn primaire" value="ok"><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg> C’est parti</button></div>
   </form>
@@ -1013,5 +1045,6 @@
 <script src="compta.js"></script>
 <script src="aujourdhui.js"></script>
 <script src="licence.js"></script>
+<script src="sync.js"></script>
 </body>
 </html>
