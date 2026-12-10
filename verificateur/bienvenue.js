@@ -45,7 +45,7 @@ export async function traiterEvenement(evt, env) {
   const c = s.customer_details || {};
   const rec = item.price.recurring || {};
   const donnees = {
-    secret: env.MAIL_SECRET,
+    secret: (env.MAIL_SECRET || '').trim(),
     email: c.email || s.customer_email || '',
     nom: c.name || '',
     entreprise: c.business_name || '',
@@ -56,7 +56,7 @@ export async function traiterEvenement(evt, env) {
   };
   if (!donnees.email) return 'ignore:sans_email';
 
-  const r = await fetch(env.MAIL_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(donnees), redirect: 'follow' });
+  const r = await fetch((env.MAIL_URL || '').trim(), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(donnees), redirect: 'follow' });
   const texte = await r.text();
   if (!r.ok || !/"ok"\s*:\s*true/.test(texte)) throw new Error('Script Google : ' + r.status + ' ' + texte.slice(0, 200));
   return 'envoye';

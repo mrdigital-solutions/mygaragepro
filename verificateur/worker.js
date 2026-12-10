@@ -12,7 +12,7 @@ export default {
     if (new URL(req.url).pathname === '/stripe') {
       if (req.method !== 'POST') return new Response('', { status: 405 });
       const corps = await req.text();
-      if (!(await signatureValide(corps, req.headers.get('Stripe-Signature'), env.STRIPE_WEBHOOK_SECRET))) {
+      if (!(await signatureValide(corps, req.headers.get('Stripe-Signature'), (env.STRIPE_WEBHOOK_SECRET || '').trim()))) {
         return new Response('signature invalide', { status: 400 });
       }
       let evt;
