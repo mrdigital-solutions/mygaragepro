@@ -69,6 +69,7 @@ function majAffichageLicence() {
   document.body.classList.toggle('lecture-seule', ro);
   $('#bandeauLicence').hidden = !ro;
   $('#mLicenceTexte').textContent = texteLicence();
+  $('#licEtat').textContent = texteLicence();
 }
 
 function ouvrirLicence() {
