@@ -66,7 +66,7 @@ function envoyerBienvenue(d) {
     '<div style="font-family:Segoe UI,Arial,sans-serif;max-width:560px;margin:auto;color:#1f2937;font-size:15px;line-height:1.55">' +
     '<div style="background:#0f1b2d;border-bottom:3px solid #2dd4bf;padding:18px 22px;border-radius:12px 12px 0 0">' +
     '<img src="' + APPLI + 'icon-192.png" width="44" height="44" alt="" style="vertical-align:middle;border-radius:9px">' +
-    '<span style="color:#fff;font-weight:800;font-size:22px;vertical-align:middle;margin-left:10px">MyGarage <span style="color:#2dd4bf">Pro</span></span></div>' +
+    '<span style="display:inline-block;vertical-align:middle;margin-left:12px;line-height:1"><span style="display:block;color:#fff;font-weight:800;font-size:22px;letter-spacing:.04em">MYGARAGE <span style="color:#2dd4bf">PRO</span></span><span style="display:block;margin-top:6px;color:#5eead4;font-weight:600;font-size:10px;letter-spacing:.18em">GESTION DU GARAGE</span></span></div>' +
     '<div style="border:1px solid #e5e7eb;border-top:0;border-radius:0 0 12px 12px;padding:22px">' +
     '<p>Bonjour' + (prenom ? ' ' + echap(prenom) : '') + ',</p>' +
     '<p>Merci pour votre inscription à MyGarage Pro' + (d.entreprise ? ' pour <b>' + echap(d.entreprise) + '</b>' : '') + ' !' +
