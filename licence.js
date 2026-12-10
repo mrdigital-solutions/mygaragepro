@@ -89,11 +89,25 @@ function ouvrirLicence() {
   $('#dlgLicence .licence').classList.toggle('direct', VIENT_DE_SABONNER || etatLicence() === 'ok');
   const d = $('#dlgLicence');
   if (!d.open) d.showModal();
+  // Abonnement mémorisé : on revérifie tout de suite (résiliation, renouvellement…)
+  if (l && l.email && !MODE_TEST && !VIENT_DE_SABONNER) {
+    verifierLicence(l.email).then(() => {
+      majAffichageLicence();
+      if (!d.open) return;
+      $('#licEtat').textContent = texteLicence();
+      $('#dlgLicence .licence').classList.toggle('direct', etatLicence() === 'ok');
+    }).catch(() => {});
+  }
 }
 
 $('#licLienMois').href = LICENCE.lienMois;
 $('#licLienAn').href = LICENCE.lienAn;
 $('#mLicence').addEventListener('click', () => { $('#dlgMenu').close(); ouvrirLicence(); });
+// Ouverture des Paramètres : l'état de l'abonnement est revérifié en arrière-plan
+$('#btnMenu').addEventListener('click', () => {
+  const l = lireLicence();
+  if (l && l.email && !MODE_TEST) verifierLicence(l.email).then(majAffichageLicence).catch(() => {});
+});
 $('#bandeauLicenceBtn').addEventListener('click', ouvrirLicence);
 $('#licTest').addEventListener('click', () => changerModeTest(true));
 $('#formLicence').addEventListener('submit', async (e) => {
@@ -115,6 +129,7 @@ $('#formLicence').addEventListener('submit', async (e) => {
     } else {
       msg.className = 'note lic-ko';
       msg.textContent = (LIBELLE_STATUT[l.statut] || l.statut) + '. Vérifiez l’adresse, ou abonnez-vous avec les boutons ci-dessous.';
+      $('#dlgLicence .licence').classList.remove('direct'); // montrer les formules
     }
   } catch {
     msg.className = 'note lic-ko';
