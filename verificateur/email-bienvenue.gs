@@ -84,7 +84,7 @@ function envoyerBienvenue(d) {
     ' – <a href="' + APPLI + 'cgv.html" style="color:#6b7280">Conditions générales de vente</a></p>' +
     '</div></div>';
 
-  GmailApp.sendEmail(d.email, sujet, texte, { htmlBody: html, name: 'MyGarage Pro', replyTo: CONTACT });
+  MailApp.sendEmail(d.email, sujet, texte, { htmlBody: html, name: 'MyGarage Pro', replyTo: CONTACT });
 }
 
 function envoyerCopie(d) {
@@ -101,7 +101,7 @@ function envoyerCopie(d) {
     '',
     'L’e-mail de bienvenue lui a été envoyé.',
   ].join('\n');
-  GmailApp.sendEmail(CONTACT, sujet, texte, { name: 'MyGarage Pro' });
+  MailApp.sendEmail(CONTACT, sujet, texte, { name: 'MyGarage Pro' });
 }
 
 // Pour essayer depuis l'éditeur (bouton Exécuter) : s'envoie un e-mail de bienvenue de test à soi-même.
