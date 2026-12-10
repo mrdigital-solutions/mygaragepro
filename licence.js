@@ -82,6 +82,7 @@ function ouvrirLicence() {
   const l = lireLicence();
   $('#licEmail').value = (l && l.email) || '';
   $('#licEtat').textContent = texteLicence();
+  $('#licEtat').hidden = !l && !MODE_TEST; // jamais activée : le titre suffit
   $('#licMessage').textContent = '';
   $('#licMessage').className = 'note';
   // Déjà abonné ou retour de Stripe : seulement la case e-mail. Sinon : 1. s'abonner, 2. activer.
