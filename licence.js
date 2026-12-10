@@ -1,0 +1,136 @@
+'use strict';
+/* MyGarage Pro – abonnement.
+   En mode test, rien n'est demandé : on essaie librement avec les données fictives.
+   Pour les vrais clients, l'appli demande l'e-mail utilisé pour s'abonner sur Stripe,
+   le fait vérifier par le vérificateur (seule information envoyée sur Internet),
+   puis revérifie tous les 7 jours. Sans abonnement actif : consultation seule. */
+
+const LICENCE = {
+  cle: 'mgp-licence',
+  // Vérificateur : sur le PC pendant les tests, en ligne (Cloudflare) une fois déployé.
+  url: ['localhost', '127.0.0.1'].includes(location.hostname)
+    ? 'http://localhost:8831'
+    : 'https://mygaragepro-verif.mrdigital-solutions.workers.dev', // à confirmer au déploiement
+  // Liens de paiement Stripe (MODE TEST : à remplacer par les liens réels au lancement)
+  lienMois: 'https://buy.stripe.com/test_eVq5kD8RAegngYy5di4sE00',
+  lienAn: 'https://buy.stripe.com/test_dRmaEX0l40px9w6dJO4sE01',
+  joursReverif: 7,   // revérification normale
+  joursHorsLigne: 21, // sans connexion, l'appli reste utilisable ce temps-là après la dernière vérification
+};
+const JOUR_MS = 86400000;
+
+function lireLicence() {
+  try { return JSON.parse(localStorage.getItem(LICENCE.cle)) || null; } catch { return null; }
+}
+function ecrireLicence(l) { localStorage.setItem(LICENCE.cle, JSON.stringify(l)); }
+
+/* 'test' | 'ok' | 'aucune' | 'inactive' */
+function etatLicence() {
+  if (MODE_TEST) return 'test';
+  const l = lireLicence();
+  if (!l || !l.email) return 'aucune';
+  if (!l.ok) return 'inactive';
+  const depuis = Date.now() - new Date(l.verifieLe).getTime();
+  return depuis < LICENCE.joursHorsLigne * JOUR_MS ? 'ok' : 'inactive';
+}
+const lectureSeule = () => !['test', 'ok'].includes(etatLicence());
+
+async function verifierLicence(email) {
+  const r = await fetch(LICENCE.url, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email }),
+  });
+  const d = await r.json();
+  if (d.statut === 'erreur') throw new Error('verificateur');
+  const l = { email: email.trim().toLowerCase(), ok: !!d.ok, statut: d.statut, fin: d.fin, formule: d.formule || '', verifieLe: new Date().toISOString() };
+  ecrireLicence(l);
+  return l;
+}
+
+const LIBELLE_STATUT = {
+  active: 'Abonnement actif', trialing: 'Période d’essai', past_due: 'Paiement en retard',
+  canceled: 'Abonnement résilié', unpaid: 'Abonnement impayé', incomplete: 'Paiement non finalisé',
+  incomplete_expired: 'Paiement non finalisé', paused: 'Abonnement en pause',
+  aucun_abonnement: 'Aucun abonnement trouvé pour cet e-mail', email_invalide: 'Adresse e-mail invalide',
+};
+
+function texteLicence() {
+  const e = etatLicence(), l = lireLicence();
+  if (e === 'test') return 'Mode test : aucun abonnement nécessaire pour essayer.';
+  if (!l) return 'Pas encore activée.';
+  const fin = l.fin ? new Date(l.fin).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
+  let t = (LIBELLE_STATUT[l.statut] || l.statut) + (l.formule ? ` (formule ${l.formule})` : '');
+  if (l.ok && fin) t += l.statut === 'trialing' ? ` · essai jusqu’au ${fin}` : ` · prochaine échéance le ${fin}`;
+  return t + ` · compte : ${l.email}`;
+}
+
+function majAffichageLicence() {
+  const ro = lectureSeule();
+  document.body.classList.toggle('lecture-seule', ro);
+  $('#bandeauLicence').hidden = !ro;
+  $('#mLicenceTexte').textContent = texteLicence();
+}
+
+function ouvrirLicence() {
+  const l = lireLicence();
+  $('#licEmail').value = (l && l.email) || '';
+  $('#licEtat').textContent = texteLicence();
+  $('#licMessage').textContent = '';
+  $('#licMessage').className = 'note';
+  const d = $('#dlgLicence');
+  if (!d.open) d.showModal();
+}
+
+$('#licLienMois').href = LICENCE.lienMois;
+$('#licLienAn').href = LICENCE.lienAn;
+$('#mLicence').addEventListener('click', () => { $('#dlgMenu').close(); ouvrirLicence(); });
+$('#bandeauLicenceBtn').addEventListener('click', ouvrirLicence);
+$('#licTest').addEventListener('click', () => changerModeTest(true));
+$('#formLicence').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const email = $('#licEmail').value.trim();
+  const msg = $('#licMessage'), btn = $('#licActiver');
+  btn.disabled = true; msg.className = 'note'; msg.textContent = 'Vérification en cours…';
+  try {
+    const l = await verifierLicence(email);
+    majAffichageLicence();
+    if (l.ok) {
+      msg.className = 'note lic-ok'; msg.textContent = 'C’est bon : ' + texteLicence();
+      setTimeout(() => $('#dlgLicence').close(), 1800);
+    } else {
+      msg.className = 'note lic-ko';
+      msg.textContent = (LIBELLE_STATUT[l.statut] || l.statut) + '. Vérifiez l’adresse, ou abonnez-vous avec les boutons ci-dessous.';
+    }
+  } catch {
+    msg.className = 'note lic-ko';
+    msg.textContent = 'Impossible de vérifier pour l’instant : vérifiez la connexion Internet et réessayez.';
+  } finally { btn.disabled = false; }
+});
+
+/* Consultation seule : on bloque l'enregistrement des formulaires et les ajouts. */
+document.addEventListener('submit', (e) => {
+  if (!lectureSeule() || e.target.id === 'formLicence') return;
+  const sub = e.submitter;
+  if (sub && sub.value === 'annuler') return;
+  e.preventDefault(); e.stopImmediatePropagation();
+  alert('Abonnement inactif : l’appli est en consultation seule.\nRéactivez votre abonnement pour enregistrer des modifications.');
+}, true);
+document.addEventListener('click', (e) => {
+  if (!lectureSeule()) return;
+  const b = e.target.closest('#btnAjouter, [data-action="rappel-fait"], [data-action="reporter"], #mImporter, #mRestaurer');
+  if (!b) return;
+  e.preventDefault(); e.stopImmediatePropagation();
+  alert('Abonnement inactif : l’appli est en consultation seule.\nRéactivez votre abonnement pour ajouter ou modifier.');
+}, true);
+
+/* Au démarrage */
+majAffichageLicence();
+if (!MODE_TEST) {
+  const l = lireLicence();
+  if (!l) setTimeout(ouvrirLicence, 400);
+  else {
+    const due = Date.now() - new Date(l.verifieLe).getTime() > LICENCE.joursReverif * JOUR_MS
+      || (l.fin && new Date(l.fin).getTime() < Date.now());
+    if (due) verifierLicence(l.email).then(majAffichageLicence).catch(() => {});
+  }
+}

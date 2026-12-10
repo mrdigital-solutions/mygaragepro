@@ -393,7 +393,8 @@ function majBandeauSauvegarde() {
   $('#mAutoTitre').textContent = autoActive ? `Sauvegarde automatique : active (« ${dossierAuto.name} »)` : 'Sauvegarde automatique dans un dossier';
   if (autoActive) $('#mAutoTexte').textContent = 'Une copie par jour est rangée dans ce dossier. Cliquez pour choisir un autre dossier.';
 }
-(async () => {
+// Attendre que tous les scripts (dont vehicules.js) soient chargés.
+window.addEventListener('DOMContentLoaded', async () => {
   if (AUTO_DISPO) {
     try {
       dossierAuto = (await memoAuto()) || null;
@@ -402,7 +403,7 @@ function majBandeauSauvegarde() {
   }
   majBandeauSauvegarde();
   ecrireAuto();
-})();
+});
 setInterval(() => ecrireAuto(), 60000);
 document.addEventListener('visibilitychange', () => { if (document.hidden) ecrireAuto(); });
 
