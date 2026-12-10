@@ -68,6 +68,12 @@ function majAffichageLicence() {
   const ro = lectureSeule();
   document.body.classList.toggle('lecture-seule', ro);
   $('#bandeauLicence').hidden = !ro;
+  // Jamais activée : message d'accueil plutôt qu'« abonnement inactif »
+  const jamais = etatLicence() === 'aucune';
+  $('#bandeauLicenceTexte').textContent = jamais
+    ? 'MyGarage Pro n’est pas encore activée : abonnez-vous (1 mois gratuit) ou essayez avec des clients fictifs.'
+    : 'Abonnement inactif : consultation seule, aucune modification possible.';
+  $('#bandeauLicenceBtn').textContent = jamais ? 'Activer ou essayer' : 'Activer ou réactiver';
   $('#mLicenceTexte').textContent = texteLicence();
   $('#licEtat').textContent = texteLicence();
 }
@@ -156,7 +162,14 @@ document.addEventListener('click', (e) => {
 majAffichageLicence();
 if (!MODE_TEST) {
   const l = lireLicence();
-  if (!l) setTimeout(ouvrirLicence, 400);
+  if (!l || VIENT_DE_SABONNER) setTimeout(() => {
+    ouvrirLicence();
+    if (VIENT_DE_SABONNER) {
+      $('#licMessage').className = 'note lic-ok';
+      $('#licMessage').textContent = 'Merci pour votre inscription ! Saisissez l’adresse e-mail utilisée pour le paiement, puis « Activer ».';
+      $('#licEmail').focus();
+    }
+  }, 400);
   else {
     const due = Date.now() - new Date(l.verifieLe).getTime() > LICENCE.joursReverif * JOUR_MS
       || (l.fin && new Date(l.fin).getTime() < Date.now());

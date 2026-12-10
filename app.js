@@ -9,9 +9,14 @@ if (new URLSearchParams(location.search).has('test')) {
   localStorage.setItem('eas-mode-test', '1');
   history.replaceState(null, '', location.pathname);
 }
-// Phase d'essai : l'appli s'ouvre en mode test tant qu'on n'a pas cliqué sur « Quitter le mode test ».
-// Pour la mise en service avec les vrais clients, passer TEST_PAR_DEFAUT à false.
-const TEST_PAR_DEFAUT = true;
+// Retour de Stripe après l'inscription : …/?abonne → appli vierge (vrais clients) et fenêtre d'activation ouverte.
+const VIENT_DE_SABONNER = new URLSearchParams(location.search).has('abonne');
+if (VIENT_DE_SABONNER) {
+  localStorage.setItem('eas-mode-test', '0');
+  history.replaceState(null, '', location.pathname);
+}
+// L'appli s'ouvre vierge (vrais clients). Le mode test se choisit : bouton « Juste essayer » ou lien …/?test.
+const TEST_PAR_DEFAUT = false;
 const choixTest = localStorage.getItem('eas-mode-test');
 const MODE_TEST = choixTest === '1' || (choixTest === null && TEST_PAR_DEFAUT);
 const CLE = MODE_TEST ? 'eas-clients-test' : 'eas-clients-v1';
