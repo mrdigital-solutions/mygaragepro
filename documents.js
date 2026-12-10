@@ -489,14 +489,8 @@ function majEntete() {
   if (l1 === PRODUIT.toUpperCase()) $('#ligne1').innerHTML = 'MYGARAGE <span class="pro-marque">PRO</span>';
   else $('#ligne1').textContent = l1;
   $('#ligne1').className = 'elite' + (l1.length > 20 ? ' tres-long' : l1.length > 13 ? ' long' : '');
-  // Garage sans slogan : on rappelle la marque en petit sous son nom
-  if ((societe.enseigne || societe.nom) && !societe.slogan) {
-    $('#ligne2').innerHTML = '<span class="mg-blanc">MYGARAGE</span> <span class="pro-marque">PRO</span>';
-    $('#ligne2').hidden = false;
-  } else {
-    $('#ligne2').textContent = l2;
-    $('#ligne2').hidden = !l2;
-  }
+  $('#ligne2').textContent = l2;
+  $('#ligne2').hidden = !l2;
   const noirOr = societe.theme === 'or';
   document.body.classList.toggle('theme-mgp', !noirOr);
   document.querySelector('meta[name="theme-color"]').content = noirOr ? '#0c0c0c' : '#0f1b2d';
