@@ -76,7 +76,13 @@ function majAffichageLicence() {
   $('#bandeauLicenceBtn').textContent = jamais ? 'Activer ou essayer' : 'Activer ou réactiver';
   $('#mLicenceTexte').textContent = texteLicence();
   $('#licEtat').textContent = texteLicence();
+  // Abonnement terminé : appli floutée à chaque ouverture (consultation possible via le petit lien)
+  $('#finAbo').hidden = !(etatLicence() === 'inactive' && !finAboConsulte);
 }
+let finAboConsulte = false;
+$('#faReactiver').addEventListener('click', ouvrirLicence);
+$('#faSauver').addEventListener('click', () => $('#mSauvegarder').click());
+$('#faConsulter').addEventListener('click', () => { finAboConsulte = true; majAffichageLicence(); });
 
 function ouvrirLicence() {
   const l = lireLicence();
