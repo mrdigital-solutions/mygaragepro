@@ -419,6 +419,9 @@
   .lic-ok { color: #1e8e3e; font-weight: 600; } .lic-ko { color: #c5221f; font-weight: 600; }
   #licTest { width: 100%; justify-content: center; margin-top: 4px; }
   #dlgBienvenue { width: min(520px, 96vw); }
+  /* « Pro » à la couleur du logo : vert d’eau sur fond sombre, plus foncé sur fond blanc pour rester lisible */
+  .pro-titre { color: #0d9488; }
+  body.theme-mgp .pro-marque { color: #2dd4bf; }
   .bienvenue .bv-intro { margin: 0 0 12px; font-weight: 600; }
   .bienvenue fieldset { margin: 0 0 12px; }
   .bienvenue fieldset label { margin: 6px 0; }
@@ -896,7 +899,7 @@
 <!-- Abonnement -->
 <dialog id="dlgLicence">
   <form id="formLicence">
-  <div class="d-tete"><h2><svg class="ic" aria-hidden="true"><use href="#i-credit-card"/></svg> Activer MyGarage Pro</h2><button type="button" class="btn" data-fermer title="Fermer"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+  <div class="d-tete"><h2><svg class="ic" aria-hidden="true"><use href="#i-credit-card"/></svg> Activer MyGarage <span class="pro-titre">Pro</span></h2><button type="button" class="btn" data-fermer title="Fermer"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button></div>
   <div class="d-corps licence">
     <p class="note" id="licEtat"></p>
     <label>Adresse e-mail utilisée pour l’abonnement
@@ -907,7 +910,7 @@
       <p><b>Pas encore abonné ?</b> 1 mois d’essai gratuit, sans engagement.</p>
       <a class="btn" id="licLienMois" target="_blank" rel="noopener">29 € / mois</a>
       <a class="btn" id="licLienAn" target="_blank" rel="noopener">290 € / an <small>2 mois offerts</small></a>
-      <p class="note">Paiement sécurisé par Stripe. TVA non applicable, art. 293 B du CGI.</p>
+      <p class="note">Paiement sécurisé par Stripe. TVA non applicable, art. 293 B du CGI. <a href="cgv.html" target="_blank" rel="noopener">Conditions générales de vente</a></p>
     </div>
     <p class="note">Seule l’adresse e-mail est envoyée pour vérifier l’abonnement. Vos clients et véhicules restent sur cet appareil.</p>
     <button type="button" class="btn" id="licTest"><svg class="ic" aria-hidden="true"><use href="#i-flask-conical"/></svg> Juste essayer : passer en mode test</button>
@@ -918,7 +921,7 @@
 <!-- Bienvenue : premiers réglages après l'activation -->
 <dialog id="dlgBienvenue">
   <form method="dialog" id="formBienvenue">
-  <div class="d-tete"><h2><svg class="ic" aria-hidden="true"><use href="#i-hand"/></svg> Bienvenue dans MyGarage Pro</h2><button class="btn" value="plustard" formnovalidate title="Fermer"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+  <div class="d-tete"><h2><svg class="ic" aria-hidden="true"><use href="#i-hand"/></svg> Bienvenue dans MyGarage <span class="pro-titre">Pro</span></h2><button class="btn" value="plustard" formnovalidate title="Fermer"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button></div>
   <div class="d-corps bienvenue">
     <p class="bv-intro">Votre abonnement est actif. Deux petites choses pour démarrer, et c’est parti.</p>
     <fieldset class="bloc c c-vert">

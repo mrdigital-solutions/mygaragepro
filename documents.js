@@ -485,7 +485,9 @@ let logoEnCours = '';
 function majEntete() {
   const l1 = (societe.enseigne || societe.nom || PRODUIT).toUpperCase();
   const l2 = (societe.enseigne || societe.nom) ? (societe.slogan || '').toUpperCase() : 'GESTION DU GARAGE';
-  $('#ligne1').textContent = l1;
+  // Sans nom de garage : « MYGARAGE PRO » avec « PRO » à la couleur du logo
+  if (l1 === PRODUIT.toUpperCase()) $('#ligne1').innerHTML = 'MYGARAGE <span class="pro-marque">PRO</span>';
+  else $('#ligne1').textContent = l1;
   $('#ligne1').className = 'elite' + (l1.length > 20 ? ' tres-long' : l1.length > 13 ? ' long' : '');
   $('#ligne2').textContent = l2;
   $('#ligne2').hidden = !l2;
