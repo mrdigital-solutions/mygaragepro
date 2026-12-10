@@ -107,7 +107,11 @@ $('#formLicence').addEventListener('submit', async (e) => {
     if (l.ok) {
       msg.className = 'note lic-ok'; msg.textContent = 'C’est bon : ' + texteLicence(true) + (MODE_TEST ? '. Passage sur vos vrais clients…' : '');
       // Activé depuis le mode test : on passe directement sur les vrais clients.
-      setTimeout(() => { $('#dlgLicence').close(); if (MODE_TEST) changerModeTest(false); else proposerBienvenue(); }, 1800);
+      if (MODE_TEST) setTimeout(() => { $('#dlgLicence').close(); changerModeTest(false); }, 1800);
+      else { // directement la Bienvenue (ou un simple message si le garage est déjà renseigné)
+        $('#dlgLicence').close();
+        if (!proposerBienvenue()) toast('Abonnement activé : ' + texteLicence(true));
+      }
     } else {
       msg.className = 'note lic-ko';
       msg.textContent = (LIBELLE_STATUT[l.statut] || l.statut) + '. Vérifiez l’adresse, ou abonnez-vous avec les boutons ci-dessous.';
@@ -121,9 +125,10 @@ $('#formLicence').addEventListener('submit', async (e) => {
 /* Bienvenue : juste après l'activation, nom du garage, logo (facultatif) et import du fichier clients. */
 let bvLogo = '';
 function proposerBienvenue() {
-  if (MODE_TEST || etatLicence() !== 'ok' || societe.nom || societe.enseigne || localStorage.getItem('mgp-bienvenue')) return;
+  if (MODE_TEST || etatLicence() !== 'ok' || societe.nom || societe.enseigne || localStorage.getItem('mgp-bienvenue')) return false;
   $('#bvNom').value = ''; $('#bvLogo').value = ''; bvLogo = ''; $('#bvApercuLogo').innerHTML = '';
   $('#dlgBienvenue').showModal();
+  return true;
 }
 $('#bvLogo').addEventListener('change', (e) => {
   const f = e.target.files[0];

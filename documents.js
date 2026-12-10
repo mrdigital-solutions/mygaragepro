@@ -415,16 +415,17 @@ function rendrePolice() {
   $('#tableauPolice').innerHTML = docPolice(annee, true);
 }
 
+function ouvrirSociete() {
+  const f = $('#formSociete');
+  for (const k of CHAMPS_SOCIETE) f.elements[k].value = societe[k] || (k === 'theme' ? 'mgp' : '');
+  logoEnCours = societe.logo || '';
+  $('#fichierLogo').value = '';
+  apercuLogo();
+  $('#dlgSociete').showModal();
+}
+$('#mSociete').addEventListener('click', () => { $('#dlgMenu').close(); ouvrirSociete(); });
 $('#vueDocuments').addEventListener('click', (e) => {
-  if (e.target.closest('#modifierSociete')) {
-    const f = $('#formSociete');
-    for (const k of CHAMPS_SOCIETE) f.elements[k].value = societe[k] || (k === 'theme' ? 'mgp' : '');
-    logoEnCours = societe.logo || '';
-    $('#fichierLogo').value = '';
-    apercuLogo();
-    $('#dlgSociete').showModal();
-    return;
-  }
+  if (e.target.closest('#modifierSociete')) { ouvrirSociete(); return; }
   const ligne = e.target.closest('[data-ouvrir-v]');
   if (ligne) { ouvrirVehicule(ligne.dataset.ouvrirV); return; }
   const bouton = e.target.closest('[data-doc]');

@@ -15,7 +15,7 @@ Pensez aux sauvegardes depuis le menu **Fichier**.
 
 29 € par mois ou 290 € par an, 1 mois d'essai gratuit, sans engagement. Paiement sécurisé par Stripe.
 Prix nets : TVA non applicable, art. 293 B du CGI.
-Pour activer : menu **Fichier → Mon abonnement**, puis l'adresse e-mail utilisée pour l'abonnement.
+Pour activer : menu **Paramètres → Mon abonnement**, puis l'adresse e-mail utilisée pour l'abonnement.
 
 ## Éditeur
 
