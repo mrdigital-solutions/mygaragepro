@@ -1,6 +1,6 @@
 // Formulaire de contact du site MR Digital Solutions → e-mail via le script Google (type 'contact').
 // Rien n'est conservé, sauf l'empreinte de l'adresse IP et l'heure pendant 24 h (limite anti-abus).
-const ORIGINES = ['https://mrdigital-solutions.github.io', 'http://localhost:8851'];
+const ORIGINES = ['https://mrdigitalsolutions.fr', 'https://www.mrdigitalsolutions.fr', 'https://mrdigital-solutions.github.io', 'http://localhost:8851'];
 
 function entetes(req) {
   const o = req.headers.get('Origin') || '';
