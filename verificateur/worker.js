@@ -6,12 +6,16 @@
 import { verifierAbonnement, ENTETES } from './verifier.js';
 import { signatureValide, traiterEvenement } from './bienvenue.js';
 import { routeSync } from './sync.js';
+import { routeContact } from './contact.js';
 
 export default {
   async fetch(req, env) {
     const chemin = new URL(req.url).pathname;
     // Synchronisation entre appareils
     if (chemin === '/sync' || chemin.startsWith('/sync/')) return routeSync(req, env, chemin);
+
+    // Formulaire de contact du site MR Digital Solutions
+    if (chemin === '/contact') return routeContact(req, env);
 
     // Stripe : nouvelle inscription → e-mail de bienvenue
     if (chemin === '/stripe') {

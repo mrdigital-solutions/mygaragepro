@@ -21,6 +21,9 @@ function doPost(e) {
   // Code de connexion pour synchroniser un nouvel appareil
   if (d.type === 'code') { envoyerCode(d); return reponse({ ok: true }); }
 
+  // Message du formulaire de contact du site MR Digital Solutions
+  if (d.type === 'contact') { envoyerContact(d); return reponse({ ok: true }); }
+
   // Une seule fois par adresse (Stripe peut renvoyer le même événement)
   const props = PropertiesService.getScriptProperties();
   const cle = 'envoye:' + d.email.toLowerCase() + ':' + (d.finEssai || '');
@@ -124,4 +127,25 @@ function envoyerCode(d) {
     '<p style="color:#6b7280;font-size:13px;margin:0">Valable 10 minutes. Vous n’avez rien demandé ? Ignorez simplement cet e-mail.</p>' +
     '</div></div>';
   MailApp.sendEmail(d.email, 'Votre code MyGarage Pro : ' + code, texte, { htmlBody: html, name: 'MyGarage Pro', replyTo: CONTACT });
+}
+
+function envoyerContact(d) {
+  const lignes = [
+    ['Nom', d.nom], ['E-mail', d.email], ['Téléphone', d.tel || '—'], ['Projet', d.projet || '—'],
+  ];
+  const texte = 'Nouveau message depuis le site MR Digital Solutions.\n\n' +
+    lignes.map((l) => l[0] + ' : ' + l[1]).join('\n') + '\n\nMessage :\n' + d.message +
+    '\n\nRépondez simplement à cet e-mail pour lui écrire.';
+  const html =
+    '<div style="font-family:Segoe UI,Arial,sans-serif;max-width:560px;margin:auto;color:#16142a;font-size:15px;line-height:1.55">' +
+    '<div style="background:#111827;border-bottom:3px solid #1a73e8;padding:16px 20px;border-radius:12px 12px 0 0;color:#fff;font-weight:800;font-size:18px;letter-spacing:.04em">MR <span style="color:#3b8cff">DIGITAL SOLUTIONS</span></div>' +
+    '<div style="border:1px solid #e5e7eb;border-top:0;border-radius:0 0 12px 12px;padding:22px">' +
+    '<p style="margin:0 0 14px;font-weight:700">Nouveau message depuis le site</p>' +
+    '<table style="border-collapse:collapse;margin-bottom:16px">' +
+    lignes.map((l) => '<tr><td style="padding:4px 14px 4px 0;color:#6b7280">' + l[0] + '</td><td style="padding:4px 0;font-weight:600">' + echap(l[1]) + '</td></tr>').join('') +
+    '</table>' +
+    '<div style="background:#f6f6fc;border-radius:10px;padding:14px 16px;white-space:pre-wrap">' + echap(d.message) + '</div>' +
+    '<p style="margin:16px 0 0;color:#6b7280;font-size:13px">Répondez simplement à cet e-mail : la réponse partira à ' + echap(d.email) + '.</p>' +
+    '</div></div>';
+  MailApp.sendEmail({ to: CONTACT, replyTo: d.email, name: 'Site MR Digital Solutions', subject: 'Contact site : ' + d.nom + ' (' + (d.projet || 'Autre') + ')', body: texte, htmlBody: html });
 }
