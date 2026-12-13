@@ -136,16 +136,50 @@ function envoyerContact(d) {
   const texte = 'Nouveau message depuis le site MR Digital Solutions.\n\n' +
     lignes.map((l) => l[0] + ' : ' + l[1]).join('\n') + '\n\nMessage :\n' + d.message +
     '\n\nRépondez simplement à cet e-mail pour lui écrire.';
-  const html =
-    '<div style="font-family:Segoe UI,Arial,sans-serif;max-width:560px;margin:auto;color:#16142a;font-size:15px;line-height:1.55">' +
-    '<div style="background:#111827;border-bottom:3px solid #1a73e8;padding:16px 20px;border-radius:12px 12px 0 0;color:#fff;font-weight:800;font-size:18px;letter-spacing:.04em">MR <span style="color:#3b8cff">DIGITAL SOLUTIONS</span></div>' +
-    '<div style="border:1px solid #e5e7eb;border-top:0;border-radius:0 0 12px 12px;padding:22px">' +
-    '<p style="margin:0 0 14px;font-weight:700">Nouveau message depuis le site</p>' +
-    '<table style="border-collapse:collapse;margin-bottom:16px">' +
-    lignes.map((l) => '<tr><td style="padding:4px 14px 4px 0;color:#6b7280">' + l[0] + '</td><td style="padding:4px 0;font-weight:600">' + echap(l[1]) + '</td></tr>').join('') +
+  MailApp.sendEmail({ to: CONTACT, replyTo: d.email, name: 'Site MR Digital Solutions', subject: 'Contact site : ' + d.nom + ' (' + (d.projet || 'Autre') + ')', body: texte, htmlBody: htmlContact(d, new Date()) });
+}
+
+/* Mail de contact aux couleurs du site mrdigitalsolutions.fr (fond clair, bleu et nuit du logo) */
+function htmlContact(d, quand) {
+  const SITE = 'https://mrdigitalsolutions.fr';
+  const POLICE = "'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
+  const TITRE = "'Bricolage Grotesque','Segoe UI',Roboto,Helvetica,Arial,sans-serif";
+  const encre = '#11151c', bleu = '#1d6ff2', nuit = '#0b2a66', gris = '#556072', ligne = '#e1e7f1', papier = '#f7f9fc';
+  const tel = String(d.tel || '').replace(/[^\d+]/g, '');
+  const telWa = tel.replace(/^\+/, '').replace(/^0(\d{9})$/, '33$1');
+  const date = Utilities.formatDate(quand, 'Europe/Paris', "dd/MM/yyyy 'à' HH:mm");
+  const sujetRep = encodeURIComponent('Re : votre demande sur mrdigitalsolutions.fr');
+  const bouton = (href, txt, fond, coul, bord) =>
+    '<a href="' + href + '" style="display:inline-block;margin:0 8px 10px 0;padding:13px 22px;border-radius:999px;background:' + fond + ';color:' + coul + ';border:1.5px solid ' + bord + ';font:700 15px ' + POLICE + ';text-decoration:none">' + txt + '</a>';
+  const info = (k, v, lien) =>
+    '<tr><td style="padding:11px 0;border-top:1px solid ' + ligne + ';color:' + gris + ';font-size:14px;width:110px;vertical-align:top">' + k + '</td>' +
+    '<td style="padding:11px 0;border-top:1px solid ' + ligne + ';font-weight:600;font-size:15px;color:' + encre + '">' +
+    (lien ? '<a href="' + lien + '" style="color:' + bleu + ';text-decoration:none">' + echap(v) + '</a>' : echap(v)) + '</td></tr>';
+  return '<!DOCTYPE html><html lang="fr"><body style="margin:0;padding:0;background:' + papier + '">' +
+    '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:' + papier + '"><tr><td align="center" style="padding:28px 14px">' +
+    '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;font-family:' + POLICE + ';color:' + encre + '">' +
+    // En-tête : logo
+    '<tr><td style="padding:4px 6px 22px"><a href="' + SITE + '"><img src="' + SITE + '/img/logo-mrds.png" width="180" alt="MR Digital Solutions" style="display:block;width:180px;height:auto;border:0"></a></td></tr>' +
+    // Carte
+    '<tr><td style="background:#ffffff;border:1px solid ' + ligne + ';border-top:6px solid ' + bleu + ';border-radius:28px">' +
+    '<div style="padding:30px 30px 26px">' +
+    '<div style="display:inline-block;padding:6px 14px;border-radius:999px;background:#e8f0fe;color:' + nuit + ';font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase">Nouveau message · ' + echap(d.projet || 'Autre') + '</div>' +
+    '<h1 style="margin:18px 0 4px;font:800 30px/1.1 ' + TITRE + ';letter-spacing:-.02em;color:' + encre + '">' + echap(d.nom) + '</h1>' +
+    '<p style="margin:0 0 22px;color:' + gris + ';font-size:14px">vous a écrit depuis le formulaire du site, le ' + date + '.</p>' +
+    '<div style="background:' + papier + ';border:1px solid ' + ligne + ';border-left:4px solid ' + bleu + ';border-radius:16px;padding:18px 20px;font-size:16px;line-height:1.6;white-space:pre-wrap;color:' + encre + '">' + echap(d.message) + '</div>' +
+    '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:22px 0 24px;border-collapse:collapse">' +
+    info('E-mail', d.email, 'mailto:' + d.email) +
+    info('Téléphone', d.tel || '—', tel ? 'tel:' + tel : '') +
+    info('Projet', d.projet || '—') +
     '</table>' +
-    '<div style="background:#f6f6fc;border-radius:10px;padding:14px 16px;white-space:pre-wrap">' + echap(d.message) + '</div>' +
-    '<p style="margin:16px 0 0;color:#6b7280;font-size:13px">Répondez simplement à cet e-mail : la réponse partira à ' + echap(d.email) + '.</p>' +
-    '</div></div>';
-  MailApp.sendEmail({ to: CONTACT, replyTo: d.email, name: 'Site MR Digital Solutions', subject: 'Contact site : ' + d.nom + ' (' + (d.projet || 'Autre') + ')', body: texte, htmlBody: html });
+    bouton('mailto:' + echap(d.email) + '?subject=' + sujetRep, 'Répondre par e-mail', bleu, '#ffffff', bleu) +
+    (telWa ? bouton('https://wa.me/' + telWa, 'WhatsApp', '#ffffff', encre, ligne) + bouton('tel:' + tel, 'Appeler', '#ffffff', encre, ligne) : '') +
+    '<p style="margin:12px 0 0;color:' + gris + ';font-size:13px">Astuce : le bouton « Répondre » de votre messagerie écrit directement à ' + echap(d.email) + '.</p>' +
+    '</div></td></tr>' +
+    // Pied
+    '<tr><td align="center" style="padding:22px 10px 6px;color:' + gris + ';font-size:12px;line-height:1.6">' +
+    '<strong style="color:' + nuit + ';letter-spacing:.04em">MR DIGITAL SOLUTIONS</strong><br>' +
+    'SIREN 834 059 453<br>' +
+    '<a href="' + SITE + '" style="color:' + bleu + ';text-decoration:none">mrdigitalsolutions.fr</a> · ' + CONTACT +
+    '</td></tr></table></td></tr></table></body></html>';
 }
