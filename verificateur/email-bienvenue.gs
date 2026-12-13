@@ -7,7 +7,7 @@
  * Le vérificateur Cloudflare appelle ce script ; personne d'autre ne connaît le mot de passe.
  */
 const APPLI = 'https://mrdigital-solutions.github.io/mygaragepro/';
-const CONTACT = 'mrdigitalsolutions.pro@gmail.com';
+const CONTACT = 'contact@mrdigitalsolutions.fr';
 const WHATSAPP = '06 68 13 97 51';
 
 function doPost(e) {
