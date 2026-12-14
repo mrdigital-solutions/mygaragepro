@@ -1,6 +1,6 @@
 // Formulaire de contact du site MR Digital Solutions → e-mail via le script Google (type 'contact').
 // Rien n'est conservé, sauf l'empreinte de l'adresse IP et l'heure pendant 24 h (limite anti-abus).
-const ORIGINES = ['https://mrdigitalsolutions.fr', 'https://www.mrdigitalsolutions.fr', 'https://mrdigital-solutions.github.io', 'http://localhost:8851'];
+const ORIGINES = ['https://mrdigitalsolutions.fr', 'https://www.mrdigitalsolutions.fr', 'https://mrdigital-solutions.github.io', 'https://mici.mrdigitalsolutions.fr', 'http://localhost:8851', 'http://localhost:8881'];
 
 function entetes(req) {
   const o = req.headers.get('Origin') || '';
@@ -18,7 +18,8 @@ async function empreinte(t) {
   return [...new Uint8Array(h)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-const PROJETS = ['Application mobile', 'Logiciel', 'Site internet', 'Autre'];
+// « MICI Compagnon » : formulaire du site de l'appli (mici.mrdigitalsolutions.fr)
+const PROJETS = ['Application mobile', 'Logiciel', 'Site internet', 'MICI Compagnon', 'Autre'];
 const nettoie = (v, max) => String(v || '').replace(/\r/g, '').trim().slice(0, max);
 
 export async function routeContact(req, env) {
