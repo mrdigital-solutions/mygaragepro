@@ -1,7 +1,7 @@
 // MyGarage Pro – synchronisation des données entre les appareils d'un même abonné.
 // Connexion : code à 6 chiffres envoyé à l'e-mail de l'abonnement, puis jeton par appareil.
 // Données : une ligne par fiche dans D1 (UE), numérotée (seq) pour ne renvoyer que les nouveautés.
-import { verifierAbonnement, ENTETES } from './verifier.js';
+import { verifierAcces, ENTETES } from './verifier.js';
 
 const CLES = ['clients', 'vehicules', 'depenses', 'societe', 'compteurs'];
 const TAILLE_MAX = 1_800_000;      // octets par fiche (limite D1 : 2 Mo)
@@ -19,7 +19,7 @@ export async function abonnementOk(env, email, forcer) {
     const r = await env.DB.prepare('SELECT ok, verifie FROM abonnes WHERE email = ?').bind(email).first();
     if (r && now - r.verifie < REVERIF) return !!r.ok;
   }
-  const v = await verifierAbonnement(email, env.STRIPE_CLE);
+  const v = await verifierAcces(env, email);
   await env.DB.prepare('INSERT INTO abonnes (email, ok, verifie) VALUES (?, ?, ?) ON CONFLICT(email) DO UPDATE SET ok = excluded.ok, verifie = excluded.verifie')
     .bind(email, v.ok ? 1 : 0, now).run();
   return v.ok;

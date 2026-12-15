@@ -44,6 +44,13 @@ export async function verifierAbonnement(email, cle) {
   };
 }
 
+// Accès offert (table offerts), sinon abonnement Stripe
+export async function verifierAcces(env, email) {
+  const offert = await env.DB.prepare('SELECT 1 FROM offerts WHERE email = ?').bind(String(email || '').trim().toLowerCase()).first()
+    .catch((e) => { console.error('offerts', e.message); return null; });
+  return offert ? { ok: true, statut: 'offert', fin: null, formule: '' } : verifierAbonnement(email, env.STRIPE_CLE);
+}
+
 export const ENTETES = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',

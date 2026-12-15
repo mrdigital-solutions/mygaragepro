@@ -48,7 +48,7 @@ async function verifierLicence(email) {
 }
 
 const LIBELLE_STATUT = {
-  active: 'Abonnement actif', trialing: 'Période d’essai', past_due: 'Paiement en retard',
+  active: 'Abonnement actif', offert: 'Accès offert', trialing: 'Période d’essai', past_due: 'Paiement en retard',
   canceled: 'Abonnement résilié', unpaid: 'Abonnement impayé', incomplete: 'Paiement non finalisé',
   incomplete_expired: 'Paiement non finalisé', paused: 'Abonnement en pause',
   aucun_abonnement: 'Aucun abonnement trouvé pour cet e-mail', email_invalide: 'Adresse e-mail invalide',

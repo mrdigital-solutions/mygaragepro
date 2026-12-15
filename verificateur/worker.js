@@ -3,7 +3,7 @@
 //   npx wrangler secret put STRIPE_WEBHOOK_SECRET   (whsec_… de la destination webhook Stripe)
 //   npx wrangler secret put MAIL_URL                (adresse …/exec du script Google)
 //   npx wrangler secret put MAIL_SECRET             (mot de passe partagé avec le script Google)
-import { verifierAbonnement, ENTETES } from './verifier.js';
+import { verifierAcces, ENTETES } from './verifier.js';
 import { signatureValide, traiterEvenement } from './bienvenue.js';
 import { routeSync } from './sync.js';
 import { routeCoffre } from './coffre.js';
@@ -45,7 +45,7 @@ export default {
     if (req.method !== 'POST') return new Response('{"ok":false}', { status: 405, headers: ENTETES });
     try {
       const { email } = await req.json();
-      const res = await verifierAbonnement(email, env.STRIPE_CLE);
+      const res = await verifierAcces(env, email);
       return new Response(JSON.stringify(res), { headers: ENTETES });
     } catch (e) {
       return new Response(JSON.stringify({ ok: false, statut: 'erreur' }), { status: 502, headers: ENTETES });
