@@ -180,7 +180,7 @@ function rendre() {
   if (clients.length === 0) {
     zone.innerHTML = `<div class="vide"><p><b>Aucun client pour l'instant.</b></p>
       <p>Importez votre fichier Excel ou ajoutez un premier client.</p>
-      <button class="btn primaire" data-action="importer">${ic('import')} Importer mon fichier Excel</button>
+      <button class="btn primaire proprio" data-action="importer">${ic('import')} Importer mon fichier Excel</button>
       <button class="btn" data-action="ajouter">${ic('plus')} Ajouter un client</button></div>`;
     return;
   }
@@ -356,6 +356,7 @@ const nomSauvegarde = () => `${MODE_TEST ? 'TEST-' : ''}sauvegarde-garage-${aujo
 const noterSauvegarde = () => localStorage.setItem(CLE + '-derniere-sauvegarde', new Date().toISOString());
 
 async function sauvegarderMaintenant() {
+  if (!COFFRE.proprio()) return; // un employé n'a pas toutes les données : sa copie serait incomplète
   telecharger(nomSauvegarde(), await COFFRE.protegerSauvegarde(contenuSauvegarde()), 'application/json'); // chiffrée avec le mot de passe
   noterSauvegarde();
   majBandeauSauvegarde();
@@ -376,7 +377,7 @@ async function memoAuto(valeur) {
   return new Promise((ok) => { const t = db.transaction('h', 'readwrite'); valeur === undefined ? t.objectStore('h').get(CLE).onsuccess = (e) => ok(e.target.result) : (t.objectStore('h').put(valeur, CLE), t.oncomplete = () => ok(valeur)); });
 }
 async function ecrireAuto(forcer = false) {
-  if (!dossierAuto || !autoActive) return;
+  if (!dossierAuto || !autoActive || !COFFRE.proprio()) return;
   const contenu = contenuSauvegarde();
   const sansDate = contenu.replace(/"date": "[^"]*"/, '');
   if (!forcer && sansDate === dernierEcrit) return;
@@ -405,7 +406,7 @@ function majBandeauSauvegarde() {
   if (dossierAuto && !autoActive) texte = `Sauvegarde automatique en pause : cliquez pour la réactiver (dossier « ${dossierAuto.name} »).`;
   else if (!autoActive && !vide && (jours === null || jours >= JOURS_RAPPEL_SAUVEGARDE))
     texte = jours === null ? 'Aucune sauvegarde : si l’ordinateur tombe en panne, tout est perdu.' : `Dernière sauvegarde il y a ${jours} jours.`;
-  $('#bandeauSauv').hidden = !texte;
+  $('#bandeauSauv').hidden = !texte || !COFFRE.proprio();
   $('#texteSauv').textContent = texte;
   $('#sauvAuto').hidden = !AUTO_DISPO;
   $('#sauvAuto').innerHTML = dossierAuto ? `${ic('play')} Réactiver` : `${ic('folder-sync')} Sauvegarde automatique`;

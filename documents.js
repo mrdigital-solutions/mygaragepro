@@ -256,7 +256,7 @@ function docSivAchat(v) {
       <tr><th>Marque / modèle</th><td>${val(titreVehicule(v))}</td></tr>
       <tr><th>Kilométrage</th><td>${v.km ? esc(kmFr(v.km)) : val('')}</td></tr>
       <tr><th>Date d’achat</th><td>${val(dateOuVide(v.dateAchat))}</td></tr>
-      <tr><th>Prix d’achat</th><td>${v.prixAchat ? prixDoc(v.prixAchat) : val('')}</td></tr>
+      ${COFFRE.droit('compta') ? `<tr><th>Prix d’achat</th><td>${v.prixAchat ? prixDoc(v.prixAchat) : val('')}</td></tr>` : ''}
     </table>
     <h2>Vendeur (ancien propriétaire)</h2>
     <table>
@@ -378,7 +378,7 @@ function rendreDocuments() {
   $('#carteSociete').innerHTML = `<h3>${ic('building-2')} Ma société</h3>
     <div class="societe-resume">${s.nom ? `<b>${esc(s.nom)}</b>${s.forme ? ` – ${esc(s.forme)}` : ''}<br>${esc(adresseComplete(s))}<br>SIRET ${esc(s.siret || '—')}${s.tva ? ` · TVA ${esc(s.tva)}` : ''}` : '<span class="note">Pas encore renseignée.</span>'}</div>
     ${complet ? '' : '<div class="alerte-doc">Renseignez le nom, l’adresse et le SIRET : ils figurent sur tous les documents.</div>'}
-    <button class="btn" id="modifierSociete" style="margin-top:10px">${ic('pencil')} ${s.nom ? 'Modifier' : 'Renseigner'}</button>`;
+    <button class="btn proprio" id="modifierSociete" style="margin-top:10px">${ic('pencil')} ${s.nom ? 'Modifier' : 'Renseigner'}</button>`;
 
   // Choix du véhicule : vendus et réservés d'abord
   const ancien = $('#docVehicule').value;

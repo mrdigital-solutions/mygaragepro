@@ -45,13 +45,16 @@ function section(icone, titre, aide, nb, contenu, rienAFaire, teinte = '') {
   </div>`;
 }
 
+const tousVehicules = () => vehicules;
 function rendreAujourdhui() {
   const auj = aujourdhui();
+  const voirV = COFFRE.droit('vehicules'), voirC = COFFRE.droit('clients');
+  const vehicules = voirV ? tousVehicules() : [];
   const enStock = vehicules.filter((v) => EN_STOCK.includes(v.statut));
   const infosV = (v) => [v.annee, kmFr(v.km), v.energie, v.immat].filter(Boolean).join(' · ');
 
   // 1. Clients à rappeler
-  const rappels = clients.filter(estARappeler).sort((a, b) => (a.rappel || '').localeCompare(b.rappel || ''));
+  const rappels = (voirC ? clients : []).filter(estARappeler).sort((a, b) => (a.rappel || '').localeCompare(b.rappel || ''));
   const MAX_RAPPELS = 5;
   const htmlRappels = `<div class="liste" id="listeJour">${rappels.slice(0, MAX_RAPPELS).map(carteClient).join('')}</div>`
     + (rappels.length > MAX_RAPPELS ? `<button class="btn plus-jour" data-voir="rappel">Voir les ${rappels.length} clients à rappeler</button>` : '');
@@ -131,16 +134,16 @@ function rendreAujourdhui() {
   // En-tête du jour
   const total = rappels.length + vendusIncomplets.length + reserves.length + preparer.length + ct.length + dormants.length + achats.length;
   const dateLongue = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
-  $('#titreJour').innerHTML = `Bonjour <svg class="ic salut" aria-hidden="true"><use href="#i-hand"/></svg> <small>${dateLongue.charAt(0).toUpperCase() + dateLongue.slice(1)} · ${total ? `${total} point${total > 1 ? 's' : ''} à voir aujourd'hui` : 'rien d\'urgent aujourd\'hui'}</small>`;
+  $('#titreJour').innerHTML = `Bonjour ${esc(COFFRE.prenom())} <svg class="ic salut" aria-hidden="true"><use href="#i-hand"/></svg> <small>${dateLongue.charAt(0).toUpperCase() + dateLongue.slice(1)} · ${total ? `${total} point${total > 1 ? 's' : ''} à voir aujourd'hui` : 'rien d\'urgent aujourd\'hui'}</small>`;
 
   $('#jour').innerHTML = [
-    section('bell', 'Clients à rappeler', 'Appelez, puis cliquez sur « Fait » ou « Reporter ».', rappels.length, htmlRappels, 'Aucun rappel prévu aujourd\'hui.', 't-or'),
+    ...(voirC ? [section('bell', 'Clients à rappeler', 'Appelez, puis cliquez sur « Fait » ou « Reporter ».', rappels.length, htmlRappels, 'Aucun rappel prévu aujourd\'hui.', 't-or')] : []),
     ...(vendusIncomplets.length ? [section('triangle-alert', 'Vendus : papiers manquants', 'La voiture est vendue mais des papiers ne sont pas cochés. À régler tout de suite : sans cession déclarée, les amendes de l’acheteur peuvent arriver au garage.', vendusIncomplets.length, `<div class="lignes">${htmlVendusIncomplets}</div>`, '', 't-rouge')] : []),
-    section('handshake', 'Réservations en cours', 'Véhicules réservés : relancer le client pour finaliser la vente.', reserves.length, `<div class="lignes">${htmlReserves}</div>`, 'Aucune réservation en cours.', 't-vert'),
+    ...(voirV ? [section('handshake', 'Réservations en cours', 'Véhicules réservés : relancer le client pour finaliser la vente.', reserves.length, `<div class="lignes">${htmlReserves}</div>`, 'Aucune réservation en cours.', 't-vert'),
     section('wrench', 'À préparer', 'Ce qu\'il reste à faire avant de mettre en vente.', preparer.length, `<div class="lignes">${htmlPreparer}</div>`, 'Aucun véhicule à préparer.', 't-orange'),
     section('clipboard-check', 'Contrôle technique', `Véhicules de plus de 4 ans : le CT doit avoir moins de ${MOIS_VALIDITE_CT} mois le jour de la vente.`, ct.length, `<div class="lignes">${htmlCt}</div>`, 'Tous les contrôles techniques sont en règle.', 't-rouge'),
     section('hourglass', 'Stock qui dort', `En vente depuis plus de ${JOURS_STOCK_DORMANT} jours.`, dormants.length, `<div class="lignes">${htmlDormants}</div>`, 'Aucun véhicule ne traîne en stock.', 't-gris'),
-    section('shopping-cart', 'Achats à conclure', 'Véhicules repérés, pas encore achetés.', achats.length, `<div class="lignes">${htmlAchats}</div>`, 'Aucun achat en attente.', 't-bleu'),
+    section('shopping-cart', 'Achats à conclure', 'Véhicules repérés, pas encore achetés.', achats.length, `<div class="lignes">${htmlAchats}</div>`, 'Aucun achat en attente.', 't-bleu')] : []),
   ].join('');
 }
 

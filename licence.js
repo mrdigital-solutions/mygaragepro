@@ -72,7 +72,7 @@ function majAffichageLicence() {
   const jamais = etatLicence() === 'aucune';
   $('#bandeauLicenceTexte').textContent = jamais
     ? 'MyGarage Pro n’est pas encore activée : abonnez-vous (1 mois gratuit) ou essayez avec des clients fictifs.'
-    : 'Abonnement inactif : consultation seule, aucune modification possible.';
+    : 'Abonnement inactif : consultation seule, aucune modification possible.' + (COFFRE.proprio() ? '' : ' Prévenez le propriétaire du garage.');
   $('#bandeauLicenceBtn').textContent = jamais ? 'Activer ou essayer' : 'Activer ou réactiver';
   $('#mLicenceTexte').textContent = texteLicence();
   $('#licEtat').textContent = texteLicence();
@@ -147,7 +147,7 @@ $('#formLicence').addEventListener('submit', async (e) => {
 /* Bienvenue : juste après l'activation, nom du garage, logo (facultatif) et import du fichier clients. */
 let bvLogo = '';
 function proposerBienvenue() {
-  if (MODE_TEST || etatLicence() !== 'ok' || societe.nom || societe.enseigne || localStorage.getItem('mgp-bienvenue')) return false;
+  if (MODE_TEST || !COFFRE.proprio() || etatLicence() !== 'ok' || societe.nom || societe.enseigne || localStorage.getItem('mgp-bienvenue')) return false;
   $('#bvNom').value = ''; $('#bvLogo').value = ''; bvLogo = ''; $('#bvApercuLogo').innerHTML = '';
   $('#dlgBienvenue').showModal();
   return true;
@@ -192,7 +192,7 @@ document.addEventListener('click', (e) => {
 majAffichageLicence();
 if (!MODE_TEST) {
   const l = lireLicence();
-  if (!l || VIENT_DE_SABONNER) setTimeout(() => {
+  if ((!l || VIENT_DE_SABONNER) && COFFRE.proprio()) setTimeout(() => {
     ouvrirLicence();
     if (VIENT_DE_SABONNER) {
       $('#licMessage').className = 'note lic-ok';
@@ -200,7 +200,7 @@ if (!MODE_TEST) {
       $('#licEmail').focus();
     }
   }, 400);
-  else {
+  else if (l) {
     const due = Date.now() - new Date(l.verifieLe).getTime() > LICENCE.joursReverif * JOUR_MS
       || (l.fin && new Date(l.fin).getTime() < Date.now());
     if (due) verifierLicence(l.email).then(majAffichageLicence).catch(() => {});

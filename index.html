@@ -491,6 +491,12 @@
   .cof-carte .btn.primaire { background: #0f766e; border-color: #0f766e; }
   .cof-lien { display: block; margin: 12px auto 0; background: none; border: 0; color: #0f766e; text-decoration: underline; cursor: pointer; padding: 6px; }
   .cof-msg:empty { display: none; }
+  .cof-carte .cof-droit { align-items: flex-start; font-size: 15px; }
+  .cof-carte .cof-droit small { display: block; margin-top: 2px; }
+  .cof-employe { display: flex; flex-direction: column; gap: 2px; width: 100%; text-align: left; margin-top: 8px; padding: 11px 14px; border: 1px solid var(--bord); border-left: 4px solid #0f766e; border-radius: 10px; background: #fff; color: var(--texte); cursor: pointer; }
+  .cof-employe small { color: var(--gris); }
+  /* Compte employé : réglages réservés au propriétaire, et montants réservés à la Compta */
+  body.employe .proprio, body.sans-argent .argent { display: none !important; }
   @media (max-width: 700px) { #btnPrive:has(+ #btnVerrou:not([hidden])) { display: none; } } /* un seul cadenas sur téléphone */
   .cof-carte .cof-editeur { text-align: center; font-size: 12px; margin-top: 16px; }
 </style>
@@ -505,12 +511,12 @@
     <svg class="ic fa-ic" aria-hidden="true"><use href="#i-credit-card"/></svg>
     <h2 id="finAboTitre">Votre abonnement <span class="marque-titre">MYGARAGE <span>PRO</span></span> a pris fin</h2>
     <p>Vos clients, véhicules et documents sont toujours là, sur cet appareil. Réactivez votre abonnement pour continuer à travailler.</p>
-    <button type="button" class="btn primaire fa-reactiver" id="faReactiver">Réactiver mon abonnement</button>
-    <button type="button" class="btn" id="faSauver"><svg class="ic" aria-hidden="true"><use href="#i-save"/></svg> Sauvegarder mes données</button>
+    <button type="button" class="btn primaire fa-reactiver proprio" id="faReactiver">Réactiver mon abonnement</button>
+    <button type="button" class="btn proprio" id="faSauver"><svg class="ic" aria-hidden="true"><use href="#i-save"/></svg> Sauvegarder mes données</button>
     <button type="button" class="fa-lien" id="faConsulter">Consulter en lecture seule</button>
   </div>
 </div>
-<div class="bandeau-licence" id="bandeauLicence" hidden><svg class="ic" aria-hidden="true"><use href="#i-triangle-alert"/></svg> <span id="bandeauLicenceTexte">Abonnement inactif : consultation seule, aucune modification possible.</span><button id="bandeauLicenceBtn">Activer ou réactiver</button></div>
+<div class="bandeau-licence" id="bandeauLicence" hidden><svg class="ic" aria-hidden="true"><use href="#i-triangle-alert"/></svg> <span id="bandeauLicenceTexte">Abonnement inactif : consultation seule, aucune modification possible.</span><button class="proprio" id="bandeauLicenceBtn">Activer ou réactiver</button></div>
 <header>
   <div class="barre">
     <h1 class="logo" id="logoApp" title="MyGarage Pro">
@@ -591,7 +597,7 @@
             </div></div>
         </div>
       </div>
-      <div class="section-jour t-bleu">
+      <div class="section-jour t-bleu argent">
         <h3><svg class="ic" aria-hidden="true"><use href="#i-book-open"/></svg> Livre de police <span class="nb" id="nbPolice">0</span></h3>
         <p class="aide">Registre des véhicules achetés et revendus, rempli automatiquement à partir du stock.</p>
         <div class="police-outils">
@@ -705,7 +711,7 @@
       </div>
     </div>
     <div class="d-pied">
-      <button type="button" class="btn danger" id="btnSupprimer">Supprimer</button>
+      <button type="button" class="btn danger proprio" id="btnSupprimer">Supprimer</button>
       <span class="espace"></span>
       <button class="btn" value="annuler" formnovalidate>Annuler</button>
       <button class="btn primaire" value="ok">Enregistrer</button>
@@ -718,22 +724,23 @@
   <div class="d-tete"><h2><svg class="ic" aria-hidden="true"><use href="#i-settings"/></svg> Paramètres</h2><button class="btn" data-fermer title="Fermer"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button></div>
   <div class="d-corps menu-liste">
     <p class="menu-groupe">Mon garage</p>
-    <button class="btn" id="mSociete"><svg class="ic" aria-hidden="true"><use href="#i-building-2"/></svg> Ma société<small>Nom, logo, adresse, SIRET et TVA : ce qui figure sur vos factures et documents.</small></button>
-    <button class="btn" id="mSync"><svg class="ic" aria-hidden="true"><use href="#i-repeat-2"/></svg> Synchroniser mes appareils<small id="mSyncTexte"></small></button>
-    <button class="btn" id="mLicence"><svg class="ic" aria-hidden="true"><use href="#i-credit-card"/></svg> Mon abonnement<small id="mLicenceTexte"></small></button>
+    <button class="btn proprio" id="mSociete"><svg class="ic" aria-hidden="true"><use href="#i-building-2"/></svg> Ma société<small>Nom, logo, adresse, SIRET et TVA : ce qui figure sur vos factures et documents.</small></button>
+    <button class="btn proprio" id="mSync"><svg class="ic" aria-hidden="true"><use href="#i-repeat-2"/></svg> Synchroniser mes appareils<small id="mSyncTexte"></small></button>
+    <button class="btn proprio" id="mLicence"><svg class="ic" aria-hidden="true"><use href="#i-credit-card"/></svg> Mon abonnement<small id="mLicenceTexte"></small></button>
+    <button class="btn proprio" id="mEmployes" hidden><svg class="ic" aria-hidden="true"><use href="#i-users"/></svg> Mes employés<small id="mEmployesTexte"></small></button>
     <button class="btn" id="mCoffre" hidden><svg class="ic" aria-hidden="true"><use href="#i-key-round"/></svg> Mot de passe et verrouillage<small id="mCoffreTexte"></small></button>
-    <p class="menu-groupe">Mes données</p>
-    <button class="btn" id="mImporter"><svg class="ic" aria-hidden="true"><use href="#i-import"/></svg> Importer un fichier Excel ou CSV<small>Ajoute les clients de votre fichier actuel (.xlsx ou .csv). Les numéros déjà présents ne sont pas ajoutés en double.</small></button>
-    <button class="btn" id="mExporter"><svg class="ic" aria-hidden="true"><use href="#i-file-spreadsheet"/></svg> Exporter les clients vers Excel<small>Crée un fichier .csv qui s'ouvre dans Excel.</small></button>
-    <button class="btn" id="mExporterV"><svg class="ic" aria-hidden="true"><use href="#i-car"/></svg> Exporter le stock vers Excel<small>Crée un fichier .csv avec tous les véhicules, prix, frais et marges.</small></button>
-    <button class="btn" id="mSauvegarder"><svg class="ic" aria-hidden="true"><use href="#i-save"/></svg> Faire une sauvegarde<small>Télécharge une copie complète, protégée par votre mot de passe. À faire régulièrement.</small></button>
-    <button class="btn" id="mAuto"><svg class="ic" aria-hidden="true"><use href="#i-folder-sync"/></svg> <span id="mAutoTitre">Sauvegarde automatique dans un dossier</span><small id="mAutoTexte">Choisissez un dossier (OneDrive, Google Drive, clé USB…) : l'appli y range une copie chaque jour, toute seule.</small></button>
-    <button class="btn" id="mRestaurer"><svg class="ic" aria-hidden="true"><use href="#i-archive-restore"/></svg> Restaurer une sauvegarde<small>Remplace la liste actuelle par celle d'un fichier de sauvegarde.</small></button>
+    <p class="menu-groupe proprio">Mes données</p>
+    <button class="btn proprio" id="mImporter"><svg class="ic" aria-hidden="true"><use href="#i-import"/></svg> Importer un fichier Excel ou CSV<small>Ajoute les clients de votre fichier actuel (.xlsx ou .csv). Les numéros déjà présents ne sont pas ajoutés en double.</small></button>
+    <button class="btn proprio" id="mExporter"><svg class="ic" aria-hidden="true"><use href="#i-file-spreadsheet"/></svg> Exporter les clients vers Excel<small>Crée un fichier .csv qui s'ouvre dans Excel.</small></button>
+    <button class="btn proprio" id="mExporterV"><svg class="ic" aria-hidden="true"><use href="#i-car"/></svg> Exporter le stock vers Excel<small>Crée un fichier .csv avec tous les véhicules, prix, frais et marges.</small></button>
+    <button class="btn proprio" id="mSauvegarder"><svg class="ic" aria-hidden="true"><use href="#i-save"/></svg> Faire une sauvegarde<small>Télécharge une copie complète, protégée par votre mot de passe. À faire régulièrement.</small></button>
+    <button class="btn proprio" id="mAuto"><svg class="ic" aria-hidden="true"><use href="#i-folder-sync"/></svg> <span id="mAutoTitre">Sauvegarde automatique dans un dossier</span><small id="mAutoTexte">Choisissez un dossier (OneDrive, Google Drive, clé USB…) : l'appli y range une copie chaque jour, toute seule.</small></button>
+    <button class="btn proprio" id="mRestaurer"><svg class="ic" aria-hidden="true"><use href="#i-archive-restore"/></svg> Restaurer une sauvegarde<small>Remplace la liste actuelle par celle d'un fichier de sauvegarde.</small></button>
     <p class="menu-groupe">Autre</p>
-    <button class="btn" id="mTest"><svg class="ic" aria-hidden="true"><use href="#i-flask-conical"/></svg> <span id="mTestTitre">Mode test</span><small id="mTestTexte">Essayer l'appli avec des clients et des prix fictifs, sans toucher aux vrais clients.</small></button>
-    <button class="btn" id="mTestReset" hidden><svg class="ic" aria-hidden="true"><use href="#i-rotate-ccw"/></svg> Recréer les clients de test<small>Efface les modifications faites en mode test et remet la liste de départ.</small></button>
+    <button class="btn proprio" id="mTest"><svg class="ic" aria-hidden="true"><use href="#i-flask-conical"/></svg> <span id="mTestTitre">Mode test</span><small id="mTestTexte">Essayer l'appli avec des clients et des prix fictifs, sans toucher aux vrais clients.</small></button>
+    <button class="btn proprio" id="mTestReset" hidden><svg class="ic" aria-hidden="true"><use href="#i-rotate-ccw"/></svg> Recréer les clients de test<small>Efface les modifications faites en mode test et remet la liste de départ.</small></button>
     <button class="btn" id="mMentions"><svg class="ic" aria-hidden="true"><use href="#i-info"/></svg> À propos et mentions légales<small>Éditeur, confidentialité des données, conditions d’utilisation.</small></button>
-    <p class="note" id="infoStockage"></p>
+    <p class="note proprio" id="infoStockage"></p>
   </div>
 </dialog>
 
@@ -787,13 +794,13 @@
       </fieldset>
 
       <fieldset class="bloc c c-prix">
-        <legend><svg class="ic" aria-hidden="true"><use href="#i-receipt-euro"/></svg> Prix et frais</legend>
+        <legend><svg class="ic" aria-hidden="true"><use href="#i-receipt-euro"/></svg> Prix<span class="argent">&nbsp;et frais</span></legend>
         <div class="grille g3">
-          <label>Prix d'achat (€)<input name="prixAchat" type="number" min="0" step="100" inputmode="numeric"></label>
+          <label class="argent">Prix d'achat (€)<input name="prixAchat" type="number" min="0" step="100" inputmode="numeric"></label>
           <label>Prix de vente affiché (€)<input name="prixVente" type="number" min="0" step="100" inputmode="numeric"></label>
           <span></span>
         </div>
-        <div class="frais-tete">Frais de remise en état
+        <div class="frais-tete argent">Frais de remise en état
           <span class="frais-rapides">
             <button type="button" class="mini" data-frais="Contrôle technique">+ CT</button>
             <button type="button" class="mini" data-frais="Entretien / vidange">+ Entretien</button>
@@ -803,9 +810,9 @@
             <button type="button" class="mini" data-frais="">+ Autre</button>
           </span>
         </div>
-        <div id="listeFrais"></div>
-        <div id="depensesV" class="depenses-v"></div>
-        <div class="bilan" id="bilanV"></div>
+        <div id="listeFrais" class="argent"></div>
+        <div id="depensesV" class="depenses-v argent"></div>
+        <div class="bilan argent" id="bilanV"></div>
       </fieldset>
 
       <fieldset class="bloc c c-vente" id="cadreVente">
@@ -848,7 +855,7 @@
       <div class="bloc c c-bleu" id="blocInteresses"></div>
     </div>
     <div class="d-pied">
-      <button type="button" class="btn danger" id="btnSupprimerV">Supprimer</button>
+      <button type="button" class="btn danger proprio" id="btnSupprimerV">Supprimer</button>
       <span class="espace"></span>
       <button class="btn" value="annuler" formnovalidate>Annuler</button>
       <button class="btn primaire" value="ok">Enregistrer</button>
@@ -950,6 +957,7 @@
     <ul>
       <li>Toutes les données saisies (clients, véhicules, documents, comptabilité) sont enregistrées <b>sur l’appareil</b>, dans le navigateur. Sans synchronisation, elles ne sont envoyées sur aucun serveur.</li>
       <li><b>Synchronisation (facultative)</b> : si vous l’activez (Paramètres → Synchroniser mes appareils), vos données sont aussi hébergées dans l’<b>Union européenne</b> (Cloudflare D1) pour être retrouvées sur vos autres appareils. Elles ne sont accessibles qu’aux appareils connectés avec un code envoyé à l’adresse de l’abonnement. MR Digital Solutions agit alors en sous-traitant (art. 28 RGPD) : elle ne consulte ni n’utilise ces données, et les supprime sur simple demande.</li>
+      <li><b>Employés</b> : les prénoms et les droits des employés sont enregistrés sur l’appareil ; ils ne sont pas envoyés en ligne.</li>
       <li><b>Mot de passe</b> : les données enregistrées sur l’appareil et les sauvegardes sont chiffrées avec un mot de passe choisi par le garage, que MR Digital Solutions ne connaît pas. Pour pouvoir le remplacer en cas d’oubli, une clé de secours et l’adresse de l’abonnement sont gardées sur un serveur dans l’Union européenne ; cette clé ne permet pas, à elle seule, de lire les données de l’appareil.</li>
       <li>Aucun cookie publicitaire, aucun traceur, aucune mesure d’audience.</li>
       <li>Le garage utilisateur reste <b>responsable du traitement</b> des données de ses clients au sens du RGPD (information des clients, durée de conservation, sécurité de l’appareil et des sauvegardes).</li>
@@ -1089,12 +1097,14 @@
 
     <form id="cofOuvrir" hidden>
       <h2>Connexion</h2>
+      <label hidden>Qui êtes-vous ?<select id="cofQui"></select></label>
       <label>E-mail<input type="email" id="cofEmail" required autocomplete="username"></label>
       <label>Mot de passe<input type="password" data-mdp id="cofMdp" required autocomplete="current-password"></label>
       <label class="cof-voir"><input type="checkbox"> Afficher le mot de passe</label>
       <p class="note cof-msg" role="status"></p>
       <button class="btn primaire"><svg class="ic" aria-hidden="true"><use href="#i-key-round"/></svg> Ouvrir</button>
       <button type="button" class="cof-lien" id="cofOublie">Mot de passe oublié ?</button>
+      <button type="button" class="cof-lien" id="cofAutre" hidden>Ce n’est pas moi</button>
     </form>
 
     <form id="cofOubli" hidden>
@@ -1116,7 +1126,7 @@
 
     <form id="cofChanger" hidden>
       <h2>Mot de passe et verrouillage</h2>
-      <label>Verrouiller sans activité après
+      <label class="proprio">Verrouiller sans activité après
         <select id="cofDelai"><option value="5">5 minutes</option><option value="10">10 minutes</option><option value="30">30 minutes</option><option value="60">1 heure</option></select></label>
       <h3>Changer de mot de passe</h3>
       <label>Mot de passe actuel<input type="password" data-mdp id="cofActuel" required autocomplete="current-password"></label>
@@ -1125,7 +1135,7 @@
       <label class="cof-voir"><input type="checkbox"> Afficher le mot de passe</label>
       <p class="note cof-msg" role="status"></p>
       <button class="btn primaire">Changer le mot de passe</button>
-      <p class="note">Les sauvegardes faites avant d’avoir un mot de passe s’ouvrent sans mot de passe. Vous pouvez les supprimer si vous en avez une plus récente.</p>
+      <p class="note proprio">Les sauvegardes faites avant d’avoir un mot de passe s’ouvrent sans mot de passe. Vous pouvez les supprimer si vous en avez une plus récente.</p>
       <button type="button" class="cof-lien" data-cof-fermer>Fermer</button>
     </form>
 
@@ -1138,6 +1148,32 @@
       <button class="btn primaire">Ouvrir la sauvegarde</button>
       <button type="button" class="cof-lien" id="cofFichierOublie">Mot de passe oublié ?</button>
       <button type="button" class="cof-lien" data-cof-fermer>Annuler</button>
+    </form>
+
+    <form id="cofEmployes" hidden>
+      <h2>Mes employés</h2>
+      <p>Chacun entre avec son prénom et son propre mot de passe, et ne voit que ce que vous avez choisi.</p>
+      <div id="cofListeEmployes"></div>
+      <p class="note cof-msg" role="status"></p>
+      <button type="button" class="btn primaire" id="cofAjouterEmploye"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg> Ajouter un employé</button>
+      <button type="button" class="cof-lien" data-cof-fermer>Fermer</button>
+    </form>
+
+    <form id="cofEmploye" hidden>
+      <h2 id="cofEmpTitre"></h2>
+      <label>Prénom<input type="text" id="cofEmpNom" maxlength="30" required autocomplete="off"></label>
+      <h3>Il peut voir et modifier</h3>
+      <label class="cof-voir cof-droit"><input type="checkbox" name="droit" value="clients"> <span>Clients</span></label>
+      <label class="cof-voir cof-droit"><input type="checkbox" name="droit" value="vehicules"> <span>Véhicules</span></label>
+      <label class="cof-voir cof-droit"><input type="checkbox" name="droit" value="documents"> <span>Documents</span></label>
+      <label class="cof-voir cof-droit"><input type="checkbox" name="droit" value="compta"> <span>Compta<small>Sans cette case, il ne voit ni les prix d’achat, ni les frais, ni vos marges, ni le livre de police.</small></span></label>
+      <label><span id="cofEmpMdpTexte"></span><input type="password" data-mdp id="cofEmpMdp" autocomplete="new-password"></label>
+      <label>Le même, une deuxième fois<input type="password" data-mdp id="cofEmpMdp2" autocomplete="new-password"></label>
+      <label class="cof-voir"><input type="checkbox"> Afficher le mot de passe</label>
+      <p class="note cof-msg" role="status"></p>
+      <button class="btn primaire">Enregistrer</button>
+      <button type="button" class="btn danger" id="cofEmpRetirer">Supprimer son accès</button>
+      <button type="button" class="cof-lien" id="cofEmpRetour">Retour</button>
     </form>
 
     <div id="cofInfo" hidden>

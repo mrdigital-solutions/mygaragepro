@@ -117,9 +117,9 @@ function rendreVehicules() {
   const moyenne = jours.length ? Math.round(jours.reduce((a, b) => a + b, 0) / jours.length) : 0;
   $('#chiffresStock').innerHTML = `
     <div class="chiffre"><b>${enStock.length}</b><span>véhicules en stock</span></div>
-    <div class="chiffre"><b>${prixFr(valeurStock)}</b><span>argent immobilisé (achat + frais)</span></div>
+    ${COFFRE.droit('compta') ? `<div class="chiffre"><b>${prixFr(valeurStock)}</b><span>argent immobilisé (achat + frais)</span></div>
     <div class="chiffre"><b class="${margePrevue >= 0 ? 'marge-pos' : 'marge-neg'}">${prixFr(margePrevue)}</b><span>marge prévue sur le stock</span></div>
-    <div class="chiffre"><b>${vendusMois.length} · <span class="${margeMois >= 0 ? 'marge-pos' : 'marge-neg'}">${prixFr(margeMois)}</span></b><span>vendus ce mois · marge</span></div>
+    <div class="chiffre"><b>${vendusMois.length} · <span class="${margeMois >= 0 ? 'marge-pos' : 'marge-neg'}">${prixFr(margeMois)}</span></b><span>vendus ce mois · marge</span></div>` : `<div class="chiffre"><b>${vendusMois.length}</b><span>vendus ce mois</span></div>`}
     <div class="chiffre"><b>${moyenne} j</b><span>durée moyenne en stock</span></div>`;
 
   let liste = vehicules.filter((v) => {
@@ -145,7 +145,7 @@ function rendreVehicules() {
   zone.innerHTML = liste.map((v) => {
     const marge = margeVehicule(v);
     const j = joursEnStock(v);
-    const interesses = acheteursInteresses(v);
+    const interesses = COFFRE.droit('clients') ? acheteursInteresses(v) : [];
     const badges = [`<span class="badge s-${v.statut}">${STATUTS[v.statut]}</span>`];
     if (v.provenance && v.provenance !== 'particulier') badges.push(`<span class="badge b-prov">${PROVENANCES[v.provenance]}</span>`);
     if ((v.provenance === 'ex-taxi' || v.provenance === 'ex-vtc') && v.statut !== 'vendu') {
@@ -275,7 +275,7 @@ function lireFormulaireV() {
 
 function rendreInteresses(v) {
   const bloc = $('#blocInteresses');
-  if (!v || v.statut === 'vendu') { bloc.hidden = true; return; }
+  if (!v || v.statut === 'vendu' || !COFFRE.droit('clients')) { bloc.hidden = true; return; }
   const liste = acheteursInteresses(v);
   bloc.hidden = false;
   bloc.innerHTML = `<h3 style="margin:0 0 6px;font-size:15px">${ic('user-search')} Acheteurs qui peuvent être intéressés (${liste.length})</h3>`
@@ -395,6 +395,10 @@ $('#filtresV').addEventListener('click', (e) => {
 
 /* ---------- Onglets ---------- */
 function changerVue(nouvelle) {
+  // Compte employé : seulement les onglets permis par le propriétaire
+  const permise = (x) => (x === 'aujourdhui' ? COFFRE.droit('clients') || COFFRE.droit('vehicules') : COFFRE.droit(x));
+  $$('.onglet').forEach((o) => { o.hidden = !permise(o.dataset.vue); });
+  if (!permise(nouvelle)) nouvelle = ['clients', 'vehicules', 'documents', 'compta'].find(permise);
   vue = nouvelle;
   $$('.onglet').forEach((o) => o.classList.toggle('actif', o.dataset.vue === vue));
   $('#vueAujourdhui').hidden = vue !== 'aujourdhui';
@@ -402,7 +406,7 @@ function changerVue(nouvelle) {
   $('#vueVehicules').hidden = vue !== 'vehicules';
   $('#vueDocuments').hidden = vue !== 'documents';
   $('#vueCompta').hidden = vue !== 'compta';
-  $('#btnAjouter').hidden = vue === 'documents';
+  $('#btnAjouter').hidden = vue === 'documents' || (vue === 'aujourdhui' && !COFFRE.droit('clients'));
   $('#btnAjouter').innerHTML = ic('plus') + ' ' + (vue === 'vehicules' ? 'Nouveau véhicule' : vue === 'compta' ? 'Nouvelle dépense' : 'Nouveau client');
   $('#recherche').placeholder = vue === 'vehicules' ? 'Rechercher une marque, un modèle, une immatriculation…' : 'Rechercher un nom, un numéro, une voiture…';
   rafraichir();
