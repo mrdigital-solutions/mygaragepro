@@ -21,6 +21,9 @@ function doPost(e) {
   // Code de connexion pour synchroniser un nouvel appareil
   if (d.type === 'code') { envoyerCode(d); return reponse({ ok: true }); }
 
+  // MICI Compagnon : code pour retrouver Premium sur un autre appareil
+  if (d.type === 'mici-code') { envoyerCodeMici(d); return reponse({ ok: true }); }
+
   // Message du formulaire de contact du site MR Digital Solutions
   if (d.type === 'contact') { envoyerContact(d); return reponse({ ok: true }); }
 
@@ -127,6 +130,24 @@ function envoyerCode(d) {
     '<p style="color:#6b7280;font-size:13px;margin:0">Valable 10 minutes. Vous n’avez rien demandé ? Ignorez simplement cet e-mail.</p>' +
     '</div></div>';
   MailApp.sendEmail(d.email, 'Votre code MyGarage Pro : ' + code, texte, { htmlBody: html, name: 'MyGarage Pro', replyTo: CONTACT });
+}
+
+function envoyerCodeMici(d) {
+  const code = String(d.code || '').replace(/\D/g, '').slice(0, 6);
+  const en = d.langue === 'en';
+  const nom = en ? 'IBD Companion' : 'MICI Compagnon';
+  const sujet = (en ? 'Your Premium code: ' : 'Votre code MICI Premium : ') + code;
+  const intro = en ? 'Your code to restore Premium on this device:' : 'Votre code pour retrouver Premium sur cet appareil :';
+  const fin = en ? 'Valid for 10 minutes. Did not ask for it? Just ignore this email.' : 'Valable 10 minutes. Vous n’avez rien demandé ? Ignorez simplement cet e-mail.';
+  const html =
+    '<div style="font-family:Segoe UI,Arial,sans-serif;max-width:480px;margin:auto;color:#12302f;font-size:15px;line-height:1.55">' +
+    '<div style="background:#0f766e;padding:16px 20px;border-radius:14px 14px 0 0;color:#fff;font-weight:800;font-size:20px">' + nom + '</div>' +
+    '<div style="border:1px solid #dde7e6;border-top:0;border-radius:0 0 14px 14px;padding:22px;text-align:center">' +
+    '<p style="margin:0 0 12px">' + intro + '</p>' +
+    '<p style="font-size:34px;font-weight:800;letter-spacing:.3em;margin:8px 0 16px;color:#0f766e">' + code + '</p>' +
+    '<p style="color:#5b7372;font-size:13px;margin:0">' + fin + '</p>' +
+    '<p style="color:#5b7372;font-size:12px;margin:18px 0 0">MR Digital Solutions · ' + CONTACT + '</p></div></div>';
+  MailApp.sendEmail(d.email, sujet, intro + ' ' + code + '\n\n' + fin + '\n\nMR Digital Solutions', { htmlBody: html, name: nom, replyTo: CONTACT });
 }
 
 function envoyerContact(d) {
