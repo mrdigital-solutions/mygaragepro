@@ -14,7 +14,10 @@
    - L'appli continue d'utiliser localStorage : pour les clés protégées, lecture et écriture
      passent par la mémoire, et chaque modification est chiffrée puis rangée aussitôt. */
 const COFFRE = (() => {
-  const SCRIPTS = ['app.js', 'vehicules.js', 'pdf.js', 'documents.js', 'depenses.js', 'compta.js', 'aujourdhui.js', 'licence.js', 'sync.js'];
+  const SCRIPTS = ['app.js', 'vehicules.js', 'pdf.js', 'documents.js', 'depenses.js', 'compta.js', 'aujourdhui.js', 'installer.js', 'licence.js', 'sync.js'];
+
+  // Le navigateur propose l'installation une seule fois, très tôt : on la garde pour installer.js
+  window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); window.mgpInstaller = e; window.dispatchEvent(new Event('mgp-installable')); });
   // mgp-sync contient le jeton qui donne accès aux données en ligne : protégé lui aussi
   const CLES = ['eas-clients-v1', 'eas-vehicules-v1', 'eas-depenses', 'eas-societe', 'eas-compteurs', 'mgp-sync', 'mgp-sync-attente', 'mgp-sync-photo'];
   const MARQUE = 'mgp-coffre', DELAI = 'mgp-verrou-minutes', ESSAIS = 'mgp-essais', DERNIER = 'mgp-dernier';

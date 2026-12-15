@@ -169,6 +169,7 @@ $('#dlgBienvenue').addEventListener('close', () => {
   const v = $('#dlgBienvenue').returnValue;
   if (v === 'importer') $('#fichierImport').click();
   else if (v === 'ok') grandMessage(nom ? `C’est parti, ${nom} !` : 'C’est parti !', 'MyGarage Pro est prêt. Ajoutez vos clients et vos véhicules quand vous voulez.');
+  proposerInstaller();
 });
 $('#bvImporter').addEventListener('click', () => $('#dlgBienvenue').close('importer'));
 
@@ -192,13 +193,18 @@ document.addEventListener('click', (e) => {
 majAffichageLicence();
 if (!MODE_TEST) {
   const l = lireLicence();
-  if ((!l || VIENT_DE_SABONNER) && COFFRE.proprio()) setTimeout(() => {
+  const activer = () => {
     ouvrirLicence();
     if (VIENT_DE_SABONNER) {
       $('#licMessage').className = 'note lic-ok';
       $('#licMessage').textContent = 'Merci pour votre inscription ! Dernière étape : saisissez l’adresse e-mail utilisée pour le paiement, puis « Activer ».';
       $('#licEmail').focus();
     }
+  };
+  // iPhone : l'appli installée démarre vierge, on propose donc de l'installer avant de l'activer
+  if ((!l || VIENT_DE_SABONNER) && COFFRE.proprio()) setTimeout(() => {
+    if (VIENT_DE_SABONNER && !COFFRE.actif() && surIphone && !installee()) ouvrirInstaller({ avant: true, suite: activer });
+    else activer();
   }, 400);
   else if (l) {
     const due = Date.now() - new Date(l.verifieLe).getTime() > LICENCE.joursReverif * JOUR_MS

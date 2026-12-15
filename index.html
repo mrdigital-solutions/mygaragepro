@@ -467,6 +467,13 @@
   /* Mot de passe : tant que l'appli est verrouillée, rien d'autre n'est visible (ni imprimable) */
   html.verrouille body > :not(#dlgCoffre), html.verrouille body > :not(#dlgCoffre) * { visibility: hidden !important; }
   html.verrouille body { background: #0f1b2d; overflow: hidden; }
+  #dlgInstaller { width: min(420px, 94vw); }
+  #dlgInstaller .cof-carte { text-align: center; }
+  .inst-icone img { border-radius: 20px; box-shadow: 0 10px 26px rgba(15,27,45,.28); margin: 4px 0 12px; }
+  .inst-etapes { text-align: left; margin: 14px 0; padding: 0; list-style: none; counter-reset: i; }
+  .inst-etapes li { counter-increment: i; position: relative; padding: 10px 0 10px 44px; line-height: 1.45; }
+  .inst-etapes li::before { content: counter(i); position: absolute; left: 0; top: 8px; width: 30px; height: 30px; border-radius: 50%; background: #0f766e; color: #fff; font-weight: 700; display: grid; place-items: center; }
+  .inst-etapes small { display: block; color: var(--gris); }
   #dlgCoffre { width: min(440px, 94vw); }
   #dlgCoffre.plein { width: 100vw; height: 100dvh; max-width: none; max-height: none; border-radius: 0; background: linear-gradient(135deg, #0f1b2d 0%, #16294a 100%); }
   #dlgCoffre.plein[open] { display: flex; overflow: auto; }
@@ -743,6 +750,7 @@
     <p class="menu-groupe">Autre</p>
     <button class="btn proprio" id="mTest"><svg class="ic" aria-hidden="true"><use href="#i-flask-conical"/></svg> <span id="mTestTitre">Mode test</span><small id="mTestTexte">Essayer l'appli avec des clients et des prix fictifs, sans toucher aux vrais clients.</small></button>
     <button class="btn proprio" id="mTestReset" hidden><svg class="ic" aria-hidden="true"><use href="#i-rotate-ccw"/></svg> Recréer les clients de test<small>Efface les modifications faites en mode test et remet la liste de départ.</small></button>
+    <button class="btn" id="mInstaller" hidden><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg> Installer l’appli<small>Son icône sur votre ordinateur ou votre téléphone, comme une vraie application.</small></button>
     <button class="btn" id="mMentions"><svg class="ic" aria-hidden="true"><use href="#i-info"/></svg> À propos et mentions légales<small>Éditeur, confidentialité des données, conditions d’utilisation.</small></button>
     <p class="note proprio" id="infoStockage"></p>
   </div>
@@ -1081,6 +1089,23 @@
 <input type="file" id="fichierImport" accept=".xlsx,.csv,.txt" hidden>
 <input type="file" id="fichierRestaurer" accept=".json" hidden>
 <div class="toast" id="toast"></div>
+
+<!-- Installation (installer.js) -->
+<dialog id="dlgInstaller" aria-labelledby="instTitre">
+  <div class="cof-carte">
+    <div class="inst-icone"><img src="icon-192.png" alt="" width="84" height="84"></div>
+    <h2 id="instTitre">Installez MyGarage Pro</h2>
+    <p id="instTexte"></p>
+    <ol class="inst-etapes" id="instEtapes" hidden>
+      <li>Touchez <b>Partager</b> <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v13M16 6l-4-4-4 4M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/></svg> dans votre navigateur. <small>Vous ne le voyez pas ? Touchez d’abord les trois points •••</small></li>
+      <li>Choisissez <b>Sur l’écran d’accueil</b>, puis <b>Ajouter</b>.</li>
+      <li id="instFin"></li>
+    </ol>
+    <p class="note" id="instNote" hidden>L’appli installée démarre vierge. Pour y retrouver vos clients et véhicules, activez d’abord « Synchroniser mes appareils » dans Paramètres.</p>
+    <button type="button" class="btn primaire" id="instBouton"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg> Installer</button>
+    <button type="button" class="cof-lien" id="instPlusTard" data-fermer>Plus tard</button>
+  </div>
+</dialog>
 
 <!-- Mot de passe (coffre.js) -->
 <dialog id="dlgCoffre" aria-label="Mot de passe MyGarage Pro">
