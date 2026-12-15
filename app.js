@@ -733,6 +733,7 @@ $('#mTestReset').addEventListener('click', () => {
   localStorage.setItem('eas-clients-test-version', VERSION_TEST);
   vehicules = vehiculesTest();
   localStorage.removeItem('eas-compteurs-test');
+  localStorage.removeItem('mgp-test-employes');
   depenses = depensesTest();
   localStorage.setItem(CLE_DEPENSES, JSON.stringify(depenses));
   enregistrerVehicules();

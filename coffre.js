@@ -231,7 +231,7 @@ const COFFRE = (() => {
     const n = { ...coffre, employes: coffre.employes.filter((e) => e.id !== id) };
     await ranger({ coffre: n }); coffre = n;
   }
-  const droitsDe = async (e) => JSON.parse(await dechiffrerTexte(cles.p, e.parDroits, 'droits-' + e.id));
+  const droitsDe = async (e) => (modeTest ? e.droits : JSON.parse(await dechiffrerTexte(cles.p, e.parDroits, 'droits-' + e.id)));
 
   /* ---------- Serveur : clé de secours ---------- */
   async function serveur(chemin, corps) {
@@ -475,8 +475,9 @@ const COFFRE = (() => {
   /* ---------- Menu ---------- */
   function majMenu() {
     el('btnVerrou').hidden = el('mCoffre').hidden = !cles;
-    el('mEmployes').hidden = !cles?.p;
-    el('mEmployesTexte').textContent = coffre?.employes?.length ? coffre.employes.map((e) => e.nom).join(', ') : 'Donnez un accès à un employé, sans lui montrer la compta.';
+    const l = listeEmployes();
+    el('mEmployes').hidden = !cles?.p && !modeTest;
+    el('mEmployesTexte').textContent = modeTest ? 'Exemple : voyez l’appli comme la voit un employé.' : l.length ? l.map((e) => e.nom).join(', ') : 'Donnez un accès à un employé, sans lui montrer la compta.';
     const m = minutes();
     el('mCoffreTexte').textContent = `Verrouillage après ${m === 60 ? '1 heure' : m + ' minutes'} sans activité.` + (coffre?.aDeposer ? ' Attention : récupération par e-mail pas encore activée (connexion Internet et abonnement actif nécessaires).' : '');
   }
@@ -488,20 +489,64 @@ const COFFRE = (() => {
     montrer('cofChanger', { fermable: true, focus: proprio() ? '#cofDelai' : '#cofActuel' });
   });
 
+  /* Mode test : employés d'exemple, sans mot de passe. « Voir comme Karim » recharge l'appli avec ses droits ;
+     le choix ne dure que le temps de la fenêtre (sessionStorage). */
+  const TEST_EMPLOYES = 'mgp-test-employes', TEST_VUE = 'mgp-test-vue';
+  function employesTest() {
+    try { const l = JSON.parse(ls.lire(TEST_EMPLOYES)); if (Array.isArray(l)) return l; } catch { /* exemples de départ */ }
+    return [{ id: 'karim', nom: 'Karim', droits: ['clients', 'vehicules', 'documents'] }, { id: 'nadia', nom: 'Nadia', droits: ['vehicules', 'documents', 'compta'] }];
+  }
+  const ecrireEmployesTest = (l) => ls.ecrire(TEST_EMPLOYES, JSON.stringify(l));
+  function voirComme(id) {
+    if (id) sessionStorage.setItem(TEST_VUE, id); else sessionStorage.removeItem(TEST_VUE);
+    location.reload();
+  }
+  function preparerTest() {
+    const e = employesTest().find((x) => x.id === sessionStorage.getItem(TEST_VUE));
+    if (!e) return;
+    moi = { id: e.id, nom: e.nom, droits: e.droits };
+    document.body.classList.add('employe', 'vue-employe');
+    el('bandeauTestTexte').textContent = `MODE TEST : vous voyez l’appli comme ${e.nom}.`;
+    el('retourProprio').hidden = false; el('quitterTest').hidden = true;
+    el('retourProprio').addEventListener('click', () => voirComme(null));
+    if (droit('compta')) return;
+    document.body.classList.add('sans-argent');
+    // Comme dans un vrai compte, les montants réservés ne sont pas donnés à l'appli
+    const VT = 'eas-vehicules-test', DT = 'eas-depenses-test';
+    Storage.prototype.getItem = function (k) {
+      const t = lireLS.call(this, k);
+      if (this !== localStorage || t === null) return t;
+      return k === VT ? separer(t).commun : k === DT ? '[]' : t;
+    };
+    Storage.prototype.setItem = function (k, v) {
+      if (this === localStorage && k === DT) return;
+      if (this === localStorage && k === VT) v = reunir(v, separer(lireLS.call(this, k) ?? '[]').argent);
+      ecrireLS.call(this, k, v);
+    };
+  }
+
   /* Page « Mes employés » (propriétaire) */
+  const listeEmployes = () => (modeTest ? employesTest() : coffre?.employes || []);
   const DROITS = { clients: 'Clients', vehicules: 'Véhicules', documents: 'Documents', compta: 'Compta' };
   let employeOuvert = null;
   async function montrerEmployes(message) {
-    if (!cles?.p) return;
-    const cartes = await Promise.all(coffre.employes.map(async (e) => {
+    if (!modeTest && !cles?.p) return;
+    const cartes = await Promise.all(listeEmployes().map(async (e) => {
       const b = document.createElement('button'), n = document.createElement('b'), d = document.createElement('small');
       b.type = 'button'; b.className = 'cof-employe';
       n.textContent = e.nom; d.textContent = (await droitsDe(e)).map((x) => DROITS[x]).join(', ');
       b.append(n, d); b.addEventListener('click', () => ouvrirEmploye(e));
-      return b;
+      if (!modeTest) return b;
+      const groupe = document.createElement('div'), voir = document.createElement('button');
+      voir.type = 'button'; voir.className = 'btn cof-voir-comme'; voir.textContent = `Voir comme ${e.nom}`;
+      voir.addEventListener('click', () => voirComme(e.id));
+      groupe.append(b, voir);
+      return groupe;
     }));
     montrer('cofEmployes', { fermable: true, focus: '#cofAjouterEmploye' });
     el('cofListeEmployes').replaceChildren(...cartes);
+    el('cofEmployesAide').textContent = modeTest ? 'Exemples du mode test. Cliquez sur « Voir comme Karim » pour voir ce que voit un employé. Avec vos vrais clients, chacun a son propre mot de passe.'
+      : 'Chacun entre avec son prénom et son propre mot de passe, et ne voit que ce que vous avez choisi.';
     if (message) dire('cofEmployes', message, true);
   }
   async function ouvrirEmploye(e) {
@@ -513,22 +558,28 @@ const COFFRE = (() => {
     el('cofEmploye').querySelectorAll('[name=droit]').forEach((c) => { c.checked = d.includes(c.value); });
     el('cofEmpMdpTexte').textContent = e ? 'Nouveau mot de passe (laissez vide pour garder le sien)' : 'Son mot de passe (8 caractères minimum)';
     el('cofEmpRetirer').hidden = !e;
+    el('cofEmpBlocMdp').hidden = modeTest; // pas de mot de passe en mode test
   }
   surEnvoi('cofEmploye', async () => {
     const nom = el('cofEmpNom').value.trim(), mdp = el('cofEmpMdp').value;
     const droits = [...el('cofEmploye').querySelectorAll('[name=droit]:checked')].map((c) => c.value);
     if (!nom) return dire('cofEmploye', 'Indiquez son prénom.');
-    if (coffre.employes.some((e) => e.id !== employeOuvert && e.nom.toLowerCase() === nom.toLowerCase())) return dire('cofEmploye', 'Ce prénom existe déjà : ajoutez une initiale.');
+    if (listeEmployes().some((e) => e.id !== employeOuvert && e.nom.toLowerCase() === nom.toLowerCase())) return dire('cofEmploye', 'Ce prénom existe déjà : ajoutez une initiale.');
     if (!droits.length) return dire('cofEmploye', 'Cochez au moins une case.');
-    if ((mdp || !employeOuvert) && !nouveauValide('cofEmploye', mdp, el('cofEmpMdp2').value)) return;
-    await enregistrerEmploye(employeOuvert, nom, droits, mdp);
+    if (modeTest) {
+      const l = employesTest(), e = { id: employeOuvert || 'e' + Date.now().toString(36), nom, droits };
+      ecrireEmployesTest(employeOuvert ? l.map((x) => (x.id === e.id ? e : x)) : [...l, e]);
+    } else {
+      if ((mdp || !employeOuvert) && !nouveauValide('cofEmploye', mdp, el('cofEmpMdp2').value)) return;
+      await enregistrerEmploye(employeOuvert, nom, droits, mdp);
+    }
     majMenu();
     await montrerEmployes(`C’est enregistré pour ${nom}.`);
   });
   el('cofEmpRetirer').addEventListener('click', async () => {
-    const e = coffre.employes.find((x) => x.id === employeOuvert);
+    const e = listeEmployes().find((x) => x.id === employeOuvert);
     if (!e || !confirm(`Supprimer l’accès de ${e.nom} ?\nLes clients et véhicules qu’il a saisis restent.`)) return;
-    await retirerEmploye(e.id);
+    if (modeTest) ecrireEmployesTest(employesTest().filter((x) => x.id !== e.id)); else await retirerEmploye(e.id);
     majMenu();
     await montrerEmployes(`L’accès de ${e.nom} est supprimé.`);
   });
@@ -566,7 +617,8 @@ const COFFRE = (() => {
 
   async function demarrer() {
     const libre = async () => { await chargerAppli(); cacher(); majMenu(); };
-    if (modeTest) return libre();
+    if (modeTest) { preparerTest(); return libre(); }
+    sessionStorage.removeItem(TEST_VUE);
 
     let email = '';
     try { email = JSON.parse(ls.lire('mgp-licence'))?.email || ''; } catch { /* pas d'abonnement */ }
