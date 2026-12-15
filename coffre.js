@@ -443,7 +443,7 @@ const COFFRE = (() => {
       window.addEventListener('online', deposerSecours);
       if (nouveau && avaitDonnees) {
         await sauvegarderMaintenant();
-        info('Vos données sont protégées', 'Une sauvegarde protégée vient d’être téléchargée. Vos anciens fichiers de sauvegarde, eux, se lisent toujours sans mot de passe : rangez-les en lieu sûr ou supprimez-les.', 'J’ai compris', cacher, true);
+        info('C’est fait !', 'Maintenant, personne ne peut ouvrir votre appli sans votre mot de passe. Il vous sera demandé à chaque ouverture.', 'OK', cacher, true);
       } else if (nouveau) grandMessage('Mot de passe enregistré', 'Il sera demandé à chaque ouverture de MyGarage Pro.');
       else if (change) grandMessage('Nouveau mot de passe enregistré', 'Utilisez-le à la prochaine ouverture.');
     };
