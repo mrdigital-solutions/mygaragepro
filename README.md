@@ -2,12 +2,12 @@
 
 La gestion complète du garage de véhicules d'occasion : clients à rappeler, stock et marges, documents et Cerfa préremplis, livre de police, notes de frais et dossier pour le comptable.
 
-**Ouvrir l'application :** https://mrdigital-solutions.github.io/mygaragepro/
+**Ouvrir l'application :** https://appli.mrdigitalsolutions.fr/
 (sur ordinateur ou téléphone, puis « Installer » depuis le navigateur).
 
 ## Vos données
 
-Clients, véhicules et chiffres restent sur votre appareil (stockage du navigateur). Ils ne sont envoyés nulle part.
+Clients, véhicules et chiffres restent sur votre appareil (stockage du navigateur). Sans synchronisation, ils ne sont envoyés sur aucun serveur.
 Seule l'adresse e-mail d'abonnement est envoyée, pour vérifier que l'abonnement est actif.
 Pensez aux sauvegardes depuis le menu **Fichier**.
 
@@ -19,5 +19,5 @@ Pour activer : menu **Paramètres → Mon abonnement**, puis l'adresse e-mail ut
 
 ## Éditeur
 
-MR Digital Solutions · SIREN 834 059 453 · mrdigitalsolutions.pro@gmail.com
+MR Digital Solutions · SIREN 834 059 453 · contact@mrdigitalsolutions.fr
 © 2026 MR Digital Solutions – tous droits réservés. Icônes : Lucide (licence ISC).

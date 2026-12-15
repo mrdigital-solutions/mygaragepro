@@ -6,7 +6,7 @@
  * Le mot de passe partagé se règle dans Paramètres du projet > Propriétés du script : SECRET.
  * Le vérificateur Cloudflare appelle ce script ; personne d'autre ne connaît le mot de passe.
  */
-const APPLI = 'https://mrdigital-solutions.github.io/mygaragepro/';
+const APPLI = 'https://appli.mrdigitalsolutions.fr/';
 const CONTACT = 'contact@mrdigitalsolutions.fr';
 const WHATSAPP = '06 68 13 97 51';
 
