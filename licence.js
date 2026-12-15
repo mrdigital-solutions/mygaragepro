@@ -130,6 +130,7 @@ $('#formLicence').addEventListener('submit', async (e) => {
       if (MODE_TEST) setTimeout(() => { $('#dlgLicence').close(); changerModeTest(false); }, 1800);
       else { // directement la Bienvenue (ou un simple message si le garage est déjà renseigné)
         $('#dlgLicence').close();
+        if (!COFFRE.actif()) return void location.reload(); // d'abord choisir le mot de passe, puis la Bienvenue
         if (!proposerBienvenue()) grandMessage('Abonnement activé', texteLicence(true));
       }
     } else {
@@ -173,7 +174,7 @@ $('#bvImporter').addEventListener('click', () => $('#dlgBienvenue').close('impor
 
 /* Consultation seule : on bloque l'enregistrement des formulaires et les ajouts. */
 document.addEventListener('submit', (e) => {
-  if (!lectureSeule() || e.target.id === 'formLicence') return;
+  if (!lectureSeule() || e.target.id === 'formLicence' || e.target.closest('#dlgCoffre')) return;
   const sub = e.submitter;
   if (sub && sub.value === 'annuler') return;
   e.preventDefault(); e.stopImmediatePropagation();

@@ -3,7 +3,8 @@
    (Cloudflare D1, UE). Connexion par code à 6 chiffres envoyé à l'e-mail de l'abonnement.
    Règle en cas de modification simultanée : la dernière fiche envoyée l'emporte (fiche par fiche). */
 const SYNC = {
-  url: 'https://mygaragepro-verif.mrdigitalsolutions.workers.dev/sync',
+  // Comme dans licence.js : sur le PC, serveur d'essai (verificateur/essai.mjs), jamais les vraies données
+  url: (['localhost', '127.0.0.1'].includes(location.hostname) ? 'http://localhost:8831' : 'https://mygaragepro-verif.mrdigitalsolutions.workers.dev') + '/sync',
   cleEtat: 'mgp-sync',            // { email, jeton, seq, derniere }
   cleAttente: 'mgp-sync-attente', // modifications pas encore envoyées
   clePhoto: 'mgp-sync-photo',     // empreinte de chaque fiche telle que le serveur la connaît

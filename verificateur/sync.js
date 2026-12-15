@@ -8,12 +8,12 @@ const TAILLE_MAX = 1_800_000;      // octets par fiche (limite D1 : 2 Mo)
 const PAR_PAGE = 300;
 const REVERIF = 6 * 3600 * 1000;   // abonnement revérifié auprès de Stripe toutes les 6 h
 
-const json = (d, status = 200) => new Response(JSON.stringify(d), { status, headers: ENTETES });
+export const json = (d, status = 200) => new Response(JSON.stringify(d), { status, headers: ENTETES });
 const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
-const empreinte = async (t) => hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)));
-const normEmail = (e) => String(e || '').trim().toLowerCase();
+export const empreinte = async (t) => hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)));
+export const normEmail = (e) => String(e || '').trim().toLowerCase();
 
-async function abonnementOk(env, email, forcer) {
+export async function abonnementOk(env, email, forcer) {
   const now = Date.now();
   if (!forcer) {
     const r = await env.DB.prepare('SELECT ok, verifie FROM abonnes WHERE email = ?').bind(email).first();

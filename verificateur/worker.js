@@ -6,6 +6,7 @@
 import { verifierAbonnement, ENTETES } from './verifier.js';
 import { signatureValide, traiterEvenement } from './bienvenue.js';
 import { routeSync } from './sync.js';
+import { routeCoffre } from './coffre.js';
 import { routeContact } from './contact.js';
 
 export default {
@@ -13,6 +14,9 @@ export default {
     const chemin = new URL(req.url).pathname;
     // Synchronisation entre appareils
     if (chemin === '/sync' || chemin.startsWith('/sync/')) return routeSync(req, env, chemin);
+
+    // Mot de passe oublié : clé de secours de l'appareil
+    if (chemin.startsWith('/coffre/')) return routeCoffre(req, env, chemin);
 
     // Formulaire de contact du site MR Digital Solutions
     if (chemin === '/contact') return routeContact(req, env);

@@ -355,8 +355,8 @@ const contenuSauvegarde = () => JSON.stringify({ application: 'elite-autos-clien
 const nomSauvegarde = () => `${MODE_TEST ? 'TEST-' : ''}sauvegarde-garage-${aujourdhui()}.json`;
 const noterSauvegarde = () => localStorage.setItem(CLE + '-derniere-sauvegarde', new Date().toISOString());
 
-function sauvegarderMaintenant() {
-  telecharger(nomSauvegarde(), contenuSauvegarde(), 'application/json');
+async function sauvegarderMaintenant() {
+  telecharger(nomSauvegarde(), await COFFRE.protegerSauvegarde(contenuSauvegarde()), 'application/json'); // chiffrée avec le mot de passe
   noterSauvegarde();
   majBandeauSauvegarde();
   toast('Sauvegarde téléchargée (dossier Téléchargements)');
@@ -382,7 +382,7 @@ async function ecrireAuto(forcer = false) {
   if (!forcer && sansDate === dernierEcrit) return;
   try {
     const f = await dossierAuto.getFileHandle(nomSauvegarde(), { create: true });
-    const w = await f.createWritable(); await w.write(contenu); await w.close();
+    const w = await f.createWritable(); await w.write(await COFFRE.protegerSauvegarde(contenu)); await w.close();
     dernierEcrit = sansDate; noterSauvegarde(); majBandeauSauvegarde();
   } catch (e) { autoActive = false; majBandeauSauvegarde(); }
 }
@@ -413,8 +413,8 @@ function majBandeauSauvegarde() {
   $('#mAutoTitre').textContent = autoActive ? `Sauvegarde automatique : active (« ${dossierAuto.name} »)` : 'Sauvegarde automatique dans un dossier';
   if (autoActive) $('#mAutoTexte').textContent = 'Une copie par jour est rangée dans ce dossier. Cliquez pour choisir un autre dossier.';
 }
-// Attendre que tous les scripts (dont vehicules.js) soient chargés.
-window.addEventListener('DOMContentLoaded', async () => {
+// Attendre que tous les scripts (dont vehicules.js) soient chargés par coffre.js.
+window.addEventListener('mgp-pret', async () => {
   if (AUTO_DISPO) {
     try {
       dossierAuto = (await memoAuto()) || null;
@@ -431,7 +431,8 @@ $('#fichierRestaurer').addEventListener('change', async (e) => {
   const f = e.target.files[0]; e.target.value = '';
   if (!f) return;
   try {
-    const d = JSON.parse(await f.text());
+    const d = await COFFRE.ouvrirSauvegarde(JSON.parse(await f.text()));
+    if (!d) return; // mot de passe non donné
     if (!Array.isArray(d.clients)) throw new Error();
     const nbV = Array.isArray(d.vehicules) ? d.vehicules.length : 0;
     if (!confirm(`Remplacer les ${clients.length} clients et ${vehicules.length} véhicules actuels par les ${d.clients.length} clients et ${nbV} véhicules de la sauvegarde du ${dateFr(d.date)} ?`)) return;

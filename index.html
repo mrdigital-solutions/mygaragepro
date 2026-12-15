@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="fr" class="verrouille">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -464,6 +464,35 @@
   .bienvenue fieldset p { margin: 4px 0 8px; }
   #bvImporter { width: 100%; justify-content: center; }
   body.lecture-seule #btnAjouter { opacity: .45; }
+  /* Mot de passe : tant que l'appli est verrouillée, rien d'autre n'est visible (ni imprimable) */
+  html.verrouille body > :not(#dlgCoffre), html.verrouille body > :not(#dlgCoffre) * { visibility: hidden !important; }
+  html.verrouille body { background: #0f1b2d; overflow: hidden; }
+  #dlgCoffre { width: min(440px, 94vw); }
+  #dlgCoffre.plein { width: 100vw; height: 100dvh; max-width: none; max-height: none; border-radius: 0; background: linear-gradient(135deg, #0f1b2d 0%, #16294a 100%); }
+  #dlgCoffre.plein[open] { display: flex; overflow: auto; }
+  .cof-carte { background: #fff; padding: 26px 26px 18px; width: 100%; }
+  #dlgCoffre.plein .cof-carte { margin: auto; width: min(420px, 92vw); border-radius: 18px; border-top: 4px solid #2dd4bf; box-shadow: 0 20px 60px rgba(0,0,0,.4); }
+  .cof-marque { display: flex; align-items: center; gap: 12px; margin: 0 0 18px !important; }
+  .cof-marque img { border-radius: 10px; }
+  .cof-marque span { font-weight: 800; font-size: 19px; letter-spacing: .04em; color: #0f1b2d; line-height: 1.1; }
+  .cof-marque b { color: #0f766e; }
+  .cof-marque small { display: block; font-size: 10px; letter-spacing: .18em; color: #0f766e; font-weight: 600; margin-top: 4px; }
+  .cof-carte h2 { margin: 0 0 8px; font-size: 21px; }
+  .cof-carte h3 { margin: 20px 0 0; font-size: 16px; }
+  .cof-carte p { margin: 8px 0; line-height: 1.45; }
+  .cof-carte label { display: block; margin-top: 12px; font-size: 14px; font-weight: 600; }
+  .cof-carte label small { font-weight: 400; color: var(--gris); }
+  .cof-carte label input:not([type=checkbox]), .cof-carte select { display: block; width: 100%; margin-top: 4px; padding: 11px 12px; font-size: 16px; border: 1px solid var(--bord); border-radius: 10px; background: #fff; color: var(--texte); }
+  .cof-carte input[readonly] { background: #f1f3f4 !important; color: var(--gris) !important; }
+  .cof-carte label input:focus, .cof-carte select:focus { outline: 2px solid #0f766e; outline-offset: 1px; }
+  .cof-carte .cof-voir { font-weight: 400; display: flex; flex-direction: row; justify-content: flex-start; gap: 8px; align-items: center; }
+  .cof-carte .cof-voir input { width: 18px; height: 18px; margin: 0; accent-color: #0f766e; }
+  .cof-carte .btn { width: 100%; justify-content: center; margin-top: 12px; padding: 12px; }
+  .cof-carte .btn.primaire { background: #0f766e; border-color: #0f766e; }
+  .cof-lien { display: block; margin: 12px auto 0; background: none; border: 0; color: #0f766e; text-decoration: underline; cursor: pointer; padding: 6px; }
+  .cof-msg:empty { display: none; }
+  @media (max-width: 700px) { #btnPrive:has(+ #btnVerrou:not([hidden])) { display: none; } } /* un seul cadenas sur téléphone */
+  .cof-carte .cof-editeur { text-align: center; font-size: 12px; margin-top: 16px; }
 </style>
 </head>
 <body>
@@ -491,6 +520,7 @@
     </h1>
     <input id="recherche" type="search" placeholder="Rechercher un nom, un numéro, une voiture…" autocomplete="off">
     <button class="prive" id="btnPrive" title="Où sont enregistrées les données ?"><svg class="ic" aria-hidden="true"><use href="#i-lock"/></svg> <span>Données privées<small>enregistrées sur cet appareil</small></span></button>
+    <button class="btn discret" id="btnVerrou" title="Verrouiller l’appli" aria-label="Verrouiller l’appli" hidden><svg class="ic" aria-hidden="true"><use href="#i-lock"/></svg></button>
     <button class="btn discret" id="btnMenu" title="Paramètres : ma société, abonnement, import, sauvegardes"><svg class="ic" aria-hidden="true"><use href="#i-settings"/></svg> <span id="btnMenuTexte">Paramètres</span></button>
   </div>
 </header>
@@ -691,11 +721,12 @@
     <button class="btn" id="mSociete"><svg class="ic" aria-hidden="true"><use href="#i-building-2"/></svg> Ma société<small>Nom, logo, adresse, SIRET et TVA : ce qui figure sur vos factures et documents.</small></button>
     <button class="btn" id="mSync"><svg class="ic" aria-hidden="true"><use href="#i-repeat-2"/></svg> Synchroniser mes appareils<small id="mSyncTexte"></small></button>
     <button class="btn" id="mLicence"><svg class="ic" aria-hidden="true"><use href="#i-credit-card"/></svg> Mon abonnement<small id="mLicenceTexte"></small></button>
+    <button class="btn" id="mCoffre" hidden><svg class="ic" aria-hidden="true"><use href="#i-key-round"/></svg> Mot de passe et verrouillage<small id="mCoffreTexte"></small></button>
     <p class="menu-groupe">Mes données</p>
     <button class="btn" id="mImporter"><svg class="ic" aria-hidden="true"><use href="#i-import"/></svg> Importer un fichier Excel ou CSV<small>Ajoute les clients de votre fichier actuel (.xlsx ou .csv). Les numéros déjà présents ne sont pas ajoutés en double.</small></button>
     <button class="btn" id="mExporter"><svg class="ic" aria-hidden="true"><use href="#i-file-spreadsheet"/></svg> Exporter les clients vers Excel<small>Crée un fichier .csv qui s'ouvre dans Excel.</small></button>
     <button class="btn" id="mExporterV"><svg class="ic" aria-hidden="true"><use href="#i-car"/></svg> Exporter le stock vers Excel<small>Crée un fichier .csv avec tous les véhicules, prix, frais et marges.</small></button>
-    <button class="btn" id="mSauvegarder"><svg class="ic" aria-hidden="true"><use href="#i-save"/></svg> Faire une sauvegarde<small>Télécharge une copie complète (clients, véhicules et historique). À faire régulièrement.</small></button>
+    <button class="btn" id="mSauvegarder"><svg class="ic" aria-hidden="true"><use href="#i-save"/></svg> Faire une sauvegarde<small>Télécharge une copie complète, protégée par votre mot de passe. À faire régulièrement.</small></button>
     <button class="btn" id="mAuto"><svg class="ic" aria-hidden="true"><use href="#i-folder-sync"/></svg> <span id="mAutoTitre">Sauvegarde automatique dans un dossier</span><small id="mAutoTexte">Choisissez un dossier (OneDrive, Google Drive, clé USB…) : l'appli y range une copie chaque jour, toute seule.</small></button>
     <button class="btn" id="mRestaurer"><svg class="ic" aria-hidden="true"><use href="#i-archive-restore"/></svg> Restaurer une sauvegarde<small>Remplace la liste actuelle par celle d'un fichier de sauvegarde.</small></button>
     <p class="menu-groupe">Autre</p>
@@ -919,9 +950,10 @@
     <ul>
       <li>Toutes les données saisies (clients, véhicules, documents, comptabilité) sont enregistrées <b>sur l’appareil</b>, dans le navigateur. Sans synchronisation, elles ne sont envoyées sur aucun serveur.</li>
       <li><b>Synchronisation (facultative)</b> : si vous l’activez (Paramètres → Synchroniser mes appareils), vos données sont aussi hébergées dans l’<b>Union européenne</b> (Cloudflare D1) pour être retrouvées sur vos autres appareils. Elles ne sont accessibles qu’aux appareils connectés avec un code envoyé à l’adresse de l’abonnement. MR Digital Solutions agit alors en sous-traitant (art. 28 RGPD) : elle ne consulte ni n’utilise ces données, et les supprime sur simple demande.</li>
+      <li><b>Mot de passe</b> : les données enregistrées sur l’appareil et les sauvegardes sont chiffrées avec un mot de passe choisi par le garage, que MR Digital Solutions ne connaît pas. Pour pouvoir le remplacer en cas d’oubli, une clé de secours et l’adresse de l’abonnement sont gardées sur un serveur dans l’Union européenne ; cette clé ne permet pas, à elle seule, de lire les données de l’appareil.</li>
       <li>Aucun cookie publicitaire, aucun traceur, aucune mesure d’audience.</li>
       <li>Le garage utilisateur reste <b>responsable du traitement</b> des données de ses clients au sens du RGPD (information des clients, durée de conservation, sécurité de l’appareil et des sauvegardes).</li>
-      <li>Les sauvegardes et exports (fichiers .json, .csv, .pdf) sont enregistrés là où l’utilisateur le choisit, sous sa responsabilité.</li>
+      <li>Les exports Excel (.csv) et les documents PDF ne sont pas protégés par le mot de passe. Sauvegardes et exports sont enregistrés là où l’utilisateur le choisit, sous sa responsabilité.</li>
     </ul>
     <h3>Documents et chiffres</h3>
     <p>Les modèles de documents (bon de commande, facture, livre de police, dossier comptable) et les calculs (marges, TVA estimée) sont fournis comme aide à la gestion. Ils doivent être vérifiés et validés par l’expert-comptable du garage. Les formulaires Cerfa n° 15776 et 13751 sont les formulaires officiels publiés sur service-public.gouv.fr ; l’application les préremplit. Les aide-mémoire SIV sont des documents internes, non officiels.</p>
@@ -940,6 +972,7 @@
     <p>Les fiches clients (noms, numéros, notes, prix, historique) sont enregistrées <b>uniquement sur cet appareil</b>, dans le navigateur.</p>
     <ul>
       <li>Sans synchronisation, elles ne sont <b>envoyées sur aucun serveur</b>.</li>
+      <li>Sur cet appareil, elles sont <b>chiffrées</b> avec votre mot de passe.</li>
       <li>Avec la synchronisation (facultative, menu Paramètres), elles sont aussi gardées sur un serveur <b>en Europe</b>, uniquement pour vos appareils connectés. Elles ne sont ni consultées, ni vendues, ni utilisées à d’autres fins.</li>
       <li>L'appli fonctionne aussi <b>sans connexion</b>.</li>
     </ul>
@@ -1037,14 +1070,84 @@
 <input type="file" id="fichierRestaurer" accept=".json" hidden>
 <div class="toast" id="toast"></div>
 
-<script src="app.js"></script>
-<script src="vehicules.js"></script>
-<script src="pdf.js"></script>
-<script src="documents.js"></script>
-<script src="depenses.js"></script>
-<script src="compta.js"></script>
-<script src="aujourdhui.js"></script>
-<script src="licence.js"></script>
-<script src="sync.js"></script>
+<!-- Mot de passe (coffre.js) -->
+<dialog id="dlgCoffre" aria-label="Mot de passe MyGarage Pro">
+  <div class="cof-carte">
+    <p class="cof-marque"><img src="icon-192.png" alt="" width="46" height="46"><span>MYGARAGE <b>PRO</b><small>GESTION DU GARAGE</small></span></p>
+
+    <form id="cofCreer" hidden>
+      <h2>Protégez les données de votre garage</h2>
+      <p>Choisissez un mot de passe. Il sera demandé à chaque ouverture, et vos données seront chiffrées sur cet appareil.</p>
+      <label>E-mail de l’abonnement<input type="email" id="cofCreerEmail" required autocomplete="username"></label>
+      <label>Mot de passe <small>(8 caractères minimum)</small><input type="password" data-mdp id="cofCreerMdp" required autocomplete="new-password"></label>
+      <label>Le même, une deuxième fois<input type="password" data-mdp id="cofCreerMdp2" required autocomplete="new-password"></label>
+      <label class="cof-voir"><input type="checkbox"> Afficher le mot de passe</label>
+      <p class="note cof-msg" role="status"></p>
+      <button class="btn primaire"><svg class="ic" aria-hidden="true"><use href="#i-lock"/></svg> Protéger mes données</button>
+      <p class="note">En cas d’oubli, un code envoyé à cette adresse permet d’en choisir un nouveau.</p>
+    </form>
+
+    <form id="cofOuvrir" hidden>
+      <h2>Connexion</h2>
+      <label>E-mail<input type="email" id="cofEmail" required autocomplete="username"></label>
+      <label>Mot de passe<input type="password" data-mdp id="cofMdp" required autocomplete="current-password"></label>
+      <label class="cof-voir"><input type="checkbox"> Afficher le mot de passe</label>
+      <p class="note cof-msg" role="status"></p>
+      <button class="btn primaire"><svg class="ic" aria-hidden="true"><use href="#i-key-round"/></svg> Ouvrir</button>
+      <button type="button" class="cof-lien" id="cofOublie">Mot de passe oublié ?</button>
+    </form>
+
+    <form id="cofOubli" hidden>
+      <h2>Mot de passe oublié</h2>
+      <p>Un code à 6 chiffres sera envoyé à <b id="cofOubliAdresse"></b>.</p>
+      <button type="button" class="btn" id="cofOubliEnvoyer">Recevoir le code</button>
+      <div id="cofOubliEtape2" hidden>
+        <label>Code reçu par e-mail<input inputmode="numeric" id="cofOubliCode" maxlength="7" autocomplete="one-time-code"></label>
+        <div id="cofOubliNouveau">
+          <label>Nouveau mot de passe <small>(8 caractères minimum)</small><input type="password" data-mdp id="cofOubliMdp" autocomplete="new-password"></label>
+          <label>Le même, une deuxième fois<input type="password" data-mdp id="cofOubliMdp2" autocomplete="new-password"></label>
+          <label class="cof-voir"><input type="checkbox"> Afficher le mot de passe</label>
+        </div>
+        <button class="btn primaire">Valider</button>
+      </div>
+      <p class="note cof-msg" role="status"></p>
+      <button type="button" class="cof-lien" id="cofOubliRetour">Retour</button>
+    </form>
+
+    <form id="cofChanger" hidden>
+      <h2>Mot de passe et verrouillage</h2>
+      <label>Verrouiller sans activité après
+        <select id="cofDelai"><option value="5">5 minutes</option><option value="10">10 minutes</option><option value="30">30 minutes</option><option value="60">1 heure</option></select></label>
+      <h3>Changer de mot de passe</h3>
+      <label>Mot de passe actuel<input type="password" data-mdp id="cofActuel" required autocomplete="current-password"></label>
+      <label>Nouveau mot de passe <small>(8 caractères minimum)</small><input type="password" data-mdp id="cofNouveau" required autocomplete="new-password"></label>
+      <label>Le même, une deuxième fois<input type="password" data-mdp id="cofNouveau2" required autocomplete="new-password"></label>
+      <label class="cof-voir"><input type="checkbox"> Afficher le mot de passe</label>
+      <p class="note cof-msg" role="status"></p>
+      <button class="btn primaire">Changer le mot de passe</button>
+      <button type="button" class="cof-lien" data-cof-fermer>Fermer</button>
+    </form>
+
+    <form id="cofFichier" hidden>
+      <h2>Sauvegarde protégée</h2>
+      <p>Entrez le mot de passe utilisé au moment où cette sauvegarde a été faite.</p>
+      <label>Mot de passe<input type="password" data-mdp id="cofFichierMdp" required autocomplete="off"></label>
+      <label class="cof-voir"><input type="checkbox"> Afficher le mot de passe</label>
+      <p class="note cof-msg" role="status"></p>
+      <button class="btn primaire">Ouvrir la sauvegarde</button>
+      <button type="button" class="cof-lien" id="cofFichierOublie">Mot de passe oublié ?</button>
+      <button type="button" class="cof-lien" data-cof-fermer>Annuler</button>
+    </form>
+
+    <div id="cofInfo" hidden>
+      <h2 id="cofInfoTitre"></h2><p id="cofInfoTexte"></p>
+      <button type="button" class="btn primaire" id="cofInfoBouton"></button>
+    </div>
+    <p class="note cof-editeur">© 2026 MR Digital Solutions</p>
+  </div>
+</dialog>
+
+<!-- coffre.js charge lui-même app.js et les autres scripts, une fois le mot de passe donné -->
+<script src="coffre.js"></script>
 </body>
 </html>

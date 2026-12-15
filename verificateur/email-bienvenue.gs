@@ -120,12 +120,13 @@ function essai() {
 
 function envoyerCode(d) {
   const code = String(d.code || '').replace(/\D/g, '').slice(0, 6);
-  const texte = 'Votre code MyGarage Pro : ' + code + '\n\nSaisissez-le dans l’application pour synchroniser cet appareil. Il est valable 10 minutes.\n\nVous n’avez rien demandé ? Ignorez simplement cet e-mail.\n\nMR Digital Solutions';
+  const but = d.motif === 'motdepasse' ? 'choisir un nouveau mot de passe' : 'synchroniser cet appareil';
+  const texte = 'Votre code MyGarage Pro : ' + code + '\n\nSaisissez-le dans l’application pour ' + but + '. Il est valable 10 minutes.\n\nVous n’avez rien demandé ? Ignorez simplement cet e-mail.\n\nMR Digital Solutions';
   const html =
     '<div style="font-family:Segoe UI,Arial,sans-serif;max-width:480px;margin:auto;color:#1f2937;font-size:15px;line-height:1.55">' +
     '<div style="background:#0f1b2d;border-bottom:3px solid #2dd4bf;padding:16px 20px;border-radius:12px 12px 0 0;color:#fff;font-weight:800;font-size:20px;letter-spacing:.04em">MYGARAGE <span style="color:#2dd4bf">PRO</span></div>' +
     '<div style="border:1px solid #e5e7eb;border-top:0;border-radius:0 0 12px 12px;padding:22px;text-align:center">' +
-    '<p style="margin:0 0 12px">Votre code pour synchroniser cet appareil :</p>' +
+    '<p style="margin:0 0 12px">Votre code pour ' + but + ' :</p>' +
     '<p style="font-size:34px;font-weight:800;letter-spacing:.3em;margin:8px 0 16px;color:#0f1b2d">' + code + '</p>' +
     '<p style="color:#6b7280;font-size:13px;margin:0">Valable 10 minutes. Vous n’avez rien demandé ? Ignorez simplement cet e-mail.</p>' +
     '</div></div>';
