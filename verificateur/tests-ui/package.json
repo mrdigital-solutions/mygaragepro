@@ -1,0 +1,1 @@
+{"name":"tests-ui","private":true,"scripts":{"test":"node parcours.cjs"},"dependencies":{"fake-indexeddb":"^6.2.4","jsdom":"^26.1.0"}}

@@ -133,13 +133,13 @@ function carteClient(c) {
     c.ville ? `${ic('map-pin')} ${esc(c.ville)}` : '',
     c.dernierContact ? `Dernier appel : ${dateFr(c.dernierContact)}` : '',
   ].filter(Boolean).map((x) => `<span>${x}</span>`).join('');
-  const wa = intl.startsWith('+') ? `<a class="wa" href="https://wa.me/${intl.slice(1)}" target="_blank" rel="noopener" title="Appeler ou écrire sur WhatsApp">${ic('message-circle')}<span class="b-txt"><small>Appel ou message</small>WhatsApp</span></a>` : '';
+  const wa = intl.startsWith('+') ? `<a class="wa" href="https://wa.me/${intl.slice(1)}" target="_blank" rel="noopener" title="Appeler ou écrire sur WhatsApp">${ic('message-circle')}<span class="b-txt">WhatsApp</span></a>` : '';
   return `<div class="client${c.type ? ` c-${c.type}` : ''}" data-id="${c.id}">
     <div><span class="nom" data-action="ouvrir">${esc((c.nom || '').toUpperCase())} ${esc(c.prenom || '')}</span> ${badges.join(' ')}</div>
     <div class="actions">
-      ${intl ? `<a class="appel" href="tel:${esc(intl)}" data-action="appel" title="Appel normal depuis votre téléphone">${ic('phone')} <span class="b-txt"><small>Appel normal</small>${esc(telLisible(c.tel))}</span></a>` : ''}
+      ${intl ? `<a class="appel" href="tel:${esc(intl)}" data-action="appel" title="Appel normal depuis votre téléphone">${ic('phone')} <span class="b-txt">${esc(telLisible(c.tel))}</span></a>` : ''}
       ${wa}
-      <button class="btn" data-action="ouvrir" title="Ouvrir la fiche">${ic('pencil')}</button>
+      <button class="btn" data-action="ouvrir" aria-label="Modifier la fiche client" title="Ouvrir la fiche">${ic('pencil')}</button>
     </div>
     <div class="infos">${infos}</div>
   </div>`;
@@ -147,6 +147,35 @@ function carteClient(c) {
 
 /* ---------- Affichage de la liste ---------- */
 function estARappeler(c) { return c.rappel && c.rappel <= aujourdhui(); }
+
+function afficherPage(zone,liste,taille,critere,carte,rafraichirListe) {
+  const etat = zone.dataset;
+  if (etat.critere !== critere) { etat.critere = critere; etat.page = '0'; }
+  const pages = Math.ceil(liste.length / taille);
+  const page = Math.min(Number(etat.page)||0,Math.max(0,pages-1));
+  etat.page = String(page);
+  const debut = page*taille;
+  zone.innerHTML = liste.slice(debut,debut+taille).map(carte).join('');
+  if (pages <= 1) return;
+  const nav = document.createElement('div');
+  nav.className = 'pagination';
+  function bouton(label,cible) {
+    const b = document.createElement('button');
+    b.className = 'btn'; b.type = 'button'; b.textContent = label;
+    b.disabled = cible<0 || cible>=pages;
+    b.onclick = () => {
+      etat.page = String(cible);
+      rafraichirListe();
+      zone.scrollIntoView({block:'start'});
+      zone.querySelector('[data-action="ouvrir"],[data-action="ouvrirV"]')?.closest('.client')?.querySelector('button')?.focus({preventScroll:true});
+    };
+    return b;
+  }
+  const info = document.createElement('span');
+  info.textContent = (page+1)+' / '+pages;
+  nav.append(bouton('Précédent',page-1),info,bouton('Suivant',page+1));
+  zone.append(nav);
+}
 
 function rendre() {
   const q = sansAccent($('#recherche').value.trim());
@@ -164,9 +193,10 @@ function rendre() {
     return false;
   });
 
+  const noms = new Map(liste.map(c=>[c,sansAccent(c.nom + ' ' + c.prenom)]));
   liste.sort((a, b) => {
     if (filtre === 'rappel') return (a.rappel || '').localeCompare(b.rappel || '');
-    return sansAccent(a.nom + ' ' + a.prenom).localeCompare(sansAccent(b.nom + ' ' + b.prenom));
+    return noms.get(a).localeCompare(noms.get(b));
   });
 
   $('#compteur').textContent = `${liste.length} client${liste.length > 1 ? 's' : ''}` + (liste.length !== clients.length ? ` sur ${clients.length}` : '');
@@ -189,7 +219,7 @@ function rendre() {
     return;
   }
 
-  zone.innerHTML = liste.slice(0, 500).map(carteClient).join('') + (liste.length > 500 ? `<div class="vide">… ${liste.length - 500} autres : affinez la recherche.</div>` : '');
+  afficherPage(zone,liste,50,filtre+'|'+q,carteClient,rendre);
 }
 
 /* ---------- Fiche client ---------- */
@@ -221,7 +251,7 @@ function rendreHistorique(c) {
     : '<p class="note">Rien pour l\'instant. Chaque appel passé depuis l\'appli est noté ici.</p>';
 }
 
-$('#dlgClient').addEventListener('close', () => {
+$('#dlgClient').addEventListener('close', async () => {
   if ($('#dlgClient').returnValue !== 'ok') return;
   const f = $('#formClient');
   const v = (n) => f.elements[n].value.trim();
@@ -235,7 +265,12 @@ $('#dlgClient').addEventListener('close', () => {
     toast('Fiche enregistrée');
   } else {
     const doublon = clients.find((x) => donnees.tel && telInternational(x.tel) === donnees.tel);
-    if (doublon && !confirm(`Ce numéro existe déjà pour ${doublon.nom} ${doublon.prenom || ''}. Ajouter quand même ?`)) return;
+    if (doublon && !await GarageUI.confirmer(`Ce numéro existe déjà pour ${doublon.nom} ${doublon.prenom || ''}. Ajouter quand même ?`)) {
+      $('#dlgClient').returnValue='annuler';
+      $('#dlgClient').showModal();
+      f.elements.tel.focus();
+      return;
+    }
     clients.push({ id: idNouveau(), creeLe: new Date().toISOString(), historique: [], ...donnees });
     toast('Client ajouté');
   }
@@ -257,9 +292,10 @@ $('#hAjouter').addEventListener('click', () => {
 });
 $('#hTexte').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('#hAjouter').click(); } });
 
-$('#btnSupprimer').addEventListener('click', () => {
+$('#btnSupprimer').addEventListener('click', async () => {
   const c = clients.find((x) => x.id === enEdition);
-  if (!c || !confirm(`Supprimer définitivement ${c.nom} ${c.prenom || ''} ?`)) return;
+  if (!c || !await GarageUI.confirmer(`Supprimer ${c.nom} ${c.prenom || ''} ?`)) return;
+  versCorbeille('clients',c,c.nom);
   clients = clients.filter((x) => x.id !== enEdition);
   $('#dlgClient').close('supprime');
   enregistrer();
@@ -353,11 +389,18 @@ function telecharger(nom, contenu, type) {
 const JOURS_RAPPEL_SAUVEGARDE = 7;
 const contenuSauvegarde = () => JSON.stringify({ application: 'elite-autos-clients', version: 3, date: new Date().toISOString(), clients, vehicules, depenses, societe, compteurs: compteurs() }, null, 1);
 const nomSauvegarde = () => `${MODE_TEST ? 'TEST-' : ''}sauvegarde-garage-${aujourdhui()}.json`;
-const noterSauvegarde = () => localStorage.setItem(CLE + '-derniere-sauvegarde', new Date().toISOString());
+function noterSauvegarde() {
+  localStorage.setItem(CLE + '-derniere-sauvegarde',new Date().toISOString());
+  window.dispatchEvent(new Event('mgp-sauvegarde'));
+}
 
 async function sauvegarderMaintenant() {
   if (!COFFRE.proprio()) return; // un employé n'a pas toutes les données : sa copie serait incomplète
-  telecharger(nomSauvegarde(), await COFFRE.protegerSauvegarde(contenuSauvegarde()), 'application/json'); // chiffrée avec le mot de passe
+  try {
+    telecharger(nomSauvegarde(),await COFFRE.protegerSauvegarde(contenuSauvegarde()),'application/json');
+  } catch {
+    return GarageUI.informer('Impossible de préparer la sauvegarde. Gardez cette fenêtre ouverte, vérifiez l’espace disponible et réessayez.');
+  }
   noterSauvegarde();
   majBandeauSauvegarde();
   toast('Sauvegarde téléchargée (dossier Téléchargements)');
@@ -405,8 +448,8 @@ function majBandeauSauvegarde() {
   let texte = '';
   if (dossierAuto && !autoActive) texte = `Sauvegarde automatique en pause : cliquez pour la réactiver (dossier « ${dossierAuto.name} »).`;
   else if (!autoActive && !vide && (jours === null || jours >= JOURS_RAPPEL_SAUVEGARDE))
-    texte = jours === null ? 'Aucune sauvegarde : si l’ordinateur tombe en panne, tout est perdu.' : `Dernière sauvegarde il y a ${jours} jours.`;
-  $('#bandeauSauv').hidden = !texte || !COFFRE.proprio();
+    texte = jours === null ? 'Protégez vos données. Enregistrez une première copie sur un autre support.' : `Dernière sauvegarde il y a ${jours} jours.`;
+  $('#bandeauSauv').hidden = MODE_TEST || !texte || !COFFRE.proprio();
   $('#texteSauv').textContent = texte;
   $('#sauvAuto').hidden = !AUTO_DISPO;
   $('#sauvAuto').innerHTML = dossierAuto ? `${ic('play')} Réactiver` : `${ic('folder-sync')} Sauvegarde automatique`;
@@ -428,25 +471,94 @@ window.addEventListener('mgp-pret', async () => {
 setInterval(() => ecrireAuto(), 60000);
 document.addEventListener('visibilitychange', () => { if (document.hidden) ecrireAuto(); });
 
+const cleCorbeille = MODE_TEST ? 'mgp-corbeille-test' : 'mgp-corbeille';
+function versCorbeille(type, fiche, nom) {
+  if (!COFFRE.proprio() || !fiche) return;
+  const liste = JSON.parse(localStorage.getItem(cleCorbeille) || '[]');
+  liste.unshift({ type, fiche, nom, date:aujourdhui() });
+  localStorage.setItem(cleCorbeille, JSON.stringify(liste.slice(0,50)));
+}
+$('#mCorbeille').addEventListener('click', async () => {
+  if (!COFFRE.proprio()) return;
+  const liste = JSON.parse(localStorage.getItem(cleCorbeille) || '[]');
+  if (!liste.length) return GarageUI.informer('La corbeille est vide.');
+  const choix = await GarageUI.choisir('Récupérer une fiche',liste.map((x,i)=>[x.nom || 'Sans nom',dateFr(x.date)+' · '+x.type,String(i+1)]));
+  const i = Number(choix)-1;
+  if (!liste[i]) return;
+  const { type, fiche } = liste[i];
+  const [tab, sauver] = {clients:[clients,enregistrer], vehicules:[vehicules,enregistrerVehicules], depenses:[depenses,enregistrerDepenses]}[type];
+  if (tab.some(x => x.id === fiche.id)) return GarageUI.informer('Cette fiche existe déjà.');
+  tab.push(fiche); sauver();
+  liste.splice(i,1);
+  localStorage.setItem(cleCorbeille, JSON.stringify(liste));
+  toast('Fiche récupérée');
+});
+
+function preparerRestauration(actuel, d, fusion) {
+  if (!Array.isArray(d?.clients)) throw Error('clients');
+  const resultat = {}, lignes = [];
+  for (const nom of ['clients','vehicules','depenses']) {
+    const avant = actuel[nom], lot = d[nom] === undefined ? avant : d[nom];
+    if (!Array.isArray(lot) || lot.some(x => typeof x?.id !== 'string' || !x.id || !/^[a-zA-Z0-9_-]{1,80}$/.test(x.id) || x.id in Object.prototype)
+        || new Set(lot.map(x => x.id)).size !== lot.length) throw Error(nom);
+    const ids = new Set(avant.map(x => x.id));
+    const ajouts = lot.filter(x => !ids.has(x.id));
+    const importes = new Map(lot.map(x => [x.id,x]));
+    const retraits = avant.filter(x => !importes.has(x.id));
+    const modifies = avant.filter(x => importes.has(x.id) && JSON.stringify(x) !== JSON.stringify(importes.get(x.id)));
+    if (!fusion && nom === 'vehicules' && [...retraits,...modifies].some(x => x.factureNo)) throw Error('facture');
+    resultat[nom] = fusion ? avant.concat(ajouts) : lot;
+    lignes.push(nom + ' : +' + ajouts.length + ', ' + (fusion ? 'conservés ' + avant.length : 'modifiés ' + modifies.length + ', retirés ' + retraits.length));
+  }
+  for (const k of ['societe','compteurs']) if (d[k] !== undefined && (!d[k] || typeof d[k] !== 'object' || Array.isArray(d[k]))) throw Error(k);
+  resultat.societe = fusion && Object.keys(actuel.societe).length ? actuel.societe : d.societe || actuel.societe;
+  resultat.compteurs = {...actuel.compteurs};
+  for (const [k,v] of Object.entries(d.compteurs || {})) {
+    if (!Number.isSafeInteger(v) || v < 0 || k in Object.prototype) throw Error('compteurs');
+    resultat.compteurs[k] = Math.max(v,resultat.compteurs[k] || 0);
+  }
+  return { resultat, resume:lignes.join('\n') };
+}
+
+let restaurationEnCours = false;
 $('#fichierRestaurer').addEventListener('change', async (e) => {
   const f = e.target.files[0]; e.target.value = '';
-  if (!f) return;
+  if (!f || !COFFRE.proprio() || restaurationEnCours) return;
   try {
     const d = await COFFRE.ouvrirSauvegarde(JSON.parse(await f.text()));
-    if (!d) return; // mot de passe non donné
-    if (!Array.isArray(d.clients)) throw new Error();
-    const nbV = Array.isArray(d.vehicules) ? d.vehicules.length : 0;
-    if (!confirm(`Remplacer les ${clients.length} clients et ${vehicules.length} véhicules actuels par les ${d.clients.length} clients et ${nbV} véhicules de la sauvegarde du ${dateFr(d.date)} ?`)) return;
-    clients = d.clients;
-    if (Array.isArray(d.vehicules)) { vehicules = d.vehicules; enregistrerVehicules(); }
-    if (Array.isArray(d.depenses)) { depenses = d.depenses; localStorage.setItem(CLE_DEPENSES, JSON.stringify(depenses)); }
-    if (d.societe) { societe = d.societe; localStorage.setItem(CLE_SOCIETE, JSON.stringify(societe)); }
-    if (d.compteurs) localStorage.setItem(CLE_COMPTEURS, JSON.stringify(d.compteurs));
-    enregistrer();
-    if (typeof majEntete === 'function') majEntete();
+    if (!d) return;
+    if (syncEnCours) await syncEnCours;
+    restaurationEnCours = true;
+    const choix = syncConnecte() ? '1' : await GarageUI.choisir('Restaurer la sauvegarde',[
+      ['Fusionner','Ajouter les fiches absentes et conserver les fiches actuelles.','1'],
+      ['Remplacer','Remplacer les listes présentes dans le fichier et les informations du garage.','2']
+    ]);
+    if (!['1','2'].includes(choix)) return;
+    const avant = contenuSauvegarde();
+    const {resultat, resume} = preparerRestauration(JSON.parse(avant),d,choix === '1');
+    if (!await GarageUI.confirmer((choix === '1' ? 'Fusion sans suppression' : 'Remplacement') + '\n' + resume + '\nUne copie de sécurité sera téléchargée avant de continuer.')) return;
+    const copie = await COFFRE.protegerSauvegarde(avant);
+    const ancien = JSON.parse(avant);
+    const maintenant = JSON.parse(contenuSauvegarde());
+    if (['clients','vehicules','depenses','societe','compteurs'].some(k => JSON.stringify(ancien[k]) !== JSON.stringify(maintenant[k]))) throw Error('modification');
+    telecharger('avant-restauration-' + Date.now() + '.json',copie,'application/json');
+    const appliquer = obj => {
+      for (const [k,cle] of Object.entries({clients:CLE,vehicules:CLE_V,depenses:CLE_DEPENSES,societe:CLE_SOCIETE,compteurs:CLE_COMPTEURS}))
+        localStorage.setItem(cle,JSON.stringify(obj[k]));
+    };
+    try {
+      appliquer(resultat);
+      if (!(await COFFRE.toutRange())) throw Error('stockage');
+    } catch { appliquer(ancien); throw Error('stockage'); }
+    syncRafraichirAppli();
     majBandeauSauvegarde();
     toast('Sauvegarde restaurée');
-  } catch { alert("Ce fichier n'est pas une sauvegarde valide."); }
+  } catch (err) {
+    GarageUI.informer(err.message === 'modification' ? 'Les fiches ont changé pendant la préparation. Relancez la restauration pour actualiser le récapitulatif.' :
+      err.message === 'facture' ? 'Remplacement bloqué pour préserver les factures. Utilisez la fusion.' :
+      err.message === 'stockage' ? 'Écriture impossible. Vérifiez le stockage et conservez la copie de sécurité.' :
+      'Restauration interrompue. Vérifiez le fichier et réessayez sans modifier les données.');
+  } finally { restaurationEnCours = false; }
 });
 
 const COLONNES_EXPORT = [['nom', 'Nom'], ['prenom', 'Prénom'], ['tel', 'Téléphone'], ['tel2', 'Autre téléphone'], ['email', 'E-mail'], ['ville', 'Ville'],
@@ -493,7 +605,7 @@ $('#fichierImport').addEventListener('change', async (e) => {
     if (lignes.length < 2) throw new Error('Le fichier semble vide.');
     preparerImport(lignes, f.name);
   } catch (err) {
-    alert("Impossible de lire ce fichier.\n" + (err.message || ''));
+    GarageUI.informer("Impossible de lire ce fichier.\n" + (err.message || ''));
   }
 });
 
@@ -532,7 +644,7 @@ function preparerImport(lignes, nomFichier) {
 $('#importValider').addEventListener('click', () => {
   const col = {};
   $$('#importColonnes select').forEach((s) => { col[s.dataset.champ] = Number(s.value); });
-  if (col.nom < 0 && col.tel < 0) { alert('Choisissez au moins la colonne du nom ou celle du téléphone.'); return; }
+  if (col.nom < 0 && col.tel < 0) { GarageUI.informer('Choisissez au moins la colonne du nom ou celle du téléphone.'); return; }
   const existants = new Set(clients.map((c) => telInternational(c.tel)).filter(Boolean));
   let ajoutes = 0, doublons = 0, ignores = 0;
   for (const l of importLignes.slice(1)) {
@@ -552,7 +664,7 @@ $('#importValider').addEventListener('click', () => {
   $('#dlgImport').close();
   importLignes = null;
   enregistrer();
-  alert(`${ajoutes} client${ajoutes > 1 ? 's' : ''} importé${ajoutes > 1 ? 's' : ''}.` +
+  GarageUI.informer(`${ajoutes} client${ajoutes > 1 ? 's' : ''} importé${ajoutes > 1 ? 's' : ''}.` +
     (doublons ? `\n${doublons} déjà présent${doublons > 1 ? 's' : ''} (même numéro), non ajouté${doublons > 1 ? 's' : ''}.` : '') +
     (ignores ? `\n${ignores} ligne${ignores > 1 ? 's' : ''} vide${ignores > 1 ? 's' : ''} ignorée${ignores > 1 ? 's' : ''}.` : ''));
 });
@@ -679,7 +791,7 @@ function clientsTest() {
     ['DURAND', 'Léa', 'acheteur', 'Vénissieux', 'Golf 7 TDI, boîte auto', 14500, -2, -9, 'Financement par crédit, accord de principe.', [[-9, '📞 Appel passé'], [-9, 'Envoyer photos de la Golf grise']]],
     ['PETIT', 'Ali', 'vendeur', 'Villeurbanne', 'Vend Peugeot 3008 GT Line 2019, 78 000 km', 18500, 1, -1, 'Prix négociable, contrôle technique OK.', [[-1, 'A envoyé les photos par WhatsApp']]],
     ['BERNARD', 'Sophie', 'prospect', 'Bron', 'Intéressée par un SUV, rien de précis', 12000, 5, -20, '', [[-20, 'Vue sur Leboncoin, à relancer']]],
-    ['ROUSSEAU', 'Karim', 'vendeur', 'Lyon 8e', 'Vend Audi A3 Sportback 2017, 120 000 km', 13900, null, -4, 'Proposé 12 500 €, il réfléchit.', [[-6, '📞 Appel passé'], [-4, 'Offre faite à 12 500 €']]],
+    ['ROUSSEAU', 'Karim', 'vendeur', 'Lyon 8e', 'Vend Audi A3 Sportback 2017, 120 000 km', 13900, null, -4, 'Offre proposée, il réfléchit.', [[-6, '📞 Appel passé'], [-4, 'Offre transmise']]],
     ['MOREAU', 'Julie', 'acheteur', 'Caluire', 'Citadine automatique pour jeune conductrice', 7500, 0, -7, 'Pour sa fille.', [[-7, '📞 Appel passé']]],
     ['LAMBERT', 'Yanis', 'prospect', 'Saint-Priest', 'Hésite entre achat et LOA', 20000, 10, -2, '', [[-2, 'Rappeler quand il a sa réponse banque']]],
     ['GIRARD', 'Nadia', 'vendeur', 'Décines', 'Vend Renault Captur 2020, 45 000 km', 15900, -5, -15, 'Pas de nouvelles depuis 2 semaines.', [[-15, 'Estimation donnée']]],
@@ -688,21 +800,21 @@ function clientsTest() {
     ['NGUYEN', 'Thomas', 'vendeur', 'Lyon 3e', 'Vend Toyota Yaris hybride 2021', 16500, 2, -3, '', [[-3, '📞 Appel passé']]],
     ['BENALI', 'Sarah', 'acheteur', 'Vaulx-en-Velin', 'Dacia Duster ou Sandero Stepway', 11000, null, -30, 'A acheté ailleurs ?', [[-30, '📞 Appel passé']]],
     ['LEFEBVRE', 'Antoine', 'acheteur', 'Villeurbanne', 'Mercedes Classe A 180d, 2019 ou plus', 21000, 1, -2, 'Paiement comptant.', [[-2, '📞 Appel passé'], [-2, 'Lui envoyer la Classe A noire dès qu’elle arrive']]],
-    ['HAMIDI', 'Yasmine', 'vendeur', 'Saint-Fons', 'Vend Peugeot 208 GT 2021, 32 000 km', 16900, 0, -5, 'Voiture très propre, un seul propriétaire.', [[-5, 'Photos reçues'], [-5, 'Estimation à 15 500 €']]],
+    ['HAMIDI', 'Yasmine', 'vendeur', 'Saint-Fons', 'Vend Peugeot 208 GT 2021, 32 000 km', 16900, 0, -5, 'Voiture très propre, un seul propriétaire.', [[-5, 'Photos reçues'], [-5, 'Estimation réalisée']]],
     ['ROUX', 'Damien', 'prospect', 'Meyzieu', 'Utilitaire pour son entreprise (Trafic, Vivaro)', 18000, 7, -12, 'Artisan, veut une facture HT.', [[-12, 'Premier contact par téléphone']]],
     ['FAURE', 'Camille', 'acheteur', 'Lyon 7e', 'Fiat 500 ou Toyota Aygo, petite conso', 6500, -1, -8, 'Étudiante, budget serré.', [[-8, '📞 Appel passé']]],
     ['MERCIER', 'Laurent', 'vendeur', 'Écully', 'Vend Volvo XC60 D4 2018, 98 000 km', 22500, 4, -3, 'Veut racheter un véhicule chez nous en même temps.', [[-3, 'Passé au garage pour expertise']]],
-    ['DIALLO', 'Moussa', 'acheteur', 'Vénissieux', 'Renault Mégane 4 Estate, diesel', 13000, null, -6, 'A réservé la Mégane grise, attente financement.', [[-6, 'Acompte de 500 € versé']]],
+    ['DIALLO', 'Moussa', 'acheteur', 'Vénissieux', 'Renault Mégane 4 Estate, diesel', 13000, null, -6, 'A réservé la Mégane grise, attente financement.', [[-6, 'Acompte versé']]],
     ['GARNIER', 'Élodie', 'prospect', 'Tassin', 'Première voiture hybride', 19000, 14, -1, '', [[-1, 'A rempli le formulaire du site']]],
-    ['BOYER', 'Kevin', 'vendeur', 'Rillieux', 'Vend Seat Leon Cupra 2017, 85 000 km', 17500, -3, -10, 'Prix trop élevé pour nous, à renégocier.', [[-10, 'Offre à 15 000 € refusée']]],
+    ['BOYER', 'Kevin', 'vendeur', 'Rillieux', 'Vend Seat Leon Cupra 2017, 85 000 km', 17500, -3, -10, 'Prix trop élevé pour nous, à renégocier.', [[-10, 'Offre refusée']]],
     ['CHAOUI', 'Mehdi', 'acheteur', 'Lyon 9e', 'Audi Q3 ou BMW X1, automatique', 24000, 2, -4, 'Vient avec sa femme pour l’essai.', [[-4, '📞 Appel passé'], [-4, 'Essai prévu jeudi 18 h']]],
     ['PERRIN', 'Isabelle', 'prospect', 'Francheville', 'Rien de précis, veut être prévenue des arrivages', '', 21, -25, '', [[-25, 'Inscrite sur la liste des nouveautés']]],
-    ['TRAN', 'Kim', 'vendeur', 'Lyon 6e', 'Vend Mini Cooper S 2019, 41 000 km', 18900, null, -2, 'Vendu au garage, en préparation.', [[-7, 'Expertise'], [-2, 'Achat conclu à 16 800 €']]],
+    ['TRAN', 'Kim', 'vendeur', 'Lyon 6e', 'Vend Mini Cooper S 2019, 41 000 km', 18900, null, -2, 'Vendu au garage, en préparation.', [[-7, 'Expertise'], [-2, 'Achat conclu']]],
     ['ROBIN', 'Sébastien', 'acheteur', 'Bron', 'Peugeot 5008 7 places', 23000, 0, -1, 'Famille nombreuse, besoin rapide.', [[-1, '📞 Appel passé'], [-1, 'Lui proposer le 5008 blanc']]],
     ['ABDELLI', 'Rania', 'prospect', 'Givors', 'Citadine automatique', 10000, 6, -9, '', [[-9, 'Contact via Instagram']]],
     ['COLIN', 'Pierre', 'vendeur', 'Saint-Genis-Laval', 'Vend Ford Kuga 2016, 140 000 km', 9900, 1, -6, 'Pneus à changer.', [[-6, '📞 Appel passé']]],
     ['NAVARRO', 'Lucas', 'acheteur', 'Décines', 'Golf GTI ou Mégane RS', 26000, -6, -14, 'Passionné, très exigeant sur l’historique.', [[-14, 'Envoyé 3 annonces']]],
-    ['BLANC', 'Chloé', 'prospect', 'Lyon 2e', 'LOA ou crédit, SUV compact', 15000, 9, -3, 'Préfère payer environ 300 € par mois.', [[-3, 'Simulation de financement à faire']]],
+    ['BLANC', 'Chloé', 'prospect', 'Lyon 2e', 'LOA ou crédit, SUV compact', 15000, 9, -3, 'Préfère un financement mensuel.', [[-3, 'Simulation de financement à faire']]],
   ];
   return L.map(([nom, prenom, type, ville, vehicule, prix, rappel, contact, notes, hist], i) => ({
     id: 'test' + i, creeLe: quand(-40), nom, prenom, type, ville, vehicule, prix, notes,
@@ -727,18 +839,24 @@ function changerModeTest(actif) {
 }
 $('#mTest').addEventListener('click', () => changerModeTest(!MODE_TEST));
 $('#quitterTest').addEventListener('click', () => changerModeTest(false));
-$('#mTestReset').addEventListener('click', () => {
-  if (!confirm('Remettre les clients et véhicules de test de départ ?')) return;
+$('#mTestReset').addEventListener('click', async () => {
+  if (!MODE_TEST || !COFFRE.proprio()) return;
+  if (!await GarageUI.confirmer('Remettre les fiches fictives de départ et supprimer les photos et PDF de la démo ? Les données du garage réel restent intactes.')) return;
+  Dossiers.arreter();
+  try { if (typeof indexedDB !== 'undefined') await COFFRE.viderDossiersTest(); }
+  catch { return GarageUI.informer('Impossible de réinitialiser les pièces de démonstration. Réessayez après avoir rouvert l’application.'); }
   clients = clientsTest();
   localStorage.setItem('eas-clients-test-version', VERSION_TEST);
   vehicules = vehiculesTest();
   localStorage.removeItem('eas-compteurs-test');
+  localStorage.removeItem('mgp-corbeille-test');
   localStorage.removeItem('mgp-test-employes');
   depenses = depensesTest();
   localStorage.setItem(CLE_DEPENSES, JSON.stringify(depenses));
   enregistrerVehicules();
   enregistrer();
   $('#dlgMenu').close();
+  localStorage.removeItem('mgp-journal-test');
   toast('Clients de test recréés');
 });
 const VERSION_TEST = '4';

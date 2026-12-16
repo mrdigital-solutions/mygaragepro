@@ -34,10 +34,9 @@ const pieceComplete = (c) => (c && c.pieceType
   ? `${c.pieceType} n° ${c.pieceNumero || '?'}${c.pieceDate ? ` du ${dateFr(c.pieceDate)}` : ''}${c.pieceAutorite ? `, ${c.pieceAutorite}` : ''}` : '');
 const prixDoc = (n) => (n || n === 0 ? Number(n).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €' : '');
 
-function enteteSociete(titre, meta) {
-  const s = societe;
+function enteteSociete(titre, meta, s = societe) {
   return `<div class="entete">
-    <div class="soc">${s.logo ? `<img class="logo-doc" src="${s.logo}" alt="">` : ''}<b>${val(s.nom)}</b>${s.forme ? ` – ${esc(s.forme)}` : ''}<br>
+    <div class="soc">${s.logo ? `<img class="logo-doc" src="${esc(s.logo)}" alt="">` : ''}<b>${val(s.nom)}</b>${s.forme ? ` – ${esc(s.forme)}` : ''}<br>
       ${val(adresseComplete(s))}<br>
       ${s.tel ? `Tél. ${esc(s.tel)}` : ''}${s.email ? ` · ${esc(s.email)}` : ''}<br>
       SIRET ${val(s.siret)}${s.rcs ? ` · ${esc(s.rcs)}` : ''}</div>
@@ -45,8 +44,7 @@ function enteteSociete(titre, meta) {
   </div>
   <h1>${titre}</h1>`;
 }
-function piedSociete() {
-  const s = societe;
+function piedSociete(s = societe) {
   return `<p class="petit" style="margin-top:18px;border-top:1px solid #ccc;padding-top:6px">
     ${esc(s.nom || '')}${s.forme ? ` – ${esc(s.forme)}` : ''}${s.capital ? ` au capital de ${esc(s.capital)}` : ''} · SIRET ${esc(s.siret || '')}
     ${s.rcs ? ` · ${esc(s.rcs)}` : ''}${s.tva ? ` · TVA intracommunautaire ${esc(s.tva)}` : ''}</p>`;
@@ -95,13 +93,25 @@ function docCommande(v) {
   </div>`;
 }
 
-function docFacture(v) {
+function contenuFacture(v) {
+  const champs = 'id marque modele version immat vin dateMEC km energie boite couleur ct prixVendu prixVente dateVente regimeTVA repriseMontant repriseDesc acompte dateAcompte paiementAcompte statut paiementVente acheteurId chkFacture echeanceFacture conditionsFacture'.split(' ');
+  const extrait = (o, noms) => Object.fromEntries(noms.map(k => [k, o[k]]));
   const a = client(v.acheteurId);
+  return JSON.parse(JSON.stringify({
+    vehicule: extrait(v, champs), societe,
+    acheteur: a ? extrait(a, ['nom','prenom','adresse','cp','ville','tel','email']) : null
+  }));
+}
+
+function docFacture(source) {
+  const { vehicule, acheteur: a, societe: entreprise } = source.archiveFacture || contenuFacture(source);
+  const v = { ...vehicule, factureNo: source.factureNo, factureDate: source.factureDate };
   const prix = nombre(v.prixVendu) || nombre(v.prixVente);
   const normal = v.regimeTVA === 'normal';
-  const ht = normal ? prix / 1.2 : null;
+  const ht = normal ? Math.round(prix * 100 / 1.2) / 100 : null;
+  const paiementConfirme = !!v.chkFacture;
   return `<div class="doc">
-    ${enteteSociete('Facture', `<b>Facture n° ${esc(v.factureNo)}</b><br>Date : ${esc(dateFr(v.factureDate))}${v.dateVente ? `<br>Date de la vente : ${esc(dateFr(v.dateVente))}` : ''}`)}
+    ${enteteSociete('Facture', `<b>Facture n° ${esc(v.factureNo)}</b><br>Date : ${esc(dateFr(v.factureDate))}${v.dateVente ? `<br>Date de la vente : ${esc(dateFr(v.dateVente))}` : ''}`, entreprise)}
     <div class="deux"><div></div>${blocPersonne('Facturé à', a)}</div>
     <h2>Désignation</h2>${tableauVehicule(v)}
     <h2>Montant</h2>
@@ -115,13 +125,15 @@ function docFacture(v) {
     <table>
       ${nombre(v.repriseMontant) ? `<tr><th style="width:60%">Reprise de votre véhicule${v.repriseDesc ? ` (${esc(v.repriseDesc)})` : ''}, déduite</th><td class="droite">− ${prixDoc(nombre(v.repriseMontant))}</td></tr>` : ''}
       ${nombre(v.acompte) ? `<tr><th style="width:60%">Acompte reçu${v.dateAcompte ? ` le ${esc(dateFr(v.dateAcompte))}` : ''}${v.paiementAcompte ? ` (${esc(v.paiementAcompte)})` : ''}</th><td class="droite">− ${prixDoc(nombre(v.acompte))}</td></tr>` : ''}
-      ${nombre(v.repriseMontant) || nombre(v.acompte) ? `<tr class="total"><td>${v.statut === 'vendu' ? 'Solde réglé' : 'Reste à payer'}</td><td class="droite">${prixDoc(resteAPayer(v))}</td></tr>` : ''}
+      ${nombre(v.repriseMontant) || nombre(v.acompte) ? `<tr class="total"><td>${paiementConfirme ? 'Solde réglé' : 'Solde après déductions'}</td><td class="droite">${prixDoc(resteAPayer(v))}</td></tr>` : ''}
       <tr><th style="width:60%">Mode de règlement${nombre(v.repriseMontant) || nombre(v.acompte) ? ' du solde' : ''}</th><td>${val(v.paiementVente)}</td></tr>
-      <tr><th>Statut</th><td>${v.statut === 'vendu' ? 'Payée' : 'À régler'}</td></tr>
+      ${v.echeanceFacture ? '<tr><th>Échéance de paiement</th><td>'+esc(dateFr(v.echeanceFacture))+'</td></tr>' : ''}
+      ${paiementConfirme ? '<tr><th>Statut</th><td>Payée</td></tr>' : ''}
     </table>
     ${normal ? '' : '<p><b>Régime particulier – Biens d’occasion</b> (TVA sur la marge). La TVA n’est pas mentionnée sur cette facture.</p>'}
-    ${societe.iban && v.paiementVente === 'Virement' ? `<p class="petit">Règlement par virement : IBAN ${esc(societe.iban)}</p>` : ''}
-    ${piedSociete()}
+    ${entreprise.iban && v.paiementVente === 'Virement' ? `<p class="petit">Règlement par virement : IBAN ${esc(entreprise.iban)}</p>` : ''}
+    ${v.conditionsFacture ? '<p class="petit" style="white-space:pre-line">'+esc(v.conditionsFacture)+'</p>' : ''}
+    ${piedSociete(entreprise)}
   </div>`;
 }
 
@@ -362,10 +374,12 @@ function alertesVente(v) {
   const m = [];
   if (!a) m.push('Acheteur non indiqué (fiche du véhicule, « Vendu à » ou « Réservé par »)');
   else if (!a.adresse) m.push(`Adresse de ${nomComplet(a)} (fiche client, « Adresse et pièce d’identité »)`);
+  if (COFFRE.droit('ventes') && !v.factureNo && ['reserve','vendu'].includes(v.statut) && (!v.echeanceFacture || !v.conditionsFacture))
+    m.push('Vérifier l’échéance et les mentions de facturation dans Vente / réservation.');
   if (!v.immat) m.push('Immatriculation');
   if (!v.vin) m.push('Numéro de série (VIN)');
   if (!v.dateMEC) m.push('Date de 1re mise en circulation');
-  if (!(v.prixVendu || v.prixVente)) m.push('Prix de vente');
+  if (COFFRE.droit('ventes') && !(v.prixVendu || v.prixVente)) m.push('Prix de vente');
   if (!societe.nom || !societe.siret || !societe.adresse) m.push('Informations de votre société (bloc « Ma société »)');
   if (['reserve', 'vendu'].includes(v.statut)) checklistManquante(v).forEach((l) => m.push(`À remettre à l’acheteur : ${l} (fiche du véhicule, « Avant de remettre les clés »)`));
   return m.length ? `<div class="alerte-doc">À compléter pour des documents complets :<ul>${m.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>` : '';
@@ -401,6 +415,10 @@ function rendreDocuments() {
 function majChoixDoc() {
   const v = vehiculeDoc();
   $('#docAlertes').innerHTML = alertesVente(v);
+  $('#etatArchive').textContent = v?.avoir ? 'Avoir total '+v.avoir.numero+' · facture '+v.factureNo : '';
+  $('#outilsDossier').hidden = !v || !COFFRE.proprio();
+  $('#creerAvoir').hidden = !v?.archiveFacture || !COFFRE.proprio();
+  $('#creerAvoir').textContent = v?.avoir ? 'Voir l’avoir '+v.avoir.numero : 'Créer un avoir total';
   $$('#docBoutons button').forEach((b) => { b.disabled = !v; });
 }
 
@@ -424,7 +442,7 @@ function ouvrirSociete() {
   $('#dlgSociete').showModal();
 }
 $('#mSociete').addEventListener('click', () => { $('#dlgMenu').close(); ouvrirSociete(); });
-$('#vueDocuments').addEventListener('click', (e) => {
+$('#vueDocuments').addEventListener('click', async (e) => {
   if (e.target.closest('#modifierSociete')) { ouvrirSociete(); return; }
   const ligne = e.target.closest('[data-ouvrir-v]');
   if (ligne) { ouvrirVehicule(ligne.dataset.ouvrirV); return; }
@@ -433,21 +451,50 @@ $('#vueDocuments').addEventListener('click', (e) => {
   const v = vehiculeDoc();
   if (!v) return;
   const type = bouton.dataset.doc;
+  if (!COFFRE.droit('ventes') && ['commande','brouillon','facture'].includes(type)) return;
   if (type === 'commande') apercu(`Bon de commande – ${titreVehicule(v)}`, docCommande(v));
   if (type === 'cession') apercu(`Certificat de cession (Cerfa 15776) – ${titreVehicule(v)}`, docCession(v));
   if (type === 'achat') apercu(`Déclaration d’achat (Cerfa 13751) – ${titreVehicule(v)}`, docCerfaAchat(v));
   if (type === 'siv-achat') apercu(`Aide-mémoire SIV – achat – ${titreVehicule(v)}`, docSivAchat(v));
   if (type === 'siv-cession') apercu(`Aide-mémoire SIV – cession – ${titreVehicule(v)}`, docSivCession(v));
-  if (type === 'facture') {
-    if (!v.factureNo) {
-      if (!confirm(`Créer la facture de ${titreVehicule(v)} ?\nUn numéro de facture définitif va lui être attribué.`)) return;
-      const { annee, n } = prochainNumero('facture');
-      v.factureNo = `F${annee}-${String(n).padStart(4, '0')}`;
-      v.factureDate = aujourdhui();
-      localStorage.setItem(CLE_V, JSON.stringify(vehicules));
-    }
-    apercu(`Facture ${v.factureNo}`, docFacture(v));
+  const brouillon = () => apercu('Brouillon de facture', docFacture({ ...v, archiveFacture:null, factureNo:'BROUILLON — sans valeur définitive', factureDate:aujourdhui() }));
+  if (type === 'brouillon') return brouillon();
+  if (type !== 'facture') return;
+  if (v.factureNo) return afficherFacture(v);
+  const contenu = contenuFacture(v);
+  if (!contenu.acheteur || !(prixFinalV(v) > 0) || !societe.nom || !societe.siret || !societe.adresse) {
+    await GarageUI.informer('Complétez la société, le prix et l’acheteur avant validation. Voici le brouillon.');
+    return brouillon();
   }
+  if (!MODE_TEST && (!syncConnecte() || !navigator.onLine)) {
+    await GarageUI.informer('Pour obtenir un numéro unique, activez la synchronisation et connectez-vous à Internet. Le brouillon reste disponible.');
+    return brouillon();
+  }
+  if (Math.round(resteAPayer(v)*100)<0) return GarageUI.informer('Le total de la reprise et de l’acompte dépasse le prix de vente. Vérifiez les montants avant de valider.');
+  if (!await GarageUI.confirmer('Valider définitivement la facture de ' + titreVehicule(v) + ' pour ' + prixDoc(prixFinalV(v)) + ' ? Les informations seront figées.')) return;
+  bouton.disabled = true;
+  try {
+    const an = aujourdhui().slice(0,4);
+    const cle = 'facture-' + an;
+    const minimum = compteurs()[cle] || 0;
+    const f = MODE_TEST ? {
+      factureNo:'TEST-F' + an + '-' + String(prochainNumero('facture').n).padStart(4,'0'),
+      factureDate:aujourdhui(), archiveFacture:contenu
+    } : await syncAppel('', {action:'facturer', id:v.id, contenu, minimum}, syncEtat().jeton);
+    if (!f.archiveFacture || !f.factureNo) throw Error('serveur');
+    const actuel = vehicules.find(x => x.id === v.id);
+    if (!actuel) throw Error('fiche');
+    Object.assign(actuel,{ factureNo:f.factureNo, factureDate:f.factureDate, archiveFacture:f.archiveFacture });
+    localStorage.setItem(CLE_V, JSON.stringify(vehicules));
+    const c = compteurs(), k = 'facture-' + f.factureDate.slice(0,4);
+    c[k] = Math.max(c[k] || 0, Number(f.factureNo.split('-').pop()));
+    localStorage.setItem(CLE_COMPTEURS,JSON.stringify(c));
+    if (JSON.stringify(f.archiveFacture) !== JSON.stringify(contenu)) await GarageUI.informer('Une facture existe déjà pour ce véhicule. Voici la version enregistrée.');
+    majChoixDoc();
+    afficherFacture(actuel);
+  } catch {
+    GarageUI.informer('Validation non confirmée. Vérifiez la connexion et réessayez sur cette même fiche pour récupérer le numéro. Ne créez pas de deuxième fiche.');
+  } finally { bouton.disabled = false; }
 });
 $('#docVehicule').addEventListener('change', majChoixDoc);
 $('#anneePolice').addEventListener('change', rendrePolice);
@@ -473,7 +520,7 @@ $('#dlgSociete').addEventListener('close', () => {
   const f = $('#formSociete');
   for (const k of CHAMPS_SOCIETE) societe[k] = f.elements[k].value.trim();
   societe.logo = logoEnCours;
-  try { localStorage.setItem(CLE_SOCIETE, JSON.stringify(societe)); } catch { alert('Le logo est trop lourd : choisissez une image plus petite.'); }
+  try { localStorage.setItem(CLE_SOCIETE, JSON.stringify(societe)); } catch { GarageUI.informer('Le logo est trop lourd : choisissez une image plus petite.'); }
   majEntete();
   toast('Informations de la société enregistrées');
   rendreDocuments();
@@ -525,3 +572,58 @@ $('#fichierLogo').addEventListener('change', (e) => {
 });
 $('#apercuLogo').addEventListener('click', (e) => { if (e.target.id === 'retirerLogo') { logoEnCours = ''; $('#fichierLogo').value = ''; apercuLogo(); } });
 majEntete();
+
+function afficherFacture(v) {
+  const html = docFacture(v);
+  apercu('Facture '+v.factureNo,html);
+  if (v.archiveFacture) Dossiers.archiver(v,v.factureNo,html);
+}
+
+function docAvoir(v) {
+  const {societe:s,acheteur,vehicule:vente}=v.archiveFacture;
+  const a=v.avoir, normal=vente.regimeTVA==='normal';
+  const ttc=Math.round(a.montant*100), ht=Math.round(ttc/1.2);
+  const ligne=(libelle,centimes,classe='')=>'<tr class="'+classe+'"><td>'+libelle+'</td><td class="droite">'+prixDoc(centimes/100)+'</td></tr>';
+  return '<div class="doc">'+enteteSociete('Avoir intégral','<b>Avoir n° '+esc(a.numero)+'</b><br>Émis le '+esc(dateFr(a.date)),s)+
+    '<div class="deux"><div>Facture d’origine <b>'+esc(a.factureNo)+'</b><br>Du '+esc(dateFr(v.factureDate))+'</div>'+blocPersonne('Client',acheteur)+'</div>'+
+    '<h2>Annulation intégrale</h2><p>'+esc(a.motif)+'</p>'+tableauVehicule(vente)+
+    '<h2>Montant de l’avoir</h2><table>'+(normal ? ligne('Montant HT',ht)+ligne('TVA 20 %',ttc-ht) : '')+
+    ligne('Total TTC à déduire',ttc,'total')+'</table>'+
+    (normal ? '' : '<p>Régime particulier – Biens d’occasion (TVA sur la marge).</p>')+
+    '<p class="petit">Ce document ne constitue pas un justificatif de remboursement.</p>'+piedSociete(s)+'</div>';
+}
+$('#creerAvoir').addEventListener('click',async()=>{
+  const v=vehiculeDoc();
+  if (!v?.archiveFacture || !COFFRE.proprio()) return;
+  const montrer = fiche=>{
+    const html=docAvoir(fiche);
+    apercu('Avoir '+fiche.avoir.numero,html);
+    Dossiers.archiver(fiche,fiche.avoir.numero,html);
+  };
+  if(v.avoir) return montrer(v);
+  if(lectureSeule() || (!MODE_TEST && (!syncConnecte() || !navigator.onLine)))
+    return GarageUI.informer('Activez la synchronisation et connectez-vous pour numéroter l’avoir.');
+  const vente=v.archiveFacture.vehicule, montant=nombre(vente.prixVendu) || nombre(vente.prixVente);
+  const bloc=GarageUI.creer('div');
+  const label=GarageUI.creer('label','Motif de l’annulation');
+  const motif=GarageUI.creer('input');
+  motif.maxLength=200;motif.type='text';motif.placeholder='Ex. retour du véhicule';
+  label.append(motif);
+  bloc.append(GarageUI.creer('p','Crédit intégral de '+prixDoc(montant)+' sur la facture '+v.factureNo+'. Cette opération définitive conserve la facture. Elle ne rembourse pas le client et ne modifie pas le stock.'),label);
+  const accord=await GarageUI.fenetre('Créer un avoir total',bloc,[['Valider l’avoir',true,'mgp-danger']],'Annuler');
+  if(!accord)return;
+  if(!motif.value.trim())return GarageUI.informer('Saisissez un motif pour créer l’avoir. Aucun avoir n’a été émis.');
+  $('#creerAvoir').disabled=true;
+  try {
+    const a=MODE_TEST ? {numero:'TEST-A'+aujourdhui().slice(0,4)+'-'+String(prochainNumero('avoir').n).padStart(4,'0'),date:aujourdhui(),factureNo:v.factureNo,motif:motif.value.trim(),montant} :
+      (await syncAppel('',{action:'avoir',id:v.id,motif:motif.value.trim(),factureNo:v.factureNo},syncEtat().jeton)).avoir;
+    const actuel=vehicules.find(x=>x.id===v.id);
+    if(!a || a.factureNo!==actuel.factureNo || a.montant!==montant)throw Error('facture');
+    actuel.avoir=a;
+    localStorage.setItem(CLE_V,JSON.stringify(vehicules));
+    majChoixDoc();
+    montrer(actuel);
+  }catch{
+    GarageUI.informer('Avoir non confirmé. Rouvrez cette même facture et réessayez pour récupérer son numéro.');
+  }finally{$('#creerAvoir').disabled=false;}
+});

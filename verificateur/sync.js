@@ -76,19 +76,75 @@ async function synchroniser(env, req, corps) {
   const compte = app.email;
   if (!(await abonnementOk(env, compte, false))) return json({ ok: false, erreur: 'abonnement' }, 403);
 
+  if (corps.action === 'avoir') {
+    const {id,motif,factureNo} = corps;
+    if (typeof id!=='string' || typeof motif!=='string' || !motif.trim() || motif.length>200)
+      return json({ok:false,erreur:'motif'},400);
+    const f=await env.DB.prepare('SELECT * FROM factures WHERE compte=? AND vehicule=?').bind(compte,id).first();
+    if (!f || factureNo!=='F'+f.annee+'-'+String(f.numero).padStart(4,'0'))
+      return json({ok:false,erreur:'facture'},409);
+    const jour=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Paris'}).format(new Date());
+    const an=jour.slice(0,4);
+    await env.DB.prepare(
+      'INSERT INTO avoirs(compte,vehicule,annee,numero,jour,motif) '+
+      'SELECT ?1,?2,?3,COALESCE(MAX(numero),0)+1,?4,?5 FROM avoirs WHERE compte=?1 AND annee=?3 '+
+      'ON CONFLICT(compte,vehicule) DO NOTHING'
+    ).bind(compte,id,an,jour,motif.trim()).run();
+    const a=await env.DB.prepare('SELECT * FROM avoirs WHERE compte=? AND vehicule=?').bind(compte,id).first();
+    const v=JSON.parse(f.contenu).vehicule;
+    return json({ok:true,avoir:{numero:'A'+a.annee+'-'+String(a.numero).padStart(4,'0'),date:a.jour,
+      motif:a.motif,factureNo,montant:Number(v.prixVendu || v.prixVente)}});
+  }
+  if (corps.action === 'facturer') {
+    const { id, contenu } = corps;
+    if (!id || typeof id !== 'string' || id.length > 80 || contenu?.vehicule?.id !== id ||
+        !contenu.acheteur || !contenu.societe || !(Number(contenu.vehicule.prixVendu || contenu.vehicule.prixVente) > 0))
+      return json({ ok: false, erreur: 'vente' }, 400);
+    const texte = JSON.stringify(contenu);
+    if (new TextEncoder().encode(texte).length > 1400000) return json({ ok:false, erreur:'trop_gros' },413);
+    const jour = new Intl.DateTimeFormat('sv-SE', { timeZone:'Europe/Paris' }).format(new Date());
+    const an = jour.slice(0,4);
+    await env.DB.prepare(
+      "INSERT INTO factures(compte,vehicule,annee,numero,jour,contenu) " +
+      "SELECT ?1,?2,?3,MAX(COALESCE(MAX(numero),0),?4)+1,?5,?6 FROM factures WHERE compte=?1 AND annee=?3 " +
+      "ON CONFLICT(compte,vehicule) DO NOTHING"
+    ).bind(compte,id,an,Number.isSafeInteger(corps.minimum) && corps.minimum > 0 ? corps.minimum : 0,jour,texte).run();
+    const f = await env.DB.prepare('SELECT * FROM factures WHERE compte=? AND vehicule=?').bind(compte,id).first();
+    return json({ok:true, factureNo:'F'+f.annee+'-'+String(f.numero).padStart(4,'0'), factureDate:f.jour, archiveFacture:JSON.parse(f.contenu)});
+  }
+
   const changements = Array.isArray(corps.changements) ? corps.changements : [];
+  const envoyes = [];
   const req1 = [env.DB.prepare('UPDATE appareils SET vu = ? WHERE empreinte = ?').bind(Date.now(), emp)];
   for (const ch of changements.slice(0, 500)) {
     if (!CLES.includes(ch.cle) || typeof ch.id !== 'string' || !ch.id || ch.id.length > 80) continue;
     const data = ch.supprime ? null : JSON.stringify(ch.data ?? null);
     if (data && data.length > TAILLE_MAX) return json({ ok: false, erreur: 'trop_gros', cle: ch.cle, id: ch.id }, 413);
+    envoyes.push(ch);
     req1.push(env.DB.prepare(
       `INSERT INTO fiches (compte, cle, id, data, supprime, seq)
        VALUES (?1, ?2, ?3, ?4, ?5, (SELECT COALESCE(MAX(seq), 0) + 1 FROM fiches WHERE compte = ?1))
-       ON CONFLICT(compte, cle, id) DO UPDATE SET data = excluded.data, supprime = excluded.supprime, seq = excluded.seq`,
-    ).bind(compte, ch.cle, ch.id, data, ch.supprime ? 1 : 0));
+       ON CONFLICT(compte, cle, id) DO UPDATE SET data = excluded.data, supprime = excluded.supprime, seq = excluded.seq
+       WHERE fiches.seq <= ?6
+         AND (fiches.cle != 'vehicules' OR json_extract(fiches.data, '$.archiveFacture') IS NULL OR
+              (json_extract(fiches.data, '$.archiveFacture') IS json_extract(excluded.data, '$.archiveFacture')
+               AND json_extract(fiches.data, '$.factureNo') IS json_extract(excluded.data, '$.factureNo')
+               AND json_extract(fiches.data, '$.factureDate') IS json_extract(excluded.data, '$.factureDate')))
+         AND (fiches.cle != 'vehicules' OR json_extract(fiches.data,'$.avoir') IS NULL OR
+              json_extract(fiches.data,'$.avoir') IS json_extract(excluded.data,'$.avoir'))
+         AND (fiches.data IS NOT excluded.data OR fiches.supprime != excluded.supprime)`,
+    ).bind(compte, ch.cle, ch.id, data, ch.supprime ? 1 : 0, Number(ch.base ?? corps.depuis) || 0));
   }
-  await env.DB.batch(req1);
+  const bilan = await env.DB.batch(req1);
+  for (const [i,ch] of envoyes.entries()) {
+    const ligne = bilan[i+1];
+    if ((ligne.meta?.changes ?? ligne.changes) !== 0) continue;
+    const r = await env.DB.prepare('SELECT data, supprime, seq FROM fiches WHERE compte=? AND cle=? AND id=?')
+      .bind(compte,ch.cle,ch.id).first();
+    if (r && (r.data !== (ch.supprime ? null : JSON.stringify(ch.data)) || !!r.supprime !== !!ch.supprime)) {
+      return json({ok:false, erreur:'conflit', distant:{cle:ch.cle,id:ch.id,seq:r.seq,supprime:!!r.supprime,data:JSON.parse(r.data)}},409);
+    }
+  }
 
   const depuis = Number(corps.depuis) || 0;
   const { results } = await env.DB.prepare('SELECT cle, id, data, supprime, seq FROM fiches WHERE compte = ? AND seq > ? ORDER BY seq LIMIT ?')
@@ -98,7 +154,7 @@ async function synchroniser(env, req, corps) {
   return json({
     ok: true, compte, encore,
     seq: page.length ? page[page.length - 1].seq : depuis,
-    changements: page.map((r) => ({ cle: r.cle, id: r.id, supprime: !!r.supprime, data: r.supprime ? null : JSON.parse(r.data) })),
+    changements: page.map((r) => ({ cle: r.cle, id: r.id, seq:r.seq, supprime: !!r.supprime, data: r.supprime ? null : JSON.parse(r.data) })),
   });
 }
 

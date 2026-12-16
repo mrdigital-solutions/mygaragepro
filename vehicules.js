@@ -66,42 +66,42 @@ const MOTS_GENERIQUES = new Set(['citadine', 'suv', 'compact', 'automatique', 'a
 function motsCles(texte) {
   return sansAccent(texte).split(/[^a-z0-9]+/).filter((m) => m.length >= 3 && !MOTS_VIDES.has(m));
 }
-function acheteursInteresses(v) {
-  if (v.statut === 'vendu') return [];
-  const prix = nombre(v.prixVente);
-  const motsMarque = new Set(motsCles(v.marque));
-  const motsModele = new Set(motsCles(v.modele));
-  const modele = sansAccent(v.modele || '').trim();
-  const energieV = sansAccent(v.energie || '');
-  return clients
-    .filter((c) => c.type === 'acheteur' || c.type === 'prospect')
-    .map((c) => {
-      const cherche = sansAccent(c.vehicule || '');
-      const mots = motsCles(c.vehicule || '');
-      const specifiques = mots.filter((m) => !MOTS_GENERIQUES.has(m));
-      // Le modèle est cité (« 5008 », « Corolla », « Classe E »…)
-      const espace = (t) => ` ${t.replace(/[^a-z0-9]+/g, ' ').trim()} `;
-      const parModele = mots.some((m) => motsModele.has(m)) || (modele.length >= 2 && espace(cherche).includes(espace(modele)));
-      // Seule la marque est citée, sans autre modèle (« une Peugeot »)
-      const parMarque = !parModele && mots.some((m) => motsMarque.has(m)) && specifiques.every((m) => motsMarque.has(m));
-      const budget = nombre(c.prix);
-      const budgetOk = !prix || !budget || budget >= prix * 0.9;
-      const budgetProche = prix && budget && budget >= prix * 0.9 && budget <= prix * 1.35;
-      // Énergie demandée (diesel, essence, hybride, électrique) différente de celle du véhicule
-      const energiesDemandees = ['diesel', 'essence', 'hybride', 'electrique'].filter((e) => cherche.includes(e));
-      const energieDiff = energiesDemandees.length && !energiesDemandees.some((e) => energieV.includes(e));
-      let score = 0;
-      if (parModele && budgetOk) score = 4;
-      else if (parMarque && budgetOk) score = 3;
-      else if (!specifiques.length && budgetProche) score = 1;
-      if (!score) return { c, score: 0 };
-      if (energieDiff) score = score >= 3 ? score - 1 : 0;
-      else if (energiesDemandees.length) score += 1;
-      if (score && v.boite === 'Automatique' && /auto/.test(cherche)) score += 1;
-      return { c, score, parNom: parModele || parMarque };
-    })
-    .filter((x) => x.score > 0)
-    .sort((a, b) => b.score - a.score);
+// Préparer les critères une seule fois pour les véhicules de la page courante.
+const espaceRecherche = t => ' '+t.replace(/[^a-z0-9]+/g,' ').trim()+' ';
+function profilsAcheteurs() {
+  return clients.filter(c=>c.type==='acheteur' || c.type==='prospect').map(c=>{
+    const cherche = sansAccent(c.vehicule || '');
+    const mots = motsCles(cherche);
+    return {c, mots, texte:espaceRecherche(cherche),budget:nombre(c.prix),
+      specifiques:mots.filter(m=>!MOTS_GENERIQUES.has(m)),auto:/auto/.test(cherche),
+      energies:['diesel','essence','hybride','electrique'].filter(e=>cherche.includes(e))};
+  });
+}
+function acheteursInteresses(v,profils,compter=false) {
+  if (v.statut==='vendu') return compter ? 0 : [];
+  const prix = nombre(v.prixVente), marque = new Set(motsCles(v.marque)), modele = new Set(motsCles(v.modele));
+  const nom = sansAccent(v.modele || '').trim(), expression = espaceRecherche(nom);
+  const energie = sansAccent(v.energie || '');
+  const resultat = [];
+  let total = 0;
+  for (const p of profils || profilsAcheteurs()) {
+    const ok = !prix || !p.budget || p.budget>=prix*0.9;
+    if (!ok) continue;
+    const parModele = p.mots.some(m=>modele.has(m)) || (nom.length>=2 && p.texte.includes(expression));
+    const parMarque = !parModele && p.mots.some(m=>marque.has(m)) && p.specifiques.every(m=>marque.has(m));
+    let score = parModele ? 4 : parMarque ? 3 : (!p.specifiques.length && prix && p.budget && p.budget<=prix*1.35 ? 1 : 0);
+    if (!score) continue;
+    if (p.energies.length) {
+      if (p.energies.some(e=>energie.includes(e))) score++;
+      else if (score>=3) score--;
+      else continue;
+    }
+    total++;
+    if (compter) continue;
+    if (v.boite==='Automatique' && p.auto) score++;
+    resultat.push({c:p.c,score,parNom:parModele || parMarque});
+  }
+  return compter ? total : resultat.sort((a,b)=>b.score-a.score);
 }
 
 /* ---------- Affichage ---------- */
@@ -142,10 +142,11 @@ function rendreVehicules() {
   }
   if (!liste.length) { zone.innerHTML = '<div class="vide">Aucun véhicule ne correspond.</div>'; return; }
 
-  zone.innerHTML = liste.map((v) => {
+  const profils = COFFRE.droit('clients') ? profilsAcheteurs() : [];
+  afficherPage(zone,liste,24,filtreV+'|'+q,(v) => {
     const marge = margeVehicule(v);
     const j = joursEnStock(v);
-    const interesses = COFFRE.droit('clients') ? acheteursInteresses(v) : [];
+    const nbInteresses = acheteursInteresses(v,profils,true);
     const badges = [`<span class="badge s-${v.statut}">${STATUTS[v.statut]}</span>`];
     if (v.provenance && v.provenance !== 'particulier') badges.push(`<span class="badge b-prov">${PROVENANCES[v.provenance]}</span>`);
     if ((v.provenance === 'ex-taxi' || v.provenance === 'ex-vtc') && v.statut !== 'vendu') {
@@ -164,20 +165,20 @@ function rendreVehicules() {
     return `<div class="client vehicule v-${v.statut}" data-id="${v.id}">
       <div><span class="titre" data-action="ouvrirV">${esc(titreVehicule(v))}</span> ${badges.join(' ')}</div>
       <div class="actions">
-        ${interesses.length ? `<button class="btn-interesses" data-action="interesses" title="Acheteurs qui cherchent ce type de véhicule">${ic('user-search')} ${interesses.length} acheteur${interesses.length > 1 ? 's' : ''}</button>` : ''}
+        ${nbInteresses ? `<button class="btn-interesses" data-action="interesses" title="Acheteurs qui cherchent ce type de véhicule">${ic('user-search')} ${nbInteresses} acheteur${nbInteresses > 1 ? 's' : ''}</button>` : ''}
         ${lienAnnonce(v)}
-        <button class="btn" data-action="ouvrirV" title="Ouvrir la fiche">${ic('pencil')}</button>
+        <button class="btn" data-action="ouvrirV" aria-label="Modifier la fiche véhicule" title="Ouvrir la fiche">${ic('pencil')}</button>
       </div>
       <div class="infos">${infos}</div>
       <div class="prix-ligne">${prix}</div>
     </div>`;
-  }).join('');
+  },rendreVehicules);
 }
 
 /* ---------- Fiche véhicule ---------- */
 const CHAMPS_V = ['marque', 'modele', 'version', 'annee', 'km', 'immat', 'vin', 'energie', 'boite', 'couleur', 'provenance', 'statut',
   'dateAchat', 'ct', 'dateMEC', 'paiementAchat', 'annonce', 'prixAchat', 'prixVente', 'vendeurId', 'acheteurId', 'prixVendu', 'dateVente',
-  'paiementVente', 'regimeTVA', 'notes', 'recepisseAchat', 'codeCession', 'acompte', 'dateAcompte', 'paiementAcompte', 'repriseDesc', 'repriseMontant'];
+  'paiementVente', 'echeanceFacture', 'conditionsFacture', 'regimeTVA', 'notes', 'recepisseAchat', 'codeCession', 'acompte', 'dateAcompte', 'paiementAcompte', 'repriseDesc', 'repriseMontant'];
 const CASES_V = ['deposeLumineux', 'deposeTaximetre', 'deposeTerminal', 'deposeMarquage', 'batterieControlee'];
 const CHECKLIST_V = [['chkHistovec', 'Certificat de situation administrative (HistoVec)'], ['chkCT', 'Contrôle technique de moins de 6 mois'],
   ['chkCarteGrise', 'Carte grise barrée et signée'], ['chkCession', 'Certificat ou code de cession'], ['chkFacture', 'Facture et paiement complet'], ['chkCles', 'Double des clés et carnet']];
@@ -303,6 +304,9 @@ function ouvrirVehicule(id, versInteresses = false) {
   (v.frais || []).forEach(ligneFrais);
   $('#titreVehicule').textContent = id ? titreVehicule(v) : 'Nouveau véhicule';
   $('#btnSupprimerV').hidden = !id;
+  for (const nom of ['conditionsFacture','echeanceFacture']) f.elements[nom].readOnly=!!v.factureNo;
+  $('#piecesVehicule').hidden = !id;
+  $('#notePieces').hidden = !!id;
   rendreInteresses(id ? v : null);
   rendreDepensesV();
   majFormulaireV();
@@ -352,7 +356,7 @@ $('#dlgVehicule').addEventListener('close', () => {
 $('#btnCreerReprise').addEventListener('click', () => {
   const v = lireFormulaireV();
   const deja = enEditionV && vehicules.find((x) => x.id === enEditionV)?.repriseId;
-  if (deja && vehicules.some((x) => x.id === deja)) { alert('La fiche du véhicule repris existe déjà.'); return; }
+  if (deja && vehicules.some((x) => x.id === deja)) { GarageUI.informer('La fiche du véhicule repris existe déjà.'); return; }
   const desc = v.repriseDesc;
   const immat = (desc.match(/\b[A-Z]{2}-?[0-9]{3}-?[A-Z]{2}\b/i) || [''])[0].toUpperCase();
   const mots = desc.replace(immat, '').replace(immat.replace(/-/g, ''), '').trim().split(/\s+/);
@@ -367,9 +371,16 @@ $('#btnCreerReprise').addEventListener('click', () => {
   $('#btnCreerReprise').closest('label').hidden = true;
 });
 
-$('#btnSupprimerV').addEventListener('click', () => {
+$('#btnSupprimerV').addEventListener('click', async () => {
   const v = vehicules.find((x) => x.id === enEditionV);
-  if (!v || !confirm(`Supprimer définitivement ${titreVehicule(v)} ?`)) return;
+  if (v?.factureNo) return GarageUI.informer("Ce véhicule est lié à une facture et doit être conservé.");
+  if (!v || !COFFRE.proprio()) return;
+  try {
+    if (typeof indexedDB !== 'undefined' && (await COFFRE.lireDossier(v.id)).length)
+      return GarageUI.informer('Ce véhicule contient des fichiers locaux. Exportez son dossier, puis retirez ses pièces avant de supprimer la fiche.');
+  } catch { return GarageUI.informer('Impossible de vérifier les pièces du véhicule. La fiche a été conservée.'); }
+  if (!await GarageUI.confirmer('Supprimer '+titreVehicule(v)+' ?')) return;
+  versCorbeille('vehicules',v,titreVehicule(v));
   vehicules = vehicules.filter((x) => x.id !== enEditionV);
   $('#dlgVehicule').close('supprime');
   enregistrerVehicules();
@@ -408,12 +419,15 @@ function changerVue(nouvelle) {
   $('#vueCompta').hidden = vue !== 'compta';
   $('#btnAjouter').hidden = vue === 'documents' || (vue === 'aujourdhui' && !COFFRE.droit('clients'));
   $('#btnAjouter').innerHTML = ic('plus') + ' ' + (vue === 'vehicules' ? 'Nouveau véhicule' : vue === 'compta' ? 'Nouvelle dépense' : 'Nouveau client');
-  $('#recherche').placeholder = vue === 'vehicules' ? 'Rechercher une marque, un modèle, une immatriculation…' : 'Rechercher un nom, un numéro, une voiture…';
+  $('#recherche').placeholder = vue === 'vehicules' ? 'Marque, modèle, immatriculation…' : 'Nom, téléphone, véhicule…';
+  $('#btnAjouter').setAttribute('aria-label', $('#btnAjouter').textContent.trim());
+  $('#recherche').hidden = vue === 'documents' || vue === 'compta' || (vue === 'aujourdhui' && !COFFRE.droit('clients'));
+  $$('.onglet').forEach(o => o.setAttribute('aria-current', o.dataset.vue === vue ? 'page' : 'false'));
   rafraichir();
 }
 $('#onglets').addEventListener('click', (e) => {
   const o = e.target.closest('.onglet');
-  if (o) changerVue(o.dataset.vue);
+  if (o) { changerVue(o.dataset.vue); window.scrollTo(0,0); }
 });
 $('#recherche').addEventListener('input', () => {
   if (vue === 'aujourdhui') { changerVue('clients'); return; } // taper une recherche ouvre la liste des clients

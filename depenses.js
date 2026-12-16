@@ -59,8 +59,10 @@ $('#dlgDepense').addEventListener('close', () => {
   enregistrerDepenses();
   toast(i >= 0 ? 'Dépense modifiée' : 'Dépense ajoutée');
 });
-$('#btnSupprimerD').addEventListener('click', () => {
-  if (!depenseOuverte || !confirm('Supprimer cette dépense ?')) return;
+$('#btnSupprimerD').addEventListener('click', async () => {
+  if (!depenseOuverte || !await GarageUI.confirmer('Supprimer cette dépense ?')) return;
+  const fiche = depenses.find(x => x.id === depenseOuverte);
+  versCorbeille('depenses',fiche,fiche.libelle || fiche.date);
   depenses = depenses.filter((x) => x.id !== depenseOuverte);
   $('#dlgDepense').close('supprime');
   enregistrerDepenses();

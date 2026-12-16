@@ -1,0 +1,160 @@
+/* V2.1 – écran uniquement. Les modèles imprimés restent indépendants. */
+:root{--surface-line:#dce4ec;--ombre:0 2px 5px #10274607,0 6px 20px #10274604;--accent:#0b7169}
+body{background:#f3f6fa;font-family:system-ui,"Segoe UI",sans-serif}
+button,input,select,textarea{font-family:inherit}
+:focus-visible{outline:3px solid #148c99;outline-offset:3px}
+main,.barre,.pied-app{max-width:1536px}
+.barre{max-width:1504px}
+header{box-shadow:0 2px 9px #132a4114}
+#bandeauTest{padding:5px 12px;font-size:13px;background:#fff2c6;color:#633f03;box-shadow:none}
+#bandeauTest button{padding:4px 10px}
+.commandes{display:flex;align-items:center;gap:12px;margin:2px 0 20px;background:white;border:1px solid var(--surface-line);border-radius:16px;padding:6px;box-shadow:var(--ombre)}
+.onglets{flex:1;margin:0;border:0}
+.onglet{border:0;border-radius:10px;min-height:44px;margin:0}
+.onglets .onglet.actif{background:#e2f6f2;color:#075d57;font-weight:700}
+.btn.primaire,#btnAjouter{background:var(--accent);border-color:var(--accent);color:white}
+#btnAjouter{min-height:44px;padding-inline:18px;border-radius:11px;font-weight:650}
+.btn.primaire:hover,#btnAjouter:hover{background:#075851}
+#titreJour{font-size:24px;letter-spacing:-.4px}
+#titreJour small{letter-spacing:normal}
+.resume-jour{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.resume-jour>div,.chiffre,main .section-jour,main .client{background:white;border-color:var(--surface-line);border-radius:14px;box-shadow:var(--ombre)}
+.resume-jour>div{display:grid;grid-template-columns:auto 1fr;align-items:center;column-gap:13px;border:1px solid var(--surface-line);padding:16px}
+.resume-jour .ic{grid-row:span 2;width:44px;height:44px;padding:11px;border-radius:13px;color:#09685e;background:#def6ef}
+.resume-jour strong,.chiffre>b{font-size:22px;line-height:1.25;font-variant-numeric:tabular-nums}
+.resume-jour span,.chiffre>span{font-size:14px;color:#495c70}
+.resume-jour>div:last-child{background:#142942;color:white;border-color:#142942}
+.resume-jour>div:last-child span{color:#d8e6f4}
+.resume-jour>div:last-child .ic{background:#204659;color:#75efdc}
+main .section-jour:not(.t-rouge){background:#fff}
+.section-jour>h3{font-size:17px}
+main .section-jour{padding:17px}
+main .liste{gap:10px}
+main .client{padding:15px 17px;gap:9px 16px}
+main .client .actions{align-items:center}
+main .vehicule .actions{grid-row:span 3}
+main .client .infos,main .prix-ligne{color:#495c70;line-height:1.45}
+.client .appel,.client .wa{min-height:44px;justify-content:center;font-size:15px}
+.client .appel{background:#127046}
+.client .wa,.interesse .wa{background:#e8f8ef;color:#11683d;border:1px solid #a6dfbf}
+.client .wa:hover{background:#d4f3e2}
+.rappel-actions .mini{min-height:32px;padding:5px 10px}
+.filtres{gap:7px;margin:14px 0}
+.filtres .puce:not(.actif){border:1px solid #cdd8e2;color:#35485d;background:white}
+.filtres .puce:hover{border-color:var(--accent)}
+.chiffres{gap:12px}
+.chiffres .chiffre{padding:14px;min-width:0;overflow-wrap:anywhere}
+#comptaChiffres{grid-template-columns:repeat(7,minmax(0,1fr))}
+#comptaManques li{padding:9px 4px;line-height:1.5;border-bottom:1px solid #e8edf2}
+#comptaManques li:last-child{border:0}
+#vueCompta .operations{font:14px/1.45 system-ui;color:#18324a}
+#vueCompta .operations :is(th,td){padding:11px 8px;border:0;border-bottom:1px solid #e2e8ef;overflow-wrap:normal}
+#vueCompta .operations th{background:#edf3f8;text-align:left;font-size:13px;font-weight:650}
+#vueCompta .operations tr:nth-child(odd):not(.total){background:#f7f9fc}
+#vueCompta .operations tr:hover:not(.total){background:#eef9f8}
+#vueCompta .operations .droite{white-space:nowrap}
+dialog::backdrop{background:#081c32a6;backdrop-filter:blur(3px)}
+#dlgClient,#dlgMenu{width:min(760px,96vw)}
+.d-tete{background:#f7fafc}
+.d-pied{align-items:center;background:white}
+.d-pied .danger{border-color:transparent}
+.d-pied .primaire{min-width:110px}
+.d-corps .bloc{padding:14px;background:white;border-color:#d6e0e9}
+.d-corps legend{color:#183750;font-weight:650}
+.menu-liste .menu-groupe{font-weight:700;color:var(--accent);letter-spacing:.07em}
+.menu-liste .btn{line-height:1.4;border-color:#dce4ec}
+.menu-liste small{margin-top:4px}
+@media(min-width:761px){
+ .menu-liste{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .menu-liste p{grid-column:1/-1}
+ .menu-liste .btn{min-height:80px}
+}
+@media(max-width:1350px){
+ #comptaChiffres{grid-template-columns:repeat(4,minmax(0,1fr))}
+ #comptaChiffres>.chiffre:last-child:nth-child(7){grid-column:span 2}
+}
+@media(max-width:960px){
+ .commandes{gap:4px}
+ .onglet{font-size:14px;gap:4px;padding-inline:6px}
+ #btnAjouter{padding-inline:10px}
+ .resume-jour,#comptaChiffres,#chiffresStock{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .resume-jour>div:last-child:nth-child(odd),#chiffresStock>.chiffre:last-child:nth-child(odd){grid-column:1/-1}
+ main .client{grid-template-columns:minmax(0,1fr);position:relative;padding:13px}
+ main .client>div:first-child{padding-right:45px;min-height:32px;line-height:1.6}
+ main .client .actions{grid-row:auto;order:5;gap:8px}
+ .client .actions>.btn[data-action^="ouvrir"]{position:absolute;right:8px;top:8px;min-height:40px;width:40px;padding:4px}
+
+ .client .actions:not(:has(a,button:not([data-action^="ouvrir"]))):has(.btn){display:contents}
+ .client .actions .appel{flex:1.25}
+ .client .actions .wa{flex:1}
+ .client .actions :is(.appel,.wa){padding:8px 4px;font-size:14px;white-space:nowrap}
+ .client .rappel-actions{margin-top:4px}
+ .client .rappel-actions .mini{min-height:38px}
+ #vueCompta .operations,#vueCompta .operations tbody{display:block;width:100%;min-width:0}
+ #vueCompta .operations tr.colonnes{position:absolute;clip-path:inset(100%);height:1px;width:1px;overflow:hidden}
+ #vueCompta .operations tr.operation{display:block;border:1px solid var(--surface-line);background:#fff;border-radius:12px;padding:7px 12px;margin-top:10px}
+ #vueCompta .operations tr.total{background:#e9f4f1}
+ #vueCompta .operations tr td{display:grid;grid-template-columns:minmax(0,43fr) minmax(0,57fr);gap:8px;align-items:center;text-align:right;padding:8px 0;white-space:normal;overflow-wrap:anywhere;font-size:14px}
+ #vueCompta .operations td::before{content:attr(data-libelle);color:#516578;font-size:13px;text-align:left;font-weight:500}
+ #vueCompta .operations td:last-child{border:0}
+ #vueCompta .operations td.sans-valeur{display:none}
+ #vueCompta .operations td[colspan]{display:block;text-align:left}
+ #vueCompta .operations td:has(input){display:flex;flex-wrap:wrap;justify-content:space-between}
+ #vueCompta .operations input[type=checkbox]{width:22px;height:22px}
+}
+@media(max-width:760px){
+ :root{--dock:calc(68px + env(safe-area-inset-bottom));scroll-padding-bottom:var(--dock)}
+ body{padding-bottom:var(--dock)}
+ main{padding:12px 10px 24px}
+ .commandes{position:fixed;inset:auto 0 0;z-index:10;padding:5px 5px calc(5px + env(safe-area-inset-bottom));margin:0;border-radius:0;border-width:1px 0 0;box-shadow:0 -4px 18px #12294212;gap:3px}
+ #onglets{gap:0;min-width:0}
+ #onglets .onglet{flex:1 1 0;min-width:0;flex-direction:column;justify-content:center;font-size:clamp(9px,2.52vw,13px);padding:4px 0;gap:4px;min-height:56px;letter-spacing:-.2px}
+ #onglets .ic{width:21px;height:21px}
+ #btnAjouter{flex:0 0 44px;width:44px;height:44px;display:grid;place-items:center;font-size:0;padding:0;gap:0}
+ #btnAjouter .ic{width:24px;height:24px;margin:0}
+ header{position:static;padding:7px 12px}
+ .barre{gap:6px}
+ body.theme-mgp .logo .voiture.defaut{width:34px;height:34px}
+ #ligne1{font-size:clamp(13px,3.8vw,18px)}
+ #recherche{order:6;flex:1 0 100%;width:100%;padding:8px 12px;min-height:40px}
+ #bandeauTest{font-size:12px;gap:5px;padding:4px}
+ #bandeauTest button{min-height:32px}
+ #titreJour{font-size:20px;margin-top:0}
+ .resume-jour>div{padding:9px;column-gap:7px}
+ .resume-jour .ic{width:30px;height:30px;padding:6px;border-radius:9px}
+ .resume-jour span,.chiffre>span{font-size:12px}
+ .resume-jour strong,.chiffre>b{font-size:17px}
+ .chiffres .chiffre{padding:10px}
+ .jour{gap:10px}
+ main .section-jour{padding:11px}
+ .section-jour .liste .client{padding:11px}
+ .client .infos,.client .prix-ligne{gap:4px 10px;font-size:13px}
+ .filtres{gap:6px}
+ .filtres .puce{font-size:14px;padding:6px 11px;min-height:38px}
+ #vueDocuments .btn{white-space:normal;text-align:left;min-height:44px}
+ :is(#dlgClient,#dlgVehicule,#dlgSociete,#dlgDepense,#dlgMenu)[open]{width:100%!important;height:100vh;max-height:100vh;height:100dvh;max-height:100dvh;max-width:100%;margin:0;border-radius:0;overflow:hidden;display:flex;flex-direction:column}
+ :is(#formClient,#formVehicule,#formSociete,#formDepense){display:flex;flex-direction:column;min-height:0;flex:1}
+ :is(#dlgClient,#dlgVehicule,#dlgSociete,#dlgDepense,#dlgMenu) .d-corps{flex:1;max-height:none;min-height:0;padding:10px 12px 20px}
+ .d-pied,.d-tete{flex-shrink:0}
+ .d-pied .btn{font-size:14px;min-width:0;min-height:44px}
+ .d-corps .bloc{padding:10px}
+ .choix-type .ct-titre{flex-basis:100%}
+}
+@media(max-width:365px){
+ .client .actions :is(.appel,.wa){font-size:13px}
+ .client .actions :is(.appel,.wa) .ic{margin-right:3px;width:15px}
+ .resume-jour .ic{display:none}
+ .resume-jour>div{grid-template-columns:1fr}
+ #onglets .onglet{font-size:8.8px}
+}
+@media(max-width:760px){
+ .toast{bottom:calc(var(--dock) + 10px)}
+ #vueCompta .tableau-police .police{min-width:0}
+ #vueCompta .tableau-police .operations{table-layout:auto}
+ .commandes #btnAjouter{display:flex;align-items:center;justify-content:center;overflow:hidden}
+ #btnAjouter .ic{flex-shrink:0}
+}
+@media(min-width:961px){
+ main .client .actions{grid-column:2;grid-row:1 / span 2}
+ main .vehicule .actions{grid-row:1 / span 3}
+}

@@ -46,6 +46,27 @@ function section(icone, titre, aide, nb, contenu, rienAFaire, teinte = '') {
 }
 
 const tousVehicules = () => vehicules;
+function indicateursGarage(vehicules,stock,depenses,jour) {
+  const mois = jour.slice(0,7);
+  const duMois = date => !!date && date.startsWith(mois) && date <= jour;
+  const ventesFigees = vehicules.map(v=>v.archiveFacture ? {...v,...v.archiveFacture.vehicule,statut:'vendu',dateVente:v.archiveFacture.vehicule.dateVente || v.factureDate} : v);
+  const ventes = ventesFigees.filter(v => v.statut === 'vendu' && duMois(v.dateVente));
+  const avoirs = ventesFigees.filter(v=>v.avoir && duMois(v.avoir.date));
+  const somme = (liste, valeur) => liste.reduce((total,x) => total + valeur(x),0);
+  const marges = ventes.map(margeVehicule).filter(m => m !== null);
+  const ages = stock.map(joursEnStock).filter(Number.isFinite);
+  return [
+    ['Ventes du mois',ventes.length],
+    ['Ventes après avoirs',prixFr(somme(ventes,prixFinalV)-somme(avoirs,v=>v.avoir.montant))],
+    ['Marge sur ventes',marges.length === ventes.length && avoirs.every(v=>margeVehicule(v)!==null) ? prixFr(somme(marges,n=>n)-somme(avoirs,margeVehicule)) : 'À compléter'],
+    ['Dépenses du mois',prixFr(somme(depenses.filter(d=>duMois(d.date)),d=>nombre(d.montant)))],
+    ['En stock',stock.length],
+    ['Coût du stock',stock.some(v=>!v.prixAchat) ? 'À compléter' : prixFr(somme(stock,coutRevient))],
+    ['Âge moyen du stock',ages.length ? Math.round(somme(ages,n=>n)/ages.length)+' j' : '—'],
+    ['Plus de 90 jours',ages.filter(n=>n>90).length]
+  ];
+}
+
 function rendreAujourdhui() {
   const auj = aujourdhui();
   const voirV = COFFRE.droit('vehicules'), voirC = COFFRE.droit('clients');
@@ -62,7 +83,7 @@ function rendreAujourdhui() {
   // 2. Réservations en cours
   const reserves = vehicules.filter((v) => v.statut === 'reserve');
   const htmlReserves = reserves.map((v) => ligneVehicule(v,
-    `${infosV(v)} · Prix <b>${prixFr(v.prixVente || 0)}</b>${v.acheteurId ? ` · Réservé par ${esc(nomClient(v.acheteurId))}` : ''}${nombre(v.acompte) ? ` · Acompte ${prixFr(nombre(v.acompte))}` : ''}${nombre(v.acompte) || nombre(v.repriseMontant) ? ` · Reste <b>${prixFr(resteAPayer(v))}</b>` : ''}${v.notes ? ` · ${esc(v.notes)}` : ''}`,
+    `${infosV(v)}${COFFRE.droit('ventes') ? ' · Prix <b>' + prixFr(v.prixVente || 0) + '</b>' : ''}${v.acheteurId ? ` · Réservé par ${esc(nomClient(v.acheteurId))}` : ''}${nombre(v.acompte) ? ` · Acompte ${prixFr(nombre(v.acompte))}` : ''}${nombre(v.acompte) || nombre(v.repriseMontant) ? ` · Reste <b>${prixFr(resteAPayer(v))}</b>` : ''}${v.notes ? ` · ${esc(v.notes)}` : ''}`,
     v.acheteurId ? (checklistManquante(v).length ? `Papiers à préparer : ${checklistManquante(v).join(', ')}` : '') : 'Client de la réservation non indiqué',
     v.acheteurId ? boutonAppelClient(v.acheteurId, `réservation ${titreVehicule(v)}`) : '')).join('');
 
@@ -120,7 +141,7 @@ function rendreAujourdhui() {
   const htmlDormants = dormants.map((v) => {
     const marge = margeVehicule(v);
     return ligneVehicule(v,
-      `${infosV(v)} · Prix <b>${prixFr(v.prixVente || 0)}</b>${marge !== null ? ` · Marge actuelle <b class="${marge >= 0 ? 'marge-pos' : 'marge-neg'}">${prixFr(marge)}</b>` : ''}`,
+      `${infosV(v)}${COFFRE.droit('ventes') ? ' · Prix <b>' + prixFr(v.prixVente || 0) + '</b>' : ''}${marge !== null ? ` · Marge actuelle <b class="${marge >= 0 ? 'marge-pos' : 'marge-neg'}">${prixFr(marge)}</b>` : ''}`,
       `En stock depuis ${joursEnStock(v)} jours : baisser le prix ou relancer l'annonce`, lienAnnonce(v));
   }).join('');
 
@@ -136,7 +157,17 @@ function rendreAujourdhui() {
   const dateLongue = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
   $('#titreJour').innerHTML = `Bonjour ${esc(COFFRE.prenom())} <svg class="ic salut" aria-hidden="true"><use href="#i-hand"/></svg> <small>${dateLongue.charAt(0).toUpperCase() + dateLongue.slice(1)} · ${total ? `${total} point${total > 1 ? 's' : ''} à voir aujourd'hui` : 'rien d\'urgent aujourd\'hui'}</small>`;
 
-  $('#jour').innerHTML = [
+  const bilan = COFFRE.proprio() ? '<details class="section-jour bilan-jour"><summary>Activité du mois et stock</summary><dl>' +
+    indicateursGarage(vehicules,enStock,depenses,auj).map(([lib,valeur]) => '<div><dt>'+lib+'</dt><dd>'+valeur+'</dd></div>').join('') +
+    '</dl><small>La marge déduit les frais liés aux véhicules. Ces frais figurent aussi dans les dépenses. Les ventes sans date sont exclues.</small></details>' : '';
+  const statsJour = [
+    ...(voirC ? [[rappels.length,'À rappeler','phone']] : []),
+    ...(voirV ? [[enStock.length,'En stock','car'], [vendusIncomplets.length,'Ventes à compléter','file-text']] : []),
+    [total,'Points du jour','clipboard-list']
+  ];
+  const resumeJour = '<div class="resume-jour">'+ statsJour.map(([n,label,icone]) =>
+    '<div>'+ic(icone)+'<strong>'+n+'</strong><span>'+label+'</span></div>').join('')+'</div>';
+  $('#jour').innerHTML = [resumeJour,bilan,
     ...(voirC ? [section('bell', 'Clients à rappeler', 'Appelez, puis cliquez sur « Fait » ou « Reporter ».', rappels.length, htmlRappels, 'Aucun rappel prévu aujourd\'hui.', 't-or')] : []),
     ...(vendusIncomplets.length ? [section('triangle-alert', 'Vendus : papiers manquants', 'La voiture est vendue mais des papiers ne sont pas cochés. À régler tout de suite : sans cession déclarée, les amendes de l’acheteur peuvent arriver au garage.', vendusIncomplets.length, `<div class="lignes">${htmlVendusIncomplets}</div>`, '', 't-rouge')] : []),
     ...(voirV ? [section('handshake', 'Réservations en cours', 'Véhicules réservés : relancer le client pour finaliser la vente.', reserves.length, `<div class="lignes">${htmlReserves}</div>`, 'Aucune réservation en cours.', 't-vert'),

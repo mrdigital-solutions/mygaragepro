@@ -1,7 +1,7 @@
 /* MyGarage Pro – synchronisation entre les appareils d'un même abonné (ordinateur, téléphone, tablette).
    Chaque appareil garde ses données (localStorage) et échange les fiches modifiées avec le serveur
    (Cloudflare D1, UE). Connexion par code à 6 chiffres envoyé à l'e-mail de l'abonnement.
-   Règle en cas de modification simultanée : la dernière fiche envoyée l'emporte (fiche par fiche). */
+   Règle en cas de modification simultanée : la synchronisation attend un choix (fiche par fiche). */
 const SYNC = {
   // Comme dans licence.js : sur le PC, serveur d'essai (verificateur/essai.mjs), jamais les vraies données
   url: (['localhost', '127.0.0.1'].includes(location.hostname) ? 'http://localhost:8831' : 'https://mygaragepro-verif.mrdigitalsolutions.workers.dev') + '/sync',
@@ -45,14 +45,16 @@ function syncFiches(nom) {
 function syncComparer(noms) {
   const photo = syncLire(SYNC.clePhoto, {});
   const attente = syncLire(SYNC.cleAttente, {});
+  const sequence = syncEtat()?.seq ?? 0;
+  const base = (nom,id) => attente[nom+'|'+id]?.base ?? sequence;
   for (const nom of noms || [...syncASurveiller]) {
     const fiches = syncFiches(nom);
     const connues = photo[nom] || {};
     for (const [id, f] of Object.entries(fiches)) {
       const e = syncEmpreinte(JSON.stringify(f));
-      if (connues[id] !== e) attente[nom + '|' + id] = { cle: nom, id, data: f };
+      if (connues[id] !== e) attente[nom + '|' + id] = { cle: nom, id, base:base(nom,id), data: f };
     }
-    for (const id of Object.keys(connues)) if (!fiches[id]) attente[nom + '|' + id] = { cle: nom, id, supprime: true };
+    for (const id of Object.keys(connues)) if (!fiches[id]) attente[nom + '|' + id] = { cle: nom, id, base:base(nom,id), supprime: true };
   }
   syncASurveiller.clear();
   setItemOrigine.call(localStorage, SYNC.cleAttente, JSON.stringify(attente));
@@ -71,6 +73,7 @@ async function syncAppel(chemin, corps, jeton) {
   return d;
 }
 
+let conflitSync = null;
 let syncEnCours = null, syncMinuteur = null, syncErreur = '';
 function syncPlanifier(ms) {
   clearTimeout(syncMinuteur);
@@ -78,16 +81,18 @@ function syncPlanifier(ms) {
 }
 
 async function syncMaintenant() {
+  if (restaurationEnCours || document.querySelector('.mgp-dialogue[open]')) return syncPlanifier(2000);
   if (!syncConnecte()) return;
   if (syncEnCours) return syncEnCours;
   syncEnCours = (async () => {
+    await Promise.resolve();
+    let recu = false;
     try {
       if (!navigator.onLine) throw Object.assign(new Error('horsligne'), { code: 'horsligne' });
-      let tour = 0, recu = false;
+      let tour = 0;
       // Premier passage sur cet appareil : on récupère d'abord tout ce qui est en ligne,
       // pour ne pas écraser la fiche Société (SIRET, adresse…) déjà remplie ailleurs.
       if (syncEtat().premier) {
-        setItemOrigine.call(localStorage, SYNC.cleAttente, '{}');
         for (let p = 0; p < 200; p++) {
           const e = syncEtat();
           const d = await syncAppel('', { depuis: e.seq || 0, changements: [] }, e.jeton);
@@ -104,12 +109,19 @@ async function syncMaintenant() {
         const attente = syncLire(SYNC.cleAttente, {});
         const envoi = Object.values(attente).slice(0, 200);
         const d = await syncAppel('', { depuis: etat.seq || 0, changements: envoi }, etat.jeton);
+        // Une saisie peut précéder de quelques millisecondes la réponse réseau.
+        if (syncASurveiller.size) syncComparer();
         // Ce qui vient d'être envoyé est désormais connu du serveur
         const photo = syncLire(SYNC.clePhoto, {});
         const reste = syncLire(SYNC.cleAttente, {});
         for (const ch of envoi) {
           const k = ch.cle + '|' + ch.id;
-          if (JSON.stringify(reste[k]) === JSON.stringify(ch)) delete reste[k]; // pas re-modifiée entre-temps
+          if (JSON.stringify(reste[k]) === JSON.stringify(ch)) delete reste[k];
+          else if (reste[k]) {
+            const echo = d.changements.find(x => x.cle === ch.cle && x.id === ch.id);
+            if (echo && !!echo.supprime === !!ch.supprime && (ch.supprime || JSON.stringify(echo.data) === JSON.stringify(ch.data)))
+              reste[k].base = echo.seq;
+          }
           photo[ch.cle] = photo[ch.cle] || {};
           if (ch.supprime) delete photo[ch.cle][ch.id]; else photo[ch.cle][ch.id] = syncEmpreinte(JSON.stringify(ch.data));
         }
@@ -120,13 +132,15 @@ async function syncMaintenant() {
         const encoreAEnvoyer = Object.keys(syncLire(SYNC.cleAttente, {})).length > 0 && envoi.length === 200;
         if ((!d.encore && !encoreAEnvoyer) || ++tour > 50) break;
       }
+      conflitSync = null;
       syncErreur = '';
-      if (recu) syncRafraichirAppli();
     } catch (e) {
+      conflitSync = e.d?.distant || null;
       syncErreur = e.code || 'reseau';
       if (e.code === 'jeton') syncOublier(); // appareil déconnecté ailleurs
     } finally {
       syncEnCours = null;
+      if (recu) syncRafraichirAppli();
       syncMajAffichage();
       if (syncConnecte() && syncErreur !== 'abonnement') syncPlanifier(syncErreur ? 60000 : SYNC.intervalle);
     }
@@ -167,6 +181,11 @@ function syncAppliquer(changements, premier) {
         if (ch.supprime) delete photo[nom][ch.id]; else photo[nom][ch.id] = syncEmpreinte(JSON.stringify(ch.data));
         if (attente[nom + '|' + ch.id]) continue; // la version de cet appareil partira au prochain envoi
         const i = index.get(ch.id);
+        // Une reconnexion après restauration ne doit pas écraser la copie locale.
+        if (premier && i !== undefined && (ch.supprime || JSON.stringify(tab[i]) !== JSON.stringify(ch.data))) {
+          attente[nom+'|'+ch.id] = {cle:nom,id:ch.id,data:tab[i],base:0};
+          continue;
+        }
         if (ch.supprime) { if (i !== undefined) { tab[i] = null; modifie = true; } }
         else if (i !== undefined) { tab[i] = ch.data; modifie = true; }
         else { index.set(ch.id, tab.length); tab.push(ch.data); modifie = true; }
@@ -175,6 +194,7 @@ function syncAppliquer(changements, premier) {
     }
   } finally { syncApplique = false; }
   setItemOrigine.call(localStorage, SYNC.clePhoto, JSON.stringify(photo));
+  if (premier) setItemOrigine.call(localStorage,SYNC.cleAttente,JSON.stringify(attente));
   // Compteurs fusionnés ou société complétée : différents du serveur → renvoyés
   syncComparer(SYNC_OBJETS);
   return modifie;
@@ -193,12 +213,17 @@ function syncRafraichirAppli() {
 let syncAReafficher = false;
 
 function syncOublier() {
+  conflitSync = null;
   for (const k of [SYNC.cleEtat, SYNC.cleAttente, SYNC.clePhoto]) localStorage.removeItem(k);
   clearTimeout(syncMinuteur);
 }
 
 /* ---------- Fenêtre « Synchroniser mes appareils » ---------- */
 const MESSAGES_SYNC = {
+  trop_gros:'Une fiche dépasse la taille acceptée. Réduisez les images associées avant de synchroniser.',
+  conflit:'Deux versions existent. Sélectionnez « Résoudre le conflit » pour les comparer.',
+  serveur:'Le serveur ne répond pas correctement. Les modifications restent sur cet appareil. Nouvel essai automatique.',
+  jeton:'La connexion a expiré. Demandez un nouveau code pour relier cet appareil.',
   abonnement: 'Aucun abonnement actif pour cette adresse. Utilisez l’e-mail de votre abonnement MyGarage Pro.',
   attendre: 'Un code vient d’être envoyé : patientez une minute avant d’en demander un autre.',
   envoi: 'L’e-mail n’a pas pu partir. Réessayez dans un instant.',
@@ -212,6 +237,7 @@ function syncTexteEtat() {
   if (MODE_TEST) return 'Indisponible en mode test.';
   const e = syncEtat();
   if (!e || !e.jeton) return 'Retrouvez vos données sur ordinateur, téléphone et tablette.';
+  if (syncErreur === 'conflit') return 'Conflit entre appareils. Ouvrez la synchronisation pour choisir la version à garder.';
   if (syncErreur === 'abonnement') return 'En pause : abonnement inactif.';
   if (syncErreur) return 'Connecté · ' + (syncErreur === 'horsligne' ? 'hors connexion' : 'nouvel essai bientôt');
   const quand = e.derniere ? new Date(e.derniere).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : '';
@@ -224,6 +250,7 @@ function syncMajAffichage() {
 }
 function syncAfficherDialogue(reinit) {
   const co = syncConnecte();
+  $('#syncForcer').lastChild.textContent = conflitSync ? ' Résoudre le conflit' : ' Synchroniser maintenant';
   $('#syncDeconnecte').hidden = co;
   $('#syncConnecte').hidden = !co;
   if (co) {
@@ -238,7 +265,7 @@ function syncAfficherDialogue(reinit) {
   }
 }
 function ouvrirSync() {
-  if (MODE_TEST) { alert('La synchronisation n’est pas disponible en mode test (clients fictifs).'); return; }
+  if (MODE_TEST) { GarageUI.informer('La synchronisation n’est pas disponible en mode test (clients fictifs).'); return; }
   syncAfficherDialogue(true);
   $('#dlgSync').showModal();
 }
@@ -277,9 +304,53 @@ $('#syncValider').addEventListener('click', async () => {
 });
 $('#syncCode').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('#syncValider').click(); } });
 $('#syncEmail').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('#syncEnvoyer').click(); } });
-$('#syncForcer').addEventListener('click', () => syncMaintenant());
+$('#syncForcer').addEventListener('click', async () => {
+  if (syncEnCours) await syncEnCours;
+  if (conflitSync && syncConnecte()) {
+    if (!COFFRE.proprio()) return;
+    const r = conflitSync, k = r.cle+'|'+r.id;
+    syncComparer([r.cle]);
+    const file = syncLire(SYNC.cleAttente, {});
+    const l = file[k];
+    if (l) {
+      const champs = {nom:'Nom',prenom:'Prénom',adresse:'Adresse',ville:'Ville',cp:'Code postal',tel:'Téléphone',email:'E-mail',prix:'Budget',prixAchat:'Prix d’achat',prixVente:'Prix de vente',prixVendu:'Prix définitif',statut:'Statut',immat:'Immatriculation',factureNo:'Facture',dateVente:'Date de vente'};
+      const differences = [...new Set([...Object.keys(l.data || {}),...Object.keys(r.data || {})])]
+        .filter(c=>c!=='id' && JSON.stringify(l.data?.[c])!==JSON.stringify(r.data?.[c]));
+      const description = x => {
+        if (x.supprime) return 'Fiche supprimée';
+        const fiche = x.data || {};
+        const titre = [fiche.nom,fiche.prenom,fiche.marque,fiche.modele,fiche.immat,fiche.libelle].filter(Boolean).join(' ');
+        const lignes = differences.map(c=>{
+          const valeur = fiche[c];
+          const texte = valeur == null || valeur === '' ? 'Non renseigné' :
+            c==='logo' ? 'Logo présent' : Array.isArray(valeur) ? valeur.length+' éléments' :
+            typeof valeur==='object' ? 'Contenu modifié' : typeof valeur==='boolean' ? (valeur?'Oui':'Non') : String(valeur).slice(0,200);
+          return (champs[c] || c.replace(/[A-Z]/g,m=>' '+m.toLowerCase()))+' · '+texte;
+        });
+        return [titre,...lignes].filter(Boolean).join('\n') || 'Fiche enregistrée';
+      };
+      const factureDistante = r.data?.factureNo, factureLocale = l.data?.factureNo;
+      const choix = await GarageUI.choisir('Version à garder · '+r.cle,[
+        ['Cet appareil',description(l),'1'],['Serveur',description(r),'2']
+      ]);
+      if (!['1','2'].includes(choix)) return;
+      if (JSON.stringify(file)!==JSON.stringify(syncLire(SYNC.cleAttente,{})))
+        return GarageUI.informer('La fiche a changé pendant la comparaison. Rouvrez le conflit pour voir les dernières modifications.');
+      if (factureDistante && !factureLocale && choix === '1') return GarageUI.informer('La version serveur contient une facture. Conservez cette version.');
+      if (factureLocale && !factureDistante && choix === '2') return GarageUI.informer('La version locale contient une facture. Conservez cette version.');
+      if ((choix==='1' && r.data?.avoir && !l.data?.avoir) || (choix==='2' && l.data?.avoir && !r.data?.avoir))
+        return GarageUI.informer('Conservez la version qui contient l’avoir.');
+      if (choix === '1') l.base = r.seq;
+      else delete file[k];
+      setItemOrigine.call(localStorage,SYNC.cleAttente,JSON.stringify(file));
+      if (choix === '2') { syncAppliquer([r]); syncRafraichirAppli(); }
+    }
+    conflitSync = null;
+  }
+  syncMaintenant();
+});
 $('#syncQuitter').addEventListener('click', async () => {
-  if (!confirm('Déconnecter cet appareil ?\nSes données restent ici, mais ne seront plus mises à jour avec vos autres appareils.')) return;
+  if (!await GarageUI.confirmer('Déconnecter cet appareil ?\nSes données restent ici, mais ne seront plus mises à jour avec vos autres appareils.')) return;
   const e = syncEtat();
   try { await syncAppel('/deconnexion', {}, e && e.jeton); } catch { /* tant pis : le jeton est oublié ici */ }
   syncOublier(); syncErreur = '';

@@ -163,7 +163,7 @@ $('#dlgBienvenue').addEventListener('close', () => {
   if (nom) societe.nom = nom;
   if (bvLogo) societe.logo = bvLogo;
   if (nom || bvLogo) {
-    try { localStorage.setItem(CLE_SOCIETE, JSON.stringify(societe)); } catch { alert('Le logo est trop lourd : choisissez une image plus petite.'); }
+    try { localStorage.setItem(CLE_SOCIETE, JSON.stringify(societe)); } catch { GarageUI.informer('Le logo est trop lourd : choisissez une image plus petite.'); }
     majEntete(); rendreDocuments();
   }
   const v = $('#dlgBienvenue').returnValue;
@@ -179,14 +179,14 @@ document.addEventListener('submit', (e) => {
   const sub = e.submitter;
   if (sub && sub.value === 'annuler') return;
   e.preventDefault(); e.stopImmediatePropagation();
-  alert('Abonnement inactif : l’appli est en consultation seule.\nRéactivez votre abonnement pour enregistrer des modifications.');
+  GarageUI.informer('Abonnement inactif : l’appli est en consultation seule.\nRéactivez votre abonnement pour enregistrer des modifications.');
 }, true);
 document.addEventListener('click', (e) => {
   if (!lectureSeule()) return;
   const b = e.target.closest('#btnAjouter, [data-action="rappel-fait"], [data-action="reporter"], #mImporter, #mRestaurer');
   if (!b) return;
   e.preventDefault(); e.stopImmediatePropagation();
-  alert('Abonnement inactif : l’appli est en consultation seule.\nRéactivez votre abonnement pour ajouter ou modifier.');
+  GarageUI.informer('Abonnement inactif : l’appli est en consultation seule.\nRéactivez votre abonnement pour ajouter ou modifier.');
 }, true);
 
 /* Au démarrage */

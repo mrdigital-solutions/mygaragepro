@@ -8,9 +8,11 @@ const MM_PT = 72 / 25.4; // points PDF par millimètre
 const ECHELLE_PDF = 2.2; // finesse du rendu (≈ 200 points par pouce)
 
 async function imageEnDataUrl(src) {
+  if (src.startsWith('data:image/')) return src;
   const r = await fetch(src);
+  if (!r.ok) throw Error('image');
   const b = await r.blob();
-  return new Promise((ok) => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.readAsDataURL(b); });
+  return new Promise((ok,ko) => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.onerror = () => ko(Error('image')); fr.readAsDataURL(b); });
 }
 function styleDeLaPage() {
   return Array.from(document.querySelectorAll('style')).map((s) => s.textContent).join('\n');
@@ -24,7 +26,18 @@ function pointsDeCoupe(conteneur) {
     pts.add(Math.floor(el.getBoundingClientRect().top - haut));
   });
   // Ne pas laisser un titre seul en bas de page : on coupe avant le titre plutôt qu'après
-  conteneur.querySelectorAll('h2').forEach((el) => pts.delete(Math.floor(el.getBoundingClientRect().bottom - haut)));
+  conteneur.querySelectorAll('h1,h2').forEach(titre=>{
+    const suivant = titre.nextElementSibling;
+    if (!suivant) return;
+    const debut = Math.floor(titre.getBoundingClientRect().top-haut);
+    const premier = suivant.querySelector('tr') || suivant;
+    const fin = Math.floor(premier.getBoundingClientRect().top-haut);
+    for (const point of pts) if (point>debut && point<=fin) pts.delete(point);
+  });
+  // Un total reste avec la ligne précédente.
+  conteneur.querySelectorAll('tr.total').forEach(ligne=>{
+    if (ligne.previousElementSibling) pts.delete(Math.floor(ligne.getBoundingClientRect().top-haut));
+  });
   return [...pts].sort((a, b) => a - b);
 }
 function decouper(points, hauteurPage, total) {
@@ -41,7 +54,10 @@ function decouper(points, hauteurPage, total) {
 }
 
 function jpegDepuisCanvas(canvas) {
-  return new Promise((ok) => canvas.toBlob(async (b) => ok(new Uint8Array(await b.arrayBuffer())), 'image/jpeg', 0.9));
+  return new Promise((ok,ko) => canvas.toBlob(b=>{
+    if (!b) return ko(Error('memoire'));
+    b.arrayBuffer().then(buffer=>ok(new Uint8Array(buffer)),ko);
+  }, 'image/jpeg', 0.9));
 }
 // Assemble un PDF dont chaque page est une image JPEG pleine page
 function assemblerPdf(pages, largeurPt, hauteurPt) {
@@ -93,6 +109,7 @@ async function creerPdf(html, paysage = false) {
     zone.querySelectorAll('.cerfa-page').forEach((c) => { c.style.margin = '0'; c.style.boxShadow = 'none'; });
     for (const img of zone.querySelectorAll('img')) img.src = await imageEnDataUrl(img.getAttribute('src'));
     await Promise.all([...zone.querySelectorAll('img')].map((img) => (img.complete ? null : new Promise((ok) => { img.onload = img.onerror = ok; }))));
+    if (document.fonts) await document.fonts.ready;
     const total = Math.ceil(zone.scrollHeight);
     const tranches = decouper(pointsDeCoupe(zone), hauteurPx, total);
 
@@ -122,6 +139,12 @@ async function creerPdf(html, paysage = false) {
       ctx.drawImage(image, 0, y0, largeurPx, y1 - y0, m, m, largeurPx * ECHELLE_PDF, (y1 - y0) * ECHELLE_PDF);
       if (!cerfa && tranches.length > 1) { // numéro de page en bas
         ctx.fillStyle = '#777'; ctx.font = `${Math.round(9 * ECHELLE_PDF)}px Segoe UI, Arial`; ctx.textAlign = 'right';
+        const reference = zone.querySelector('.entete .meta b')?.textContent;
+        if (reference) {
+          ctx.textAlign = 'left';
+          ctx.fillText(reference,m,c.height-m/2.5,c.width*0.68);
+          ctx.textAlign = 'right';
+        }
         ctx.fillText(`Page ${pages.length + 1} / ${tranches.length}`, c.width - m, c.height - m / 2.5);
       }
       pages.push({ largeur: c.width, hauteur: c.height, jpeg: await jpegDepuisCanvas(c) });
@@ -148,7 +171,9 @@ async function telechargerPdf(titre, html, paysage) {
     setTimeout(() => URL.revokeObjectURL(a.href), 60000);
     toast('PDF téléchargé : ' + a.download);
   } catch (e) {
-    alert('Le PDF n’a pas pu être créé sur ce navigateur. Utilisez « Imprimer » puis choisissez « Microsoft Print to PDF ».');
+    GarageUI.informer((e.message==='memoire' ? 'Mémoire insuffisante. Fermez les autres onglets et réessayez.' :
+      e.message==='image' ? 'Une image du document ne se charge pas. Vérifiez le logo et les fichiers du formulaire.' :
+      'Le navigateur n’a pas pu générer le PDF.') + ' Vous pouvez aussi choisir « Imprimer », puis « Enregistrer au format PDF ».');
   } finally {
     b.disabled = false; b.innerHTML = libelle;
   }

@@ -14,12 +14,12 @@
    - L'appli continue d'utiliser localStorage : pour les clés protégées, lecture et écriture
      passent par la mémoire, et chaque modification est chiffrée puis rangée aussitôt. */
 const COFFRE = (() => {
-  const SCRIPTS = ['app.js', 'vehicules.js', 'pdf.js', 'documents.js', 'depenses.js', 'compta.js', 'aujourdhui.js', 'installer.js', 'licence.js', 'sync.js'];
+  const SCRIPTS = ['app.js', 'vehicules.js', 'pdf.js', 'documents.js', 'depenses.js', 'compta.js', 'aujourdhui.js', 'installer.js', 'licence.js', 'sync.js', 'parcours.js', 'dossiers.js'];
 
   // Le navigateur propose l'installation une seule fois, très tôt : on la garde pour installer.js
   window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); window.mgpInstaller = e; window.dispatchEvent(new Event('mgp-installable')); });
   // mgp-sync contient le jeton qui donne accès aux données en ligne : protégé lui aussi
-  const CLES = ['eas-clients-v1', 'eas-vehicules-v1', 'eas-depenses', 'eas-societe', 'eas-compteurs', 'mgp-sync', 'mgp-sync-attente', 'mgp-sync-photo'];
+  const CLES = ['mgp-corbeille', 'eas-clients-v1', 'eas-vehicules-v1', 'eas-depenses', 'eas-societe', 'eas-compteurs', 'mgp-sync', 'mgp-sync-attente', 'mgp-sync-photo'];
   const MARQUE = 'mgp-coffre', DELAI = 'mgp-verrou-minutes', ESSAIS = 'mgp-essais', DERNIER = 'mgp-dernier';
   const TOURS = 600000, LONGUEUR_MIN = 8;
   const URL_SERVEUR = (['localhost', '127.0.0.1'].includes(location.hostname) ? 'http://localhost:8831' : 'https://mygaragepro-verif.mrdigitalsolutions.workers.dev') + '/coffre';
@@ -83,15 +83,20 @@ const COFFRE = (() => {
 
   /* ---------- Zones ---------- */
   const V = 'eas-vehicules-v1', V_ARGENT = 'eas-vehicules-argent', CHAMPS_ARGENT = ['prixAchat', 'frais'];
-  const ZONE = { 'eas-clients-v1': 'c', [V]: 'c', 'eas-societe': 'c', 'eas-compteurs': 'c', 'eas-depenses': 'a', 'mgp-sync': 'p', 'mgp-sync-attente': 'p', 'mgp-sync-photo': 'p' };
+  const ZONE = { 'mgp-corbeille': 'p', 'eas-clients-v1': 'c', [V]: 'c', 'eas-societe': 'c', 'eas-compteurs': 'c', 'eas-depenses': 'a', 'mgp-sync': 'p', 'mgp-sync-attente': 'p', 'mgp-sync-photo': 'p' };
   // Fiches véhicules : les montants réservés sont rangés à part, par identifiant de véhicule
-  function separer(texte) {
+  const CLIENTS = 'eas-clients-v1';
+  const VENTES = {
+    [CLIENTS]: ['prix'],
+    [V]: ['prixVente','prixVendu','acompte','dateAcompte','paiementAcompte','repriseMontant','repriseDesc','archiveFacture','avoir','echeanceFacture','conditionsFacture']
+  };
+  function separer(texte, champs = CHAMPS_ARGENT) {
     try {
-      const l = JSON.parse(texte), par = {};
+      const l = JSON.parse(texte), par = Object.create(null);
       if (!Array.isArray(l) || new Set(l.map((v) => v.id)).size !== l.length || !l.every((v) => typeof v.id === 'string')) throw new Error('format');
       const commun = l.map((v) => {
         const c = { ...v };
-        for (const k of CHAMPS_ARGENT) if (k in c) { (par[v.id] ||= {})[k] = c[k]; delete c[k]; }
+        for (const k of champs) if (k in c) { (par[v.id] ||= {})[k] = c[k]; delete c[k]; }
         return c;
       });
       return { commun: JSON.stringify(commun), argent: { par } };
@@ -104,19 +109,61 @@ const COFFRE = (() => {
   // Une donnée de l'appli → ce qu'il faut ranger, selon les clés dont on dispose
   async function chiffrerDonnee(n, texte, k) {
     if (!k[ZONE[n]]) return {};
-    if (texte === null) return { ['d:' + n]: undefined, ...(n === V && k.a ? { ['d:' + V_ARGENT]: undefined } : {}) };
-    if (n === V && k.a) {
-      const s = separer(texte);
-      return { ['d:' + V]: await chiffrerTexte(k.c, s.commun, V), ['d:' + V_ARGENT]: await chiffrerTexte(k.a, JSON.stringify(s.argent), V_ARGENT) };
+    const lot = {};
+    async function ecrire(nom, cle, contenu) {
+      lot['d:' + nom] = contenu === null ? undefined : await chiffrerTexte(cle, contenu, nom);
     }
-    return { ['d:' + n]: await chiffrerTexte(k[ZONE[n]], texte, n) };
+    // Ne jamais réécrire une zone dont la personne n'a pas la clé.
+    if (VENTES[n]) {
+      const zones = [[n + '-ventes', k.v, VENTES[n]]];
+      if (n === V) zones.push([V_ARGENT, k.a, CHAMPS_ARGENT]);
+      for (const [nom, cle, champs] of zones) {
+        const part = texte === null ? null : separer(texte, champs);
+        if (part?.argent.brut !== undefined) throw Error('Format de fiche invalide');
+        if (cle) await ecrire(nom,cle,part ? JSON.stringify(part.argent) : null);
+        texte = part?.commun ?? null;
+      }
+    }
+    await ecrire(n,k[ZONE[n]],texte);
+    return lot;
   }
-  async function lireDonnee(n, k) {
+  async function lireDonnee(n,k) {
     const x = k[ZONE[n]] && await lire('d:' + n);
     if (!x) return null;
-    const t = await dechiffrerTexte(k[ZONE[n]], x, n);
-    const y = n === V && k.a && await lire('d:' + V_ARGENT);
-    return y ? reunir(t, JSON.parse(await dechiffrerTexte(k.a, y, V_ARGENT))) : t;
+    let texte = await dechiffrerTexte(k[ZONE[n]],x,n);
+    async function ajouter(nom,cle) {
+      const bloc = cle && await lire('d:' + nom);
+      if (bloc) texte = reunir(texte,JSON.parse(await dechiffrerTexte(cle,bloc,nom)));
+    }
+    if (n === V) await ajouter(V_ARGENT,k.a);
+    if (VENTES[n]) await ajouter(n + '-ventes',k.v);
+    return texte;
+  }
+
+  // Ancien coffre : séparer les ventes et actualiser les accès dans la même transaction.
+  async function migrerVentes() {
+    const secret = hasard(32), p = cles.p;
+    const suivant = {...coffre,zones:{...coffre.zones,v:await chiffrer(p,secret,'zone-v')},employes:[]};
+    for (const ancien of coffre.employes) {
+      const cle = await importerCle(await dechiffrer(p,ancien.parProprio,'emp-'+ancien.id));
+      const bloc = JSON.parse(await dechiffrerTexte(cle,ancien.bloc,'bloc-'+ancien.id));
+      if (bloc.droits.includes('compta')) {
+        bloc.droits.push('ventes');
+        bloc.v = hex(secret);
+      }
+      suivant.employes.push({...ancien,
+        bloc:await chiffrerTexte(cle,JSON.stringify(bloc),'bloc-'+ancien.id),
+        parDroits:await chiffrerTexte(p,JSON.stringify(bloc.droits),'droits-'+ancien.id)});
+    }
+    const nouvelles = {...cles,v:await importerCle(secret)};
+    const lot = {coffre:suivant};
+    for (const nom of [CLIENTS,V]) {
+      const contenu = await lireDonnee(nom,cles);
+      if (contenu !== null) Object.assign(lot,await chiffrerDonnee(nom,contenu,nouvelles));
+    }
+    await ranger(lot);
+    cles = nouvelles;
+    coffre = suivant;
   }
 
   /* ---------- Données en mémoire, une fois ouvert ---------- */
@@ -129,6 +176,48 @@ const COFFRE = (() => {
   const aRanger = new Set();
   let rangement = null, enErreur = false;
 
+  let cleJournal, journal = [];
+  const nomJournal = id => 'journal:' + id;
+  const cleEmploye = async e => importerCle(await dechiffrer(cles.p,e.parProprio,'emp-'+e.id));
+  const classer = lignes => lignes.sort((a,b)=>b.date.localeCompare(a.date)).slice(0,500);
+  async function lireJournal(id,cle) {
+    const nom = nomJournal(id), bloc = await lire(nom);
+    return bloc ? JSON.parse(await dechiffrerTexte(cle,bloc,nom)) : [];
+  }
+  async function historique() {
+    if (!proprio()) return [];
+    if (modeTest) return JSON.parse(ls.lire('mgp-journal-test') || '[]');
+    const lignes = [...journal];
+    for (const e of coffre.employes) lignes.push(...await lireJournal(e.id,await cleEmploye(e)));
+    return classer(lignes);
+  }
+  async function sauverProfil(n,ancien,action,nom) {
+    const lot = {coffre:n};
+    let lignes = [...journal];
+    if (ancien) {
+      lignes.push(...await lireJournal(ancien.id,await cleEmploye(ancien)));
+      lot[nomJournal(ancien.id)] = undefined;
+    }
+    lignes.unshift({date:new Date().toISOString(),auteur:'Propriétaire',type:'Accès',nom,action});
+    const cible = nomJournal('proprio');
+    const nouvelEtat = classer(lignes);
+    lot[cible] = await chiffrerTexte(cles.p,JSON.stringify(nouvelEtat),cible);
+    await ranger(lot);
+    coffre = n;
+    journal = nouvelEtat;
+  }
+  function tracer(k,avant,apres) {
+    if (!HistoriqueGarage.familles[k]) return;
+    const auteur = typeof syncApplique !== 'undefined' && syncApplique ? 'Synchronisation' :
+      typeof restaurationEnCours !== 'undefined' && restaurationEnCours ? 'Restauration · Propriétaire' :
+      moi?.nom || 'Propriétaire';
+    const ajout = HistoriqueGarage.comparer(k,avant,apres,auteur);
+    if (!ajout.length) return;
+    if (modeTest) {
+      const l = JSON.parse(ls.lire('mgp-journal-test') || '[]');
+      ls.ecrire('mgp-journal-test',JSON.stringify(ajout.concat(l).slice(0,500)));
+    } else journal = ajout.concat(journal).slice(0,500);
+  }
   function rangerBientot(k) {
     aRanger.add(k);
     rangement ||= (async () => {
@@ -138,12 +227,15 @@ const COFFRE = (() => {
           try {
             const v = {};
             for (const n of lot) Object.assign(v, await chiffrerDonnee(n, memoire.get(n) ?? null, cles));
+            const cible = nomJournal(moi.id);
+            if (lot.some(k=>HistoriqueGarage.familles[k]))
+              v[cible] = await chiffrerTexte(cleJournal,JSON.stringify(journal),cible);
             await ranger(v);
             enErreur = false;
           } catch (e) {
             console.error(e);
             lot.forEach((n) => aRanger.add(n));
-            if (!enErreur) { enErreur = true; alert('Enregistrement impossible sur cet appareil (disque plein ?).\nNe fermez pas l’appli : faites une sauvegarde depuis Paramètres.'); }
+            if (!enErreur) { enErreur = true; GarageUI.informer('Enregistrement impossible sur cet appareil (disque plein ?).\nNe fermez pas l’appli : faites une sauvegarde depuis Paramètres.'); }
             await new Promise((r) => setTimeout(r, 3000));
           }
         }
@@ -155,22 +247,22 @@ const COFFRE = (() => {
   function brancherStockage() {
     const protegee = (s, k) => s === localStorage && CLES.includes(String(k));
     Storage.prototype.getItem = function (k) { return protegee(this, k) ? (memoire.get(String(k)) ?? null) : lireLS.call(this, k); };
-    Storage.prototype.setItem = function (k, v) { if (!protegee(this, k)) return ecrireLS.call(this, k, v); memoire.set(String(k), String(v)); rangerBientot(String(k)); };
+    Storage.prototype.setItem = function (k, v) { if (!protegee(this, k)) return ecrireLS.call(this, k, v); tracer(String(k),memoire.get(String(k)),String(v)); memoire.set(String(k), String(v)); rangerBientot(String(k)); };
     Storage.prototype.removeItem = function (k) { if (!protegee(this, k)) return oterLS.call(this, k); memoire.delete(String(k)); rangerBientot(String(k)); };
     window.addEventListener('beforeunload', (e) => { if (aRanger.size || rangement) e.preventDefault(); });
   }
 
   async function clesDuProprio(brute, c) {
     const p = await importerCle(brute), r = { p };
-    for (const z of ['c', 'a']) r[z] = await importerCle(await dechiffrer(p, c.zones[z], 'zone-' + z));
+    for (const z of ['c', 'a', 'v']) if (c.zones[z]) r[z] = await importerCle(await dechiffrer(p, c.zones[z], 'zone-' + z));
     return r;
   }
   async function ouvrirDonnees(id, brute) {
-    if (id === 'proprio') { cles = await clesDuProprio(brute, coffre); moi = { id }; }
+    if (id === 'proprio') { cles = await clesDuProprio(brute, coffre); moi = { id }; if (!coffre.zones.v) await migrerVentes(); }
     else {
       const e = coffre.employes.find((x) => x.id === id);
       const b = JSON.parse(await dechiffrerTexte(await importerCle(brute), e.bloc, 'bloc-' + id));
-      cles = { c: await importerCle(deHex(b.c)), ...(b.a ? { a: await importerCle(deHex(b.a)) } : {}) };
+      cles = { c: await importerCle(deHex(b.c)), ...(b.v ? {v:await importerCle(deHex(b.v))} : {}), ...(b.a ? { a: await importerCle(deHex(b.a)) } : {}) };
       moi = { id, nom: e.nom, droits: b.droits };
     }
     for (const k of CLES) { const t = await lireDonnee(k, cles); if (t !== null) memoire.set(k, t); }
@@ -181,6 +273,8 @@ const COFFRE = (() => {
       if (clair !== memoire.get(k)) { const n = `reste:${k}:${Date.now()}`; await ranger({ [n]: await chiffrerTexte(cles.p, clair, n) }); } // rien n'est jamais perdu
       ls.oter(k);
     }
+    cleJournal = await importerCle(brute);
+    journal = await lireJournal(id,cleJournal);
     brancherStockage();
     // Montants notés par un employé (reprise d'un véhicule) : remis dans la zone réservée
     if (cles.a && memoire.has(V)) {
@@ -188,6 +282,7 @@ const COFFRE = (() => {
       if (x && (await dechiffrerTexte(cles.c, x, V)).includes('"prixAchat"')) rangerBientot(V);
     }
     document.body.classList.toggle('employe', !proprio());
+    document.body.classList.toggle('sans-ventes', !droit('ventes'));
     document.body.classList.toggle('sans-argent', !droit('compta'));
   }
 
@@ -198,7 +293,7 @@ const COFFRE = (() => {
     const brute = hasard(32), secours = hasard(32);
     const p = await importerCle(brute);
     const c = { v: 2, id: hex(hasard(16)), email, ...(await enfermer(brute, mdp)), parSecours: await chiffrer(await importerCle(secours), brute, 'secours'),
-      zones: { c: await chiffrer(p, hasard(32), 'zone-c'), a: await chiffrer(p, hasard(32), 'zone-a') }, employes: [],
+      zones: { v: await chiffrer(p, hasard(32), 'zone-v'), c: await chiffrer(p, hasard(32), 'zone-c'), a: await chiffrer(p, hasard(32), 'zone-a') }, employes: [],
       aDeposer: await chiffrer(p, secours, 'aDeposer'), migre: false, cree: new Date().toISOString() };
     const k = await clesDuProprio(brute, c), lot = { coffre: c }, clairs = {};
     for (const n of CLES) { const t = ls.lire(n); Object.assign(lot, await chiffrerDonnee(n, t, k)); if (t !== null) clairs[n] = t; }
@@ -224,15 +319,17 @@ const COFFRE = (() => {
     if (mdp) { k = hasard(32); Object.assign(e, await enfermer(k, mdp)); e.parProprio = await chiffrer(cles.p, k, 'emp-' + e.id); ls.oter(ESSAIS + '-' + e.id); }
     else k = await dechiffrer(cles.p, e.parProprio, 'emp-' + e.id);
     const b = { droits, c: hex(await dechiffrer(cles.p, coffre.zones.c, 'zone-c')) };
+    if (droits.includes('ventes')) b.v = hex(await dechiffrer(cles.p, coffre.zones.v, 'zone-v'));
     if (droits.includes('compta')) b.a = hex(await dechiffrer(cles.p, coffre.zones.a, 'zone-a'));
     e.bloc = await chiffrerTexte(await importerCle(k), JSON.stringify(b), 'bloc-' + e.id);
     e.parDroits = await chiffrerTexte(cles.p, JSON.stringify(droits), 'droits-' + e.id); // pour réafficher les cases au propriétaire
     const n = { ...coffre, employes: ancien ? coffre.employes.map((x) => (x.id === id ? e : x)) : [...coffre.employes, e] };
-    await ranger({ coffre: n }); coffre = n;
+    await sauverProfil(n,mdp && ancien,ancien ? 'Modification' : 'Création',nom);
   }
   async function retirerEmploye(id) {
     const n = { ...coffre, employes: coffre.employes.filter((e) => e.id !== id) };
-    await ranger({ coffre: n }); coffre = n;
+    const ancien = coffre.employes.find(x=>x.id===id);
+    await sauverProfil(n,ancien,'Suppression',ancien.nom);
   }
   const droitsDe = async (e) => (modeTest ? e.droits : JSON.parse(await dechiffrerTexte(cles.p, e.parDroits, 'droits-' + e.id)));
 
@@ -332,6 +429,7 @@ const COFFRE = (() => {
   surEnvoi('cofOuvrir', async () => {
     const id = quiEntre(), att = attenteRestante(id);
     if (att) return dire('cofOuvrir', `Trop d’essais. Réessayez dans ${att > 60 ? Math.ceil(att / 60) + ' minutes' : att + ' secondes'}.`);
+    if (id !== 'proprio' && !coffre.zones.v) return dire('cofOuvrir', 'Le propriétaire doit ouvrir le coffre une fois pour mettre à jour les droits.');
     const seul = !coffre.employes.length;
     let brute = null;
     try { brute = await ouvrirAvecMdp(id === 'proprio' ? coffre : coffre.employes.find((e) => e.id === id), el('cofMdp').value); } catch { /* mauvais mot de passe */ }
@@ -347,7 +445,7 @@ const COFFRE = (() => {
     if (quiEntre() !== 'proprio') return dire('cofOuvrir', 'Demandez au propriétaire du garage : il peut vous donner un nouveau mot de passe.');
     ouvrirOubli({ c: coffre, retour: montrerOuverture, fini: (r) => suite({ id: 'proprio', ...r }) });
   });
-  el('cofAutre').addEventListener('click', () => { if (confirm('Changer de personne ? Ce qui était en cours de saisie sera perdu.')) location.reload(); });
+  el('cofAutre').addEventListener('click', async () => { if (await GarageUI.confirmer('Changer de personne ? Ce qui était en cours de saisie sera perdu.')) location.reload(); });
 
   /* Mot de passe oublié : code par e-mail, clé de secours, nouveau mot de passe */
   let oubli = null; // { c, retour, fini, fichier }
@@ -423,6 +521,7 @@ const COFFRE = (() => {
   async function verrouiller() {
     if (!cles || verrouEnCours) return;
     verrouEnCours = true;
+    document.querySelectorAll('.mgp-dialogue[open]').forEach(d=>d.close());
     if (dlg.open) { annulerFichier(); cacher(); }
     // Une fiche est en cours de saisie : on cache l'écran sans la perdre
     if (saisieEnCours()) {
@@ -455,7 +554,7 @@ const COFFRE = (() => {
   // Rend le contenu lisible d'un fichier de sauvegarde, ou null si la personne annule
   async function ouvrirSauvegarde(d) {
     if (!d.protegee) return d;
-    if (modeTest) { alert('Cette sauvegarde contient de vrais clients : quittez le mode test pour la restaurer.'); return null; }
+    if (modeTest) { GarageUI.informer('Cette sauvegarde contient de vrais clients : quittez le mode test pour la restaurer.'); return null; }
     const donnees = deballer(d.donnees);
     const avec = async (k) => JSON.parse(await dechiffrerTexte(k, donnees, 'sauvegarde'));
     if (cles?.p && coffre.id === d.coffre.id) return avec(cles.p);
@@ -496,8 +595,8 @@ const COFFRE = (() => {
      le choix ne dure que le temps de la fenêtre (sessionStorage). */
   const TEST_EMPLOYES = 'mgp-test-employes', TEST_VUE = 'mgp-test-vue';
   function employesTest() {
-    try { const l = JSON.parse(ls.lire(TEST_EMPLOYES)); if (Array.isArray(l)) return l; } catch { /* exemples de départ */ }
-    return [{ id: 'karim', nom: 'Karim', droits: ['clients', 'vehicules', 'documents'] }, { id: 'nadia', nom: 'Nadia', droits: ['vehicules', 'documents', 'compta'] }];
+    try { const l = JSON.parse(ls.lire(TEST_EMPLOYES)); if (Array.isArray(l)) return l.map(e => e.droits.includes('compta') && !e.droits.includes('ventes') ? {...e,droits:[...e.droits,'ventes']} : e); } catch { /* exemples de départ */ }
+    return [{id:'sam',nom:'Sam',droits:['vehicules']}, { id: 'karim', nom: 'Karim', droits: ['clients', 'vehicules', 'documents','ventes'] }, { id: 'nadia', nom: 'Nadia', droits: ['vehicules', 'documents', 'compta','ventes'] }];
   }
   const ecrireEmployesTest = (l) => ls.ecrire(TEST_EMPLOYES, JSON.stringify(l));
   function voirComme(id) {
@@ -512,25 +611,32 @@ const COFFRE = (() => {
     el('bandeauTestTexte').textContent = `MODE TEST : vous voyez l’appli comme ${e.nom}.`;
     el('retourProprio').hidden = false; el('quitterTest').hidden = true;
     el('retourProprio').addEventListener('click', () => voirComme(null));
+    document.body.classList.toggle('sans-ventes', !droit('ventes'));
     if (droit('compta')) return;
     document.body.classList.add('sans-argent');
-    // Comme dans un vrai compte, les montants réservés ne sont pas donnés à l'appli
-    const VT = 'eas-vehicules-test', DT = 'eas-depenses-test';
-    Storage.prototype.getItem = function (k) {
-      const t = lireLS.call(this, k);
-      if (this !== localStorage || t === null) return t;
-      return k === VT ? separer(t).commun : k === DT ? '[]' : t;
+    const VT = 'eas-vehicules-test', CT = 'eas-clients-test', DT = 'eas-depenses-test';
+    const masques = {
+      [VT]: [...CHAMPS_ARGENT,...(droit('ventes') ? [] : VENTES[V])],
+      [CT]: droit('ventes') ? [] : VENTES[CLIENTS]
     };
-    Storage.prototype.setItem = function (k, v) {
+    Storage.prototype.getItem = function (k) {
+      const t = lireLS.call(this,k);
+      if (this !== localStorage || t === null) return t;
+      if (k === DT) return '[]';
+      return Object.hasOwn(masques,k) ? separer(t,masques[k]).commun : t;
+    };
+    Storage.prototype.setItem = function (k,v) {
       if (this === localStorage && k === DT) return;
-      if (this === localStorage && k === VT) v = reunir(v, separer(lireLS.call(this, k) ?? '[]').argent);
-      ecrireLS.call(this, k, v);
+      if (this === localStorage && Object.hasOwn(masques,k)) {
+        const reserve = separer(lireLS.call(this,k) ?? '[]',masques[k]).argent;
+        v = reunir(separer(v,masques[k]).commun,reserve);
+      }
+      ecrireLS.call(this,k,v);
     };
   }
 
-  /* Page « Mes employés » (propriétaire) */
   const listeEmployes = () => (modeTest ? employesTest() : coffre?.employes || []);
-  const DROITS = { clients: 'Clients', vehicules: 'Véhicules', documents: 'Documents', compta: 'Compta' };
+  const DROITS = { clients: 'Clients', vehicules: 'Véhicules', documents: 'Documents', ventes: 'Prix de vente', compta: 'Compta' };
   let employeOuvert = null;
   async function montrerEmployes(message) {
     if (!modeTest && !cles?.p) return;
@@ -563,12 +669,17 @@ const COFFRE = (() => {
     el('cofEmpRetirer').hidden = !e;
     el('cofEmpBlocMdp').hidden = modeTest; // pas de mot de passe en mode test
   }
+  const casePrix = el('cofEmploye').querySelector('[value="ventes"]');
+  const caseCompta = el('cofEmploye').querySelector('[value="compta"]');
+  caseCompta.addEventListener('change', () => { if (caseCompta.checked) casePrix.checked = true; });
+  casePrix.addEventListener('change', () => { if (!casePrix.checked) caseCompta.checked = false; });
   surEnvoi('cofEmploye', async () => {
     const nom = el('cofEmpNom').value.trim(), mdp = el('cofEmpMdp').value;
     const droits = [...el('cofEmploye').querySelectorAll('[name=droit]:checked')].map((c) => c.value);
     if (!nom) return dire('cofEmploye', 'Indiquez son prénom.');
     if (listeEmployes().some((e) => e.id !== employeOuvert && e.nom.toLowerCase() === nom.toLowerCase())) return dire('cofEmploye', 'Ce prénom existe déjà : ajoutez une initiale.');
-    if (!droits.length) return dire('cofEmploye', 'Cochez au moins une case.');
+    if (droits.includes('compta') && !droits.includes('ventes')) return dire('cofEmploye','La comptabilité inclut les ventes.');
+    if (!droits.some(d => d !== 'ventes')) return dire('cofEmploye', 'Cochez au moins une case.');
     if (modeTest) {
       const l = employesTest(), e = { id: employeOuvert || 'e' + Date.now().toString(36), nom, droits };
       ecrireEmployesTest(employeOuvert ? l.map((x) => (x.id === e.id ? e : x)) : [...l, e]);
@@ -581,7 +692,7 @@ const COFFRE = (() => {
   });
   el('cofEmpRetirer').addEventListener('click', async () => {
     const e = listeEmployes().find((x) => x.id === employeOuvert);
-    if (!e || !confirm(`Supprimer l’accès de ${e.nom} ?\nLes clients et véhicules qu’il a saisis restent.`)) return;
+    if (!e || !await GarageUI.confirmer(`Supprimer l’accès de ${e.nom} ?\nLes clients et véhicules qu’il a saisis restent.`)) return;
     if (modeTest) ecrireEmployesTest(employesTest().filter((x) => x.id !== e.id)); else await retirerEmploye(e.id);
     majMenu();
     await montrerEmployes(`L’accès de ${e.nom} est supprimé.`);
@@ -620,7 +731,19 @@ const COFFRE = (() => {
 
   async function demarrer() {
     const libre = async () => { await chargerAppli(); cacher(); majMenu(); };
-    if (modeTest) { preparerTest(); return libre(); }
+    if (modeTest) {
+      preparerTest();
+      await libre();
+      const ecrireTest = Storage.prototype.setItem;
+      Storage.prototype.setItem = function(k,v) {
+        if (this === localStorage && HistoriqueGarage.familles[k]) {
+          const avant = this.getItem(k);
+          ecrireTest.call(this,k,v);
+          tracer(k,avant,this.getItem(k));
+        } else ecrireTest.call(this,k,v);
+      };
+      return;
+    }
     sessionStorage.removeItem(TEST_VUE);
 
     let email = '';
@@ -660,8 +783,50 @@ const COFFRE = (() => {
     el('cofCreerEmail').value = email;
     el('cofCreerEmail').readOnly = !!email; // c'est l'adresse de l'abonnement, déjà vérifiée
   }
-  const echec = () => info('MyGarage Pro n’a pas pu s’ouvrir', 'Vérifiez la connexion Internet, puis réessayez. Vos données sont toujours là.', 'Réessayer', () => location.reload());
+  const echec = () => info('MyGarage Pro n’a pas pu s’ouvrir', 'Le démarrage a été interrompu. Réessayez sans effacer les données du navigateur.', 'Réessayer', () => location.reload());
   demarrer().catch((e) => { console.error(e); echec(); });
 
-  return { protegerSauvegarde, ouvrirSauvegarde, verrouiller, actif: () => !!cles, droit, proprio, prenom: () => moi?.nom || '' };
+  // Réservé au propriétaire. Chaque dossier est chiffré séparément de la fiche synchronisée.
+  const nomDossier = id => {
+    if (!proprio() || (!modeTest && !cles?.p) || !/^[a-zA-Z0-9_-]{1,80}$/.test(id)) throw Error('accès');
+    return (modeTest ? 'demo-pieces:' : 'pieces:'+coffre.id+':') + id;
+  };
+  async function lireDossier(id) {
+    const nom = nomDossier(id);
+    const bloc = await lire(nom);
+    if (!bloc) return [];
+    return modeTest ? bloc : JSON.parse(await dechiffrerTexte(cles.p,bloc,nom));
+  }
+  let fileDossier = Promise.resolve();
+  function modifierDossier(id,modifier) {
+    const operation = fileDossier.then(async ()=>{
+      const nom = nomDossier(id);
+      const liste = await lireDossier(id);
+      const suite = modifier(liste);
+      if (suite === liste) return;
+      const texte = JSON.stringify(suite);
+      if (texte.length > 64*1024*1024) throw Error('taille');
+      await ranger({[nom]:modeTest ? suite : await chiffrerTexte(cles.p,texte,nom)});
+    });
+    fileDossier = operation.catch(()=>{});
+    return operation;
+  }
+  async function viderDossiersTest() {
+    if (!modeTest || !proprio()) return;
+    await fileDossier;
+    const db = await ouvrirBase();
+    await new Promise((ok,ko)=>{
+      const t=db.transaction('d','readwrite');
+      const requete=t.objectStore('d').openKeyCursor();
+      requete.onsuccess=()=>{
+        const curseur=requete.result;
+        if(!curseur) return;
+        if(String(curseur.key).startsWith('demo-pieces:')) t.objectStore('d').delete(curseur.key);
+        curseur.continue();
+      };
+      t.oncomplete=ok;
+      t.onabort=()=>ko(t.error);
+    });
+  }
+  return { viderDossiersTest, lireDossier, modifierDossier, historique, toutRange, protegerSauvegarde, ouvrirSauvegarde, verrouiller, actif: () => !!cles, droit, proprio, prenom: () => moi?.nom || '' };
 })();
