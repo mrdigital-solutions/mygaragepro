@@ -2,6 +2,7 @@
 // Chaque appareil dépose ici une clé de secours. Elle n'ouvre rien toute seule : il faut aussi
 // les données chiffrées, qui restent sur l'appareil (ou dans ses sauvegardes).
 // Elle est remise contre un code à 6 chiffres envoyé à l'e-mail de l'abonnement.
+import { envoyerCode } from './courrier.js';
 import { ENTETES } from './verifier.js';
 import { abonnementOk, empreinte, json, normEmail } from './sync.js';
 
@@ -36,12 +37,8 @@ async function demanderCode(env, corps) {
     .bind(await empreinte(corps.id + ':' + code), maintenant + 10 * 60_000, maintenant, jour, deja + 1, corps.id, s.code_cree || 0).first();
   if (!reserve) return json({ ok: false, erreur: 'attendre' }, 429);
 
-  const r = await fetch((env.MAIL_URL || '').trim(), {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, redirect: 'follow',
-    body: JSON.stringify({ secret: (env.MAIL_SECRET || '').trim(), type: 'code', motif: 'motdepasse', email, code }),
-  });
-  const t = await r.text();
-  if (!r.ok || !/"ok"\s*:\s*true/.test(t)) { console.error('coffre code', r.status, t.slice(0, 200)); return json({ ok: false, erreur: 'envoi' }, 502); }
+  try { await envoyerCode(env, { email, code, motif: 'motdepasse' }); }
+  catch (e) { console.error('coffre code', e.message); return json({ ok: false, erreur: 'envoi' }, 502); }
   return json({ ok: true });
 }
 

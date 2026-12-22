@@ -1,6 +1,7 @@
 // Version en ligne (Cloudflare Workers). Les secrets se règlent avec :
 //   npx wrangler secret put STRIPE_CLE              (clé restreinte : Customers + Subscriptions en lecture)
 //   npx wrangler secret put STRIPE_WEBHOOK_SECRET   (whsec_… de la destination webhook Stripe)
+//   npx wrangler secret put SMTP_MDP                (mot de passe de la boîte contact@ : e-mails aux clients)
 //   npx wrangler secret put MAIL_URL                (adresse …/exec du script Google)
 //   npx wrangler secret put MAIL_SECRET             (mot de passe partagé avec le script Google)
 import { signatureValide, traiterEvenement } from './bienvenue.js';

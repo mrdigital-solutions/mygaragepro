@@ -1,12 +1,14 @@
 // MyGarage Pro – e-mail de bienvenue après une inscription Stripe.
 // Stripe appelle le vérificateur (…/stripe) à chaque paiement terminé (checkout.session.completed).
 // On vérifie la signature Stripe, on garde seulement les abonnements MyGarage Pro,
-// puis on demande au script Google de l'éditeur d'envoyer l'e-mail depuis son Gmail.
+// puis on envoie l'e-mail (courrier.js : boîte contact@, ou script Google en secours).
 //
 // Secrets (jamais dans le code) :
 //   STRIPE_WEBHOOK_SECRET  whsec_…  (Stripe > Développeurs > Webhooks > la destination > Clé secrète de signature)
 //   MAIL_URL               adresse du script Google (…/exec)
 //   MAIL_SECRET            mot de passe partagé avec le script Google
+
+import { envoyerBienvenue } from './courrier.js';
 
 // Produits MyGarage Pro (réel puis test) : les autres applis du compte Stripe sont ignorées.
 export const PRODUITS = ['prod_Vmj1aBbUloDIL1', 'prod_VmdoTxmBKZAsrN'];
@@ -45,7 +47,6 @@ export async function traiterEvenement(evt, env) {
   const c = s.customer_details || {};
   const rec = item.price.recurring || {};
   const donnees = {
-    secret: (env.MAIL_SECRET || '').trim(),
     email: c.email || s.customer_email || '',
     nom: c.name || '',
     entreprise: c.business_name || '',
@@ -56,8 +57,6 @@ export async function traiterEvenement(evt, env) {
   };
   if (!donnees.email) return 'ignore:sans_email';
 
-  const r = await fetch((env.MAIL_URL || '').trim(), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(donnees), redirect: 'follow' });
-  const texte = await r.text();
-  if (!r.ok || !/"ok"\s*:\s*true/.test(texte)) throw new Error('Script Google : ' + r.status + ' ' + texte.slice(0, 200));
+  await envoyerBienvenue(env, donnees);
   return 'envoye';
 }

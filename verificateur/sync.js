@@ -1,6 +1,7 @@
 // MyGarage Pro – synchronisation des données entre les appareils d'un même abonné.
 // Connexion : code à 6 chiffres envoyé à l'e-mail de l'abonnement, puis jeton par appareil.
 // Données : une ligne par fiche dans D1 (UE), numérotée (seq) pour ne renvoyer que les nouveautés.
+import { envoyerCode } from './courrier.js';
 import { verifierAcces, ENTETES } from './verifier.js';
 
 const CLES = ['clients', 'vehicules', 'depenses', 'societe', 'compteurs'];
@@ -48,12 +49,8 @@ export async function demanderCode(env, corps, motif) {
   ).bind(email, await empreinte(email + ':' + code), maintenant + 10 * 60_000, maintenant, jour).first();
   if (!reserve) return json({ ok: false, erreur: 'attendre' }, 429);
 
-  const r = await fetch((env.MAIL_URL || '').trim(), {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, redirect: 'follow',
-    body: JSON.stringify({ secret: (env.MAIL_SECRET || '').trim(), type: 'code', email, code, ...(motif ? { motif } : {}) }),
-  });
-  const t = await r.text();
-  if (!r.ok || !/"ok"\s*:\s*true/.test(t)) { console.error('code', r.status, t.slice(0, 200)); return json({ ok: false, erreur: 'envoi' }, 502); }
+  try { await envoyerCode(env, { email, code, motif: motif || '' }); }
+  catch (e) { console.error('code', e.message); return json({ ok: false, erreur: 'envoi' }, 502); }
   return json({ ok: true });
 }
 

@@ -138,6 +138,7 @@ const MESSAGES_LICENCE = {
 };
 function etapeLicence(n) {
   $('#licEtape2').hidden = n !== 2;
+  $('#dlgLicence .licence').classList.toggle('etape2', n === 2); // une seule chose à faire : saisir le code
   $('#licCode').required = n === 2;
   if (n === 1) $('#licCode').value = '';
   $('#licActiverTexte').textContent = n === 2 ? 'Activer' : 'Recevoir mon code';

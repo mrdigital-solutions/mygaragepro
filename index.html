@@ -424,6 +424,7 @@
   .bandeau-licence { background: #c5221f; color: #fff; text-align: center; font-weight: 600; padding: 6px 12px; font-size: 14px; }
   .bandeau-licence button { margin-left: 10px; border: 1px solid #fff; background: transparent; color: #fff; border-radius: 8px; padding: 2px 10px; cursor: pointer; font-weight: 600; }
   #dlgLicence { width: min(480px, 96vw); }
+  #dlgLicence .marque-titre { white-space: nowrap; }
   .licence label { display: block; font-weight: 600; margin: 8px 0; }
   .licence label input { display: block; width: 100%; box-sizing: border-box; margin-top: 4px; }
   .licence #licActiver { width: 100%; justify-content: center; }
@@ -436,8 +437,9 @@
   .lic-prix .btn.primaire:hover { background: #0f766e; border-color: #0f766e; }
   .lic-prix .btn small { font-weight: 500; opacity: .92; font-size: 12.5px; }
   @media (max-width: 420px) { .lic-prix { grid-template-columns: 1fr; } }
-  .licence.direct .lic-offres { display: none; }
-  .licence.direct #licActiver { background: var(--vert); border-color: var(--vert); color: #fff; font-weight: 600; }
+  .licence.direct .lic-offres, .licence.etape2 .lic-offres, .licence.etape2 #licTest { display: none; }
+  .licence #licActiver { background: #0f1b2d; border-color: #0f1b2d; color: #fff; font-weight: 600; min-height: 48px; }
+  .licence #licActiver:disabled { opacity: .6; }
   .lic-ok { color: #1e8e3e; font-weight: 600; } .lic-ko { color: #c5221f; font-weight: 600; }
   #licTest { width: 100%; justify-content: center; margin-top: 4px; }
   #dlgBienvenue { width: min(520px, 96vw); }
