@@ -128,7 +128,10 @@ async function verifierReprise(){
    assert.equal(url,env.MAIL_URL);courrier=JSON.parse(options.body);return Response.json({ok:true});
  };
  const transport=(url,options)=>worker.fetch(new Request(url,options),env);
- const licence=await (await transport('https://garage.invalid/',{method:'POST',body:JSON.stringify({email})})).json();
+ const poster=async(chemin,corps)=>(await transport('https://garage.invalid'+chemin,{method:'POST',body:JSON.stringify(corps)})).json();
+ assert.ok((await poster('/licence/code',{email})).ok);
+ const licence=await poster('/licence/activer',{email,code:courrier.code});
+ assert.ok(licence.preuve);
  assert.ok(licence.ok);
  const vierge=()=>init(null,{'mgp-licence':JSON.stringify({...licence,email,verifieLe:new Date().toISOString()}),'mgp-bienvenue':'1'},transport);
  async function connecter(app) {

@@ -23,6 +23,7 @@ const rep = (d) => new Response(JSON.stringify(d), { headers: { 'Content-Type': 
 globalThis.fetch = async (url, opts) => {
   const u = new URL(String(url));
   if (u.hostname === 'api.stripe.com') {
+    if (u.pathname.endsWith('/search')) return rep({ data: [] });
     if (u.pathname.endsWith('/customers')) return rep({ data: u.searchParams.get('email').startsWith('non') ? [] : [{ id: 'cus_essai' }] });
     return rep({ data: [{ status: 'active', items: { data: [{ current_period_end: Math.floor(Date.now() / 1000) + 30 * 86400, price: { product: PRODUITS[0], recurring: { interval: 'month' } } }] } }] });
   }

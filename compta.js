@@ -43,37 +43,32 @@ function libellePeriode(p) {
 
 /* ---------- Calculs ---------- */
 const prixVenteFinal = (v) => nombre(v.prixVendu) || nombre(v.prixVente);
-function tvaVente(v) {
-  const prix = prixVenteFinal(v);
-  if (v.regimeTVA === 'normal') return { base: prix / 1.2, tva: prix - prix / 1.2, regime: 'Normal (20 %)' };
-  const marge = Math.max(0, prix - nombre(v.prixAchat)); // marge calculée véhicule par véhicule, une marge négative ne donne pas de TVA
-  return { base: marge / 1.2, tva: marge - marge / 1.2, regime: 'Marge' };
-}
+const margeNette = (v) => prixVenteFinal(v) - tvaVente(v).tva - coutRevient(v); // après TVA et frais
 function donneesCompta(p) {
   const [debut, fin] = intervalle(p);
   const dans = (d) => d && d >= debut && d <= fin;
   // Les factures conservent leur prix et leur date même si le stock est corrigé ensuite.
-  const factures = vehicules.map(v=>v.archiveFacture ? {...v,...v.archiveFacture.vehicule,
-    statut:'vendu',dateVente:v.archiveFacture.vehicule.dateVente || v.factureDate} : v);
+  const factures = ventesFigees(vehicules);
+  const actifs = vehicules.filter((v) => v.statut !== 'annule');
   const avoirs = factures.filter(v=>v.avoir && dans(v.avoir.date)).sort((a,b)=>a.avoir.date.localeCompare(b.avoir.date));
   const ventes = factures.filter((v) => v.statut === 'vendu' && dans(v.dateVente)).sort((a, b) => a.dateVente.localeCompare(b.dateVente));
-  const achats = vehicules.filter((v) => v.statut !== 'a-acheter' && dans(v.dateAchat)).sort((a, b) => a.dateAchat.localeCompare(b.dateAchat));
-  const frais = vehicules.flatMap((v) => (v.frais || []).map((f, index) => ({ ...f, v, index, date: f.date || v.dateAchat })))
+  const achats = actifs.filter((v) => v.statut !== 'a-acheter' && dans(v.dateAchat)).sort((a, b) => a.dateAchat.localeCompare(b.dateAchat));
+  const frais = actifs.flatMap((v) => (v.frais || []).map((f, index) => ({ ...f, v, index, date: f.date || v.dateAchat })))
     .filter((f) => nombre(f.montant) && dans(f.date)).sort((a, b) => a.date.localeCompare(b.date));
   const credits = avoirs.reduce((t,v)=>t+v.avoir.montant,0);
   const caBrut = ventes.reduce((t, v) => t + prixVenteFinal(v), 0);
   const ca = caBrut-credits;
   const totalAchats = achats.reduce((t, v) => t + nombre(v.prixAchat), 0);
   const totalFraisP = frais.reduce((t, f) => t + nombre(f.montant), 0);
-  const margeVentes = ventes.reduce((t, v) => t + prixVenteFinal(v) - coutRevient(v), 0);
-  const margeBrute = margeVentes - avoirs.reduce((t,v)=>t+v.avoir.montant-coutRevient(v),0);
+  const margeVentes = ventes.reduce((t, v) => t + margeNette(v), 0);
+  const margeBrute = margeVentes - avoirs.reduce((t,v)=>t+margeNette(v),0);
   const tvaBrute = ventes.reduce((t, v) => t + tvaVente(v).tva, 0);
   const tva = tvaBrute - avoirs.reduce((t,v)=>t+tvaVente(v).tva,0);
   const deps = depenses.filter((x) => nombre(x.montant) && dans(x.date)).sort((a, b) => a.date.localeCompare(b.date));
   const totalDepenses = deps.reduce((t, x) => t + nombre(x.montant), 0);
   const tvaDepenses = deps.reduce((t, x) => t + nombre(x.tva), 0);
   // Les notes de frais d'un véhicule vendu sur la période sont déjà dans sa marge : on ne les retire pas une 2e fois
-  const idsVendus = new Set(ventes.map((v) => v.id));
+  const idsVendus = new Set(ventes.filter((v) => !(v.avoir && dans(v.avoir.date))).map((v) => v.id));
   const depsHorsMarge = deps.filter((x) => !idsVendus.has(x.vehiculeId)).reduce((t, x) => t + nombre(x.montant), 0);
   const reste = margeBrute - depsHorsMarge;
   return { debut, fin, ventes, avoirs, credits, caBrut, margeVentes, tvaBrute, achats, frais, ca, totalAchats, totalFraisP, margeBrute, tva, deps, totalDepenses, tvaDepenses, reste };
@@ -82,6 +77,7 @@ function piecesManquantes(d) {
   const m = [];
   for (const v of d.ventes) {
     if (!v.factureNo) m.push({ v, txt: `${titreVehicule(v)} vendu le ${dateFr(v.dateVente)} : facture de vente pas encore éditée (onglet Documents)` });
+    if (!v.regimeTVA) m.push({ v, txt: `${titreVehicule(v)} : régime de TVA à choisir` });
     if (!v.paiementVente) m.push({ v, txt: `${titreVehicule(v)} : mode de règlement de la vente non indiqué` });
     const especes = (v.paiementVente === 'Espèces' ? prixVenteFinal(v) - nombre(v.repriseMontant) - nombre(v.acompte) : 0) + (v.paiementAcompte === 'Espèces' ? nombre(v.acompte) : 0);
     if (especes > SEUIL_ESPECES) m.push({ v, txt: `${titreVehicule(v)} : vente payée en espèces au-delà de ${SEUIL_ESPECES} € (plafond légal pour un particulier résidant en France)`, grave: true });
@@ -125,8 +121,8 @@ function tableAvoirs(d) {
 function tableVentes(d, ecran) {
   if (!d.ventes.length) return '<p class="note">Aucune vente sur la période.</p>';
   return `<div class="doc police"><table>
-    <tr><th>Date</th><th>Facture</th><th>Véhicule</th><th>Immat.</th><th>Acheteur</th><th>Règlement</th><th>Prix de vente TTC</th><th>Prix d’achat</th><th>Frais (atelier + déplacements)</th><th>Marge</th><th>Régime TVA</th><th>TVA estimée</th></tr>
-    ${d.ventes.map((v) => { const t = tvaVente(v); const marge = prixVenteFinal(v) - coutRevient(v); return `<tr${ecran ? ` data-ouvrir-v="${v.id}" style="cursor:pointer"` : ''}>
+    <tr><th>Date</th><th>Facture</th><th>Véhicule</th><th>Immat.</th><th>Acheteur</th><th>Règlement</th><th>Prix de vente TTC</th><th>Prix d’achat</th><th>Frais (atelier + déplacements)</th><th>Marge après TVA</th><th>Régime TVA</th><th>TVA estimée</th></tr>
+    ${d.ventes.map((v) => { const t = tvaVente(v); const marge = margeNette(v); return `<tr${ecran ? ` data-ouvrir-v="${esc(v.id)}" style="cursor:pointer"` : ''}>
       <td>${esc(dateFr(v.dateVente))}</td><td>${v.factureNo ? esc(v.factureNo) : '<span class="manque">à éditer</span>'}</td><td>${esc(titreVehicule(v))}</td><td>${esc((v.immat || '').toUpperCase())}</td>
       <td>${esc(nomComplet(client(v.acheteurId)))}</td><td>${val(v.paiementVente)}</td><td class="droite">${euros(prixVenteFinal(v))}</td><td class="droite">${euros(nombre(v.prixAchat))}</td>
       <td class="droite">${euros(fraisTotaux(v))}</td><td class="droite ${marge >= 0 ? 'marge-pos' : 'marge-neg'}">${euros(marge)}</td><td>${t.regime}</td><td class="droite">${euros(t.tva)}</td></tr>`; }).join('')}
@@ -138,7 +134,7 @@ function tableAchats(d, ecran) {
   if (!d.achats.length) return '<p class="note">Aucun achat de véhicule sur la période.</p>';
   return `<div class="doc police"><table>
     <tr><th>Date</th><th>N° police</th><th>Véhicule</th><th>Immat.</th><th>Provenance</th><th>Vendeur</th><th>Paiement</th><th>Récépissé SIV</th><th>Prix d’achat</th></tr>
-    ${d.achats.map((v) => `<tr${ecran ? ` data-ouvrir-v="${v.id}" style="cursor:pointer"` : ''}>
+    ${d.achats.map((v) => `<tr${ecran ? ` data-ouvrir-v="${esc(v.id)}" style="cursor:pointer"` : ''}>
       <td>${esc(dateFr(v.dateAchat))}</td><td>${v.numPolice || ''}</td><td>${esc(titreVehicule(v))}</td><td>${esc((v.immat || '').toUpperCase())}</td>
       <td>${esc(PROVENANCES[v.provenance] || '')}</td><td>${val(nomComplet(client(v.vendeurId)))}</td><td>${val(v.paiementAchat)}</td><td>${esc(v.recepisseAchat || '')}</td><td class="droite">${euros(nombre(v.prixAchat))}</td></tr>`).join('')}
     <tr class="total"><td colspan="8">Total</td><td class="droite">${euros(d.totalAchats)}</td></tr>
@@ -150,7 +146,7 @@ function tableFrais(d, ecran) {
     <tr><th>Date</th><th>Nature</th><th>Véhicule</th><th>Montant TTC</th><th>Facture reçue</th></tr>
     ${d.frais.map((f) => `<tr>
       <td>${esc(dateFr(f.date))}</td><td>${esc(f.libelle || '')}</td><td>${esc(titreVehicule(f.v))}${f.v.immat ? ` · ${esc(f.v.immat.toUpperCase())}` : ''}</td><td class="droite">${euros(nombre(f.montant))}</td>
-      <td>${ecran ? `<label class="justif-c"><input type="checkbox" data-justif="${f.v.id}|${f.index}" ${f.justificatif ? 'checked' : ''}> ${f.justificatif ? 'Oui' : '<span class="manque">à récupérer</span>'}</label>` : (f.justificatif ? 'Oui' : 'NON')}</td></tr>`).join('')}
+      <td>${ecran ? `<label class="justif-c"><input type="checkbox" data-justif="${esc(f.v.id)}|${f.index}" ${f.justificatif ? 'checked' : ''}> ${f.justificatif ? 'Oui' : '<span class="manque">à récupérer</span>'}</label>` : (f.justificatif ? 'Oui' : 'NON')}</td></tr>`).join('')}
     <tr class="total"><td colspan="3">Total</td><td class="droite">${euros(d.totalFraisP)}</td><td></td></tr>
   </table></div>`;
 }
@@ -158,11 +154,11 @@ function tableDepenses(d, ecran) {
   if (!d.deps.length) return '<p class="note">Aucune note de frais sur la période.</p>';
   return `<div class="doc police"><table>
     <tr><th>Date</th><th>Catégorie</th><th>Détail</th><th>Véhicule</th><th>Payé avec</th><th>Montant TTC</th><th>dont TVA</th><th>Justificatif</th></tr>
-    ${d.deps.map((x) => { const v = vehicules.find((y) => y.id === x.vehiculeId); return `<tr${ecran ? ` data-depense="${x.id}" style="cursor:pointer"` : ''}>
+    ${d.deps.map((x) => { const v = vehicules.find((y) => y.id === x.vehiculeId); return `<tr${ecran ? ` data-depense="${esc(x.id)}" style="cursor:pointer"` : ''}>
       <td>${esc(dateFr(x.date))}</td><td>${esc(x.categorie)}${x.fixe ? ' ' + ic('repeat') : ''}</td><td>${esc(x.libelle || '')}</td><td>${v ? esc(titreVehicule(v)) : ''}</td>
       <td>${esc(libellePaiement(x.paiement))}${x.paiement === 'perso' ? ` (${esc(x.payePar || '?')}${x.rembourse ? ', remboursé' : ', <b>à rembourser</b>'})` : ''}</td>
       <td class="droite">${euros(nombre(x.montant))}</td><td class="droite">${x.tva !== '' && x.tva !== undefined ? euros(nombre(x.tva)) : ''}</td>
-      <td>${ecran ? `<label class="justif-c"><input type="checkbox" data-justif-d="${x.id}" ${x.justificatif ? 'checked' : ''}> ${x.justificatif ? 'Oui' : '<span class="manque">à récupérer</span>'}</label>` : (x.justificatif ? 'Oui' : 'NON')}</td></tr>`; }).join('')}
+      <td>${ecran ? `<label class="justif-c"><input type="checkbox" data-justif-d="${esc(x.id)}" ${x.justificatif ? 'checked' : ''}> ${x.justificatif ? 'Oui' : '<span class="manque">à récupérer</span>'}</label>` : (x.justificatif ? 'Oui' : 'NON')}</td></tr>`; }).join('')}
     <tr class="total"><td colspan="5">Total</td><td class="droite">${euros(d.totalDepenses)}</td><td class="droite">${euros(d.tvaDepenses)}</td><td></td></tr>
   </table></div>`;
 }
@@ -194,14 +190,14 @@ function rendreCompta() {
     <div class="chiffre t-vert"><b>${d.ventes.length} · ${prixFr(d.ca)}</b><span>ventes · TTC après avoirs</span></div>
     <div class="chiffre t-bleu"><b>${d.achats.length} · ${prixFr(d.totalAchats)}</b><span>véhicules achetés</span></div>
     <div class="chiffre t-orange"><b>${prixFr(d.totalFraisP)}</b><span>frais (préparation, pièces…)</span></div>
-    <div class="chiffre t-or"><b class="${d.margeBrute >= 0 ? 'marge-pos' : 'marge-neg'}">${prixFr(d.margeBrute)}</b><span>marge sur les véhicules vendus</span></div>
+    <div class="chiffre t-or"><b class="${d.margeBrute >= 0 ? 'marge-pos' : 'marge-neg'}">${prixFr(d.margeBrute)}</b><span>marge sur les véhicules vendus, après TVA</span></div>
     <div class="chiffre t-violet"><b>${prixFr(Math.round(d.totalDepenses))}</b><span>notes de frais (loyer, essence, repas…)</span></div>
-    <div class="chiffre t-or"><b class="${d.reste >= 0 ? 'marge-pos' : 'marge-neg'}">${prixFr(Math.round(d.reste))}</b><span>reste après notes de frais (avant impôts)</span></div>
+    <div class="chiffre t-or"><b class="${d.reste >= 0 ? 'marge-pos' : 'marge-neg'}">${prixFr(Math.round(d.reste))}</b><span>reste après TVA et notes de frais (avant impôts)</span></div>
     <div class="chiffre t-or"><b>${prixFr(Math.round(d.tva))}</b><span>TVA estimée sur les ventes</span></div>`;
   const m = piecesManquantes(d);
   $('#comptaManques').innerHTML = `<h3>${ic('clipboard-list')} À réunir pour le comptable <span class="nb">${m.length}</span></h3>
     ${m.length ? `<p class="aide">Cliquez sur une ligne pour compléter la fiche du véhicule.</p><ul class="liste-manques">${m.map((x) =>
-      `<li ${x.dep ? `data-depense="${x.dep}"` : `data-ouvrir-v="${x.v.id}"`} class="${x.grave ? 'grave' : ''}">${x.grave ? ic('circle-x') + ' ' : ''}${esc(x.txt)}</li>`).join('')}</ul>`
+      `<li ${x.dep ? `data-depense="${esc(x.dep)}"` : `data-ouvrir-v="${esc(x.v.id)}"`} class="${x.grave ? 'grave' : ''}">${x.grave ? ic('circle-x') + ' ' : ''}${esc(x.txt)}</li>`).join('')}</ul>`
     : `<p class="ok-jour">${ic('circle-check')} Tout est complet pour cette période : le dossier peut partir chez le comptable.</p>`}`;
   $('#nbVentesC').textContent = d.ventes.length;
   $('#nbAchatsC').textContent = d.achats.length;
@@ -278,7 +274,7 @@ $('#comptaDossier').addEventListener('click', () => {
       <tr><th>Ventes après avoirs</th><td>${d.ventes.length} véhicule(s)</td><td class="droite">${euros(d.ca)} TTC</td></tr>
       <tr><th>Achats de véhicules</th><td>${d.achats.length} véhicule(s)</td><td class="droite">${euros(d.totalAchats)}</td></tr>
       <tr><th>Frais</th><td>${d.frais.length} dépense(s)</td><td class="droite">${euros(d.totalFraisP)} TTC</td></tr>
-      <tr><th>Marge sur les véhicules vendus</th><td></td><td class="droite">${euros(d.margeBrute)}</td></tr>
+      <tr><th>Marge sur les véhicules vendus, après TVA</th><td></td><td class="droite">${euros(d.margeBrute)}</td></tr>
       <tr><th>Notes de frais</th><td>${d.deps.length} dépense(s)</td><td class="droite">${euros(d.totalDepenses)} TTC (dont TVA ${euros(d.tvaDepenses)})</td></tr>
       <tr><th>TVA estimée sur les ventes</th><td></td><td class="droite">${euros(d.tva)}</td></tr>
     </table>
@@ -289,7 +285,7 @@ $('#comptaDossier').addEventListener('click', () => {
     <h2>Règlements par mode de paiement</h2>${tablePaiements(d)}
     ${m.length ? `<h2>Pièces manquantes ou points à vérifier</h2><ul>${m.map((x) => `<li>${esc(x.txt)}</li>`).join('')}</ul>` : ''}
     ${EDITE_PAR}
-    <p class="petit">TVA estimée : régime de la marge = 20/120 de (prix de vente − prix d’achat), véhicule par véhicule, frais non inclus ; régime normal = 20/120 du prix TTC. Chiffres à vérifier par l’expert-comptable.</p>
+    <p class="petit">TVA estimée : régime de la marge = 20/120 de (prix de vente − prix d’achat), véhicule par véhicule, frais non inclus ; régime normal = 20/120 du prix TTC ; franchise en base = pas de TVA. Les marges sont indiquées après cette TVA, sans tenir compte de la TVA récupérable sur les achats et les frais. Chiffres à vérifier par l’expert-comptable.</p>
   </div>`;
   apercu(`Dossier comptable – ${libellePeriode(p)}`, html, true);
 });
@@ -301,11 +297,11 @@ $('#comptaExcel').addEventListener('click', () => {
   const cellule = (x) => { const s = typeof x === 'number' ? String(Math.round(x * 100) / 100).replace('.', ',') : String(x ?? ''); return /[;"\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
   const ligne = (arr) => arr.map(cellule).join(';');
   const L = [ligne([`Dossier comptable ${societe.nom || ''} – ${libellePeriode(p)} (du ${dateCourte(d.debut)} au ${dateCourte(d.fin)})`]), ''];
-  L.push(ligne(['VENTES']), ligne(['Date', 'N° facture', 'Véhicule', 'Immatriculation', 'N° de série', 'Acheteur', 'Règlement', 'Prix de vente TTC', 'Prix d\'achat', 'Frais', 'Marge', 'Régime TVA', 'Base TVA', 'TVA estimée', 'Code de cession (SIV)']));
+  L.push(ligne(['VENTES']), ligne(['Date', 'N° facture', 'Véhicule', 'Immatriculation', 'N° de série', 'Acheteur', 'Règlement', 'Prix de vente TTC', 'Prix d\'achat', 'Frais', 'Marge après TVA', 'Régime TVA', 'Base TVA', 'TVA estimée', 'Code de cession (SIV)']));
   for (const v of d.ventes) {
     const t = tvaVente(v);
     L.push(ligne([dateCourte(v.dateVente), v.factureNo || '', titreVehicule(v), (v.immat || '').toUpperCase(), v.vin, nomComplet(client(v.acheteurId)), v.paiementVente,
-      prixVenteFinal(v), nombre(v.prixAchat), fraisTotaux(v), prixVenteFinal(v) - coutRevient(v), t.regime, t.base, t.tva, v.codeCession || '']));
+      prixVenteFinal(v), nombre(v.prixAchat), fraisTotaux(v), margeNette(v), t.regime, t.base, t.tva, v.codeCession || '']));
   }
   L.push('',ligne(['AVOIRS']),ligne(['Date','Avoir','Facture','Motif','TTC','TVA estimée']));
   for(const v of d.avoirs) L.push(ligne([dateCourte(v.avoir.date),v.avoir.numero,v.avoir.factureNo,v.avoir.motif,-v.avoir.montant,-tvaVente(v).tva]));

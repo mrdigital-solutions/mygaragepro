@@ -56,14 +56,14 @@ function tableauVehicule(v) {
     <tr><th>N° de série (VIN)</th><td>${val(v.vin)}</td></tr>
     <tr><th>1re mise en circulation</th><td>${val(dateOuVide(v.dateMEC))}</td></tr>
     <tr><th>Kilométrage au compteur</th><td>${v.km ? esc(kmFr(v.km)) + ' (non garanti)' : val('')}</td></tr>
-    <tr><th>Énergie / boîte</th><td>${esc([v.energie, v.boite].filter(Boolean).join(' · ')) || val('')}</td></tr>
+    <tr><th>Énergie / boîte</th><td>${esc([v.energie, v.boite].filter(Boolean).join(' · ')) || '—'}</td></tr>
     ${v.couleur ? `<tr><th>Couleur</th><td>${esc(v.couleur)}</td></tr>` : ''}
     <tr><th>Dernier contrôle technique</th><td>${v.ct ? esc(dateFr(v.ct)) : '—'}</td></tr>
   </table>`;
 }
 function blocPersonne(titre, c) {
   return `<div class="cadre"><b>${titre}</b><br>
-    ${c ? `${esc(nomComplet(c))}<br>${val(adresseComplete(c))}<br>${c.tel ? `Tél. ${esc(telLisible(c.tel))}` : ''}${c.email ? ` · ${esc(c.email)}` : ''}` : val('')}
+    ${c ? `${esc(nomComplet(c))}<br>${val(adresseComplete(c))}<br>${c.tel ? `Tél. ${esc(telLisible(c.tel))}` : ''}${c.email ? ` · ${esc(c.email)}` : ''}${c.siren ? `<br>${c.siren.replace(/\D/g, '').length === 14 ? 'SIRET' : 'SIREN'} ${esc(c.siren)}` : ''}` : val('')}
   </div>`;
 }
 
@@ -99,8 +99,36 @@ function contenuFacture(v) {
   const a = client(v.acheteurId);
   return JSON.parse(JSON.stringify({
     vehicule: extrait(v, champs), societe,
-    acheteur: a ? extrait(a, ['nom','prenom','adresse','cp','ville','tel','email']) : null
+    acheteur: a ? extrait(a, ['nom','prenom','adresse','cp','ville','tel','email','siren']) : null
   }));
+}
+
+/* Mention de TVA selon le régime de la vente */
+const mentionTVA = (regime) => (regime === 'normal' ? '' : regime === 'franchise' ? '<p><b>TVA non applicable, art. 293 B du CGI.</b></p>'
+  : '<p><b>Régime particulier – Biens d’occasion</b> (TVA sur la marge). La TVA n’est pas mentionnée sur cette facture.</p>');
+/* Client professionnel : mentions obligatoires, ajoutées si le garage n'a pas écrit les siennes */
+const mentionsPro = (a, conditions) => (a?.siren && !/40\s*(€|euros)/i.test(conditions || '')
+  ? `<p class="petit">Livraison de biens. Pas d’escompte pour paiement anticipé. En cas de retard de paiement : pénalités au taux de trois fois le taux d’intérêt légal,
+      exigibles sans rappel, et indemnité forfaitaire de 40 € pour frais de recouvrement (art. L. 441-10 et D. 441-5 du code de commerce).</p>` : '');
+
+/* Ce qui empêche une validation définitive : une facture figée ne doit rien laisser « à compléter » */
+function manquesFacture(v) {
+  const a = client(v.acheteurId), s = societe, m = [];
+  const siVide = (x, nom) => { if (!x) m.push(nom); };
+  siVide(s.nom && s.siret && s.adresse && s.cp && s.ville, 'votre société : nom, SIRET, adresse, code postal et ville');
+  siVide(v.regimeTVA, 'le régime de TVA de la vente');
+  if (v.regimeTVA && v.regimeTVA !== 'franchise') siVide(s.tva, 'votre n° de TVA intracommunautaire (Ma société)');
+  if (!a) m.push('l’acheteur');
+  else siVide(a.adresse && a.cp && a.ville, 'l’adresse complète de l’acheteur (rue, code postal, ville)');
+  siVide(prixFinalV(v) > 0, 'le prix de vente');
+  siVide(v.immat, 'l’immatriculation');
+  siVide(v.vin, 'le n° de série (VIN)');
+  siVide(v.dateMEC, 'la date de 1re mise en circulation');
+  siVide(v.km, 'le kilométrage');
+  siVide(v.dateVente, 'la date de vente');
+  siVide(v.paiementVente, 'le mode de règlement');
+  if (a?.siren && !v.chkFacture) siVide(v.echeanceFacture, 'l’échéance de paiement (client professionnel)');
+  return m;
 }
 
 function docFacture(source) {
@@ -119,7 +147,7 @@ function docFacture(source) {
       ${normal ? `<tr><th style="width:60%">Prix hors taxes</th><td class="droite">${prixDoc(ht)}</td></tr>
         <tr><th>TVA 20 %</th><td class="droite">${prixDoc(prix - ht)}</td></tr>
         <tr class="total"><td>Total TTC</td><td class="droite">${prixDoc(prix)}</td></tr>`
-      : `<tr class="total"><td style="width:60%">Prix de vente TTC</td><td class="droite">${prix ? prixDoc(prix) : val('')}</td></tr>`}
+      : `<tr class="total"><td style="width:60%">${v.regimeTVA === 'franchise' ? 'Prix de vente' : 'Prix de vente TTC'}</td><td class="droite">${prix ? prixDoc(prix) : val('')}</td></tr>`}
     </table>
     <h2>Règlement</h2>
     <table>
@@ -130,7 +158,8 @@ function docFacture(source) {
       ${v.echeanceFacture ? '<tr><th>Échéance de paiement</th><td>'+esc(dateFr(v.echeanceFacture))+'</td></tr>' : ''}
       ${paiementConfirme ? '<tr><th>Statut</th><td>Payée</td></tr>' : ''}
     </table>
-    ${normal ? '' : '<p><b>Régime particulier – Biens d’occasion</b> (TVA sur la marge). La TVA n’est pas mentionnée sur cette facture.</p>'}
+    ${mentionTVA(v.regimeTVA)}
+    ${mentionsPro(a, v.conditionsFacture)}
     ${entreprise.iban && v.paiementVente === 'Virement' ? `<p class="petit">Règlement par virement : IBAN ${esc(entreprise.iban)}</p>` : ''}
     ${v.conditionsFacture ? '<p class="petit" style="white-space:pre-line">'+esc(v.conditionsFacture)+'</p>' : ''}
     ${piedSociete(entreprise)}
@@ -286,56 +315,97 @@ function docSivAchat(v) {
   </div>`;
 }
 
-/* ---------- Livre de police ---------- */
-// Chaque véhicule entré en stock reçoit un numéro d'ordre définitif, dans l'ordre des dates d'achat.
+/* ---------- Livre de police ----------
+   Chaque véhicule entré en stock reçoit un numéro d'ordre définitif : une suite par année d'achat.
+   Appareils synchronisés : c'est le serveur qui donne le numéro (sync.js), pour qu'il soit unique.
+   La ligne du registre est une copie rangée avec le véhicule (v.police). Elle survit à la suppression du
+   client, et une information déjà inscrite ne change qu'en laissant une trace (date, avant, après). */
+const CHAMPS_POLICE = { date: 'date d’achat', vehicule: 'véhicule', immat: 'immatriculation', vin: 'n° de série', km: 'kilométrage', prixAchat: 'prix d’achat',
+  paiement: 'paiement', vendeur: 'vendeur', adresse: 'adresse du vendeur', piece: 'pièce d’identité', sortie: 'date de sortie', acheteur: 'acheteur', prixVente: 'prix de vente',
+  recepisse: 'récépissé d’achat', cession: 'code de cession' };
+const POLICE_SORTIE = ['sortie', 'acheteur', 'prixVente', 'cession'];
+const anneeRegistre = (v) => v.police?.annee || (v.dateAchat || '').slice(0, 4);
+const attendNumero = (v) => !v.numPolice && !['a-acheter', 'annule'].includes(v.statut) && !!v.dateAchat;
+const parDateAchat = (a, b) => a.dateAchat.localeCompare(b.dateAchat) || (a.creeLe || '').localeCompare(b.creeLe || '');
+
+function ligneActuelle(v, parId) {
+  const vd = parId.get(v.vendeurId), ac = parId.get(v.acheteurId), vendu = v.statut === 'vendu';
+  return { date: v.dateAchat || '', vehicule: titreVehicule(v) + (v.couleur ? ', ' + v.couleur : ''), immat: (v.immat || '').toUpperCase(), vin: v.vin || '', km: v.km || '',
+    prixAchat: v.prixAchat || '', paiement: v.paiementAchat || '', vendeur: nomComplet(vd), adresse: adresseComplete(vd), piece: pieceComplete(vd),
+    sortie: vendu ? v.dateVente || '' : '', acheteur: vendu ? nomComplet(ac) : '', prixVente: vendu ? v.prixVendu || v.prixVente || '' : '',
+    recepisse: v.recepisseAchat || '', cession: vendu ? v.codeCession || '' : '' };
+}
+// Met la ligne à jour sans rien effacer en silence. Rend vrai si quelque chose a changé.
+function majLignePolice(v, parId) {
+  const neuve = ligneActuelle(v, parId);
+  if (!v.police?.ligne) { v.police = { ...v.police, annee: anneeRegistre(v), ligne: neuve }; return true; }
+  const p = v.police;
+  let change = false;
+  const tracer = (champ, avant, apres) => { (p.corrections ||= []).push({ le: aujourdhui(), champ, avant, apres }); change = true; };
+  for (const [k, nom] of Object.entries(CHAMPS_POLICE)) {
+    const avant = p.ligne[k] ?? '', apres = neuve[k];
+    if (avant === apres) continue;
+    // Client supprimé ou case vidée : l'information inscrite reste (sauf une sortie annulée)
+    if (apres === '' && !(POLICE_SORTIE.includes(k) && v.statut !== 'vendu')) continue;
+    if (avant !== '') tracer(nom, avant, apres);
+    p.ligne[k] = apres; change = true;
+  }
+  if (v.statut === 'annule' && !p.annule) { p.annule = aujourdhui(); change = true; }
+  if (v.statut !== 'annule' && p.annule) { tracer('ligne', 'annulée le ' + dateFr(p.annule), 'rétablie'); delete p.annule; }
+  return change;
+}
 function numeroterPolice() {
-  const aNumeroter = vehicules.filter((v) => v.statut !== 'a-acheter' && v.dateAchat && !v.numPolice)
-    .sort((a, b) => a.dateAchat.localeCompare(b.dateAchat) || (a.creeLe || '').localeCompare(b.creeLe || ''));
-  if (!aNumeroter.length) return;
-  for (const v of aNumeroter) v.numPolice = prochainNumero('police').n;
-  localStorage.setItem(CLE_V, JSON.stringify(vehicules));
+  // Le registre est tenu par le propriétaire : un employé ne voit ni les prix d'achat, ni si l'appli est synchronisée
+  if (!COFFRE.proprio() || typeof lectureSeule === 'undefined' || typeof syncConnecte === 'undefined' || lectureSeule()) return;
+  let change = false;
+  const aNumeroter = MODE_TEST || !syncConnecte() ? vehicules.filter(attendNumero).sort(parDateAchat) : [];
+  if (aNumeroter.length) {
+    const c = compteurs();
+    for (const v of vehicules) if (v.numPolice) { const k = 'police-' + anneeRegistre(v); c[k] = Math.max(c[k] || 0, v.numPolice); }
+    for (const v of aNumeroter) { const k = 'police-' + v.dateAchat.slice(0, 4); v.numPolice = c[k] = (c[k] || 0) + 1; }
+    localStorage.setItem(CLE_COMPTEURS, JSON.stringify(c));
+    change = true;
+  }
+  const parId = new Map(clients.map((c) => [c.id, c]));
+  for (const v of vehicules) if (v.numPolice) change = majLignePolice(v, parId) || change;
+  if (change) localStorage.setItem(CLE_V, JSON.stringify(vehicules));
 }
 function entreesPolice(annee) {
   numeroterPolice();
-  return vehicules.filter((v) => v.numPolice && (v.dateAchat || '').startsWith(annee))
-    .sort((a, b) => a.numPolice - b.numPolice);
+  return vehicules.filter((v) => v.numPolice && anneeRegistre(v) === annee).sort((a, b) => a.numPolice - b.numPolice);
 }
+const lignePolice = (v) => v.police?.ligne || ligneActuelle(v, new Map(clients.map((c) => [c.id, c])));
 function manquesPolice(v) {
-  const vd = client(v.vendeurId);
-  const m = [];
-  if (!vd) m.push('vendeur non indiqué');
-  else {
-    if (!vd.pieceType || !vd.pieceNumero) m.push('pièce d’identité du vendeur');
-    if (!vd.adresse) m.push('adresse du vendeur');
-  }
-  if (!v.immat) m.push('immatriculation');
-  if (!v.vin) m.push('n° de série');
-  if (!v.prixAchat) m.push('prix d’achat');
-  if (!v.paiementAchat) m.push('mode de paiement');
-  return m;
+  if (v.police?.annule) return [];
+  const p = lignePolice(v);
+  return [['vendeur', 'vendeur non indiqué'], ['piece', 'pièce d’identité du vendeur'], ['adresse', 'adresse du vendeur'], ['immat', 'immatriculation'], ['vin', 'n° de série'],
+    ['prixAchat', 'prix d’achat'], ['paiement', 'mode de paiement']].filter(([k]) => !p[k] && (p.vendeur || !['piece', 'adresse'].includes(k))).map(([, nom]) => nom);
 }
+const valeurPolice = (champ, x) => (x === '' ? '(vide)' : /date/.test(champ) ? dateFr(x) : /prix/.test(champ) ? prixDoc(x) : String(x));
+const correctionsPolice = (v) => (v.police?.corrections || []).map((c) => `${dateFr(c.le)}, ${c.champ} : ${valeurPolice(c.champ, c.avant)} → ${valeurPolice(c.champ, c.apres)}`);
 function docPolice(annee, ecran = false) {
   const lignes = entreesPolice(annee);
   const tableau = `<table>
     <tr><th>N°</th><th>Date d’achat</th><th>Véhicule</th><th>Immat.</th><th>N° de série</th><th>Km</th><th>Prix d’achat</th><th>Paiement</th>
       <th>Vendeur (nom, adresse)</th><th>Pièce d’identité du vendeur</th><th>Date de sortie</th><th>Acheteur</th><th>Prix de vente</th><th>Déclarations SIV</th></tr>
     ${lignes.map((v) => {
-      const vd = client(v.vendeurId);
-      const ac = client(v.acheteurId);
-      return `<tr${ecran ? ` data-ouvrir-v="${v.id}" style="cursor:pointer"` : ''}>
-        <td>${v.numPolice}</td><td>${esc(dateOuVide(v.dateAchat))}</td><td>${esc(titreVehicule(v))}${v.couleur ? `, ${esc(v.couleur)}` : ''}</td>
-        <td>${val((v.immat || '').toUpperCase())}</td><td>${val(v.vin)}</td><td>${v.km ? esc(Number(v.km).toLocaleString('fr-FR')) : ''}</td>
-        <td>${v.prixAchat ? prixDoc(v.prixAchat) : val('')}</td><td>${val(v.paiementAchat)}</td>
-        <td>${vd ? `${esc(nomComplet(vd))}<br>${val(adresseComplete(vd))}` : val('')}</td><td>${val(pieceComplete(vd))}</td>
-        <td>${v.statut === 'vendu' ? esc(dateOuVide(v.dateVente)) : ''}</td><td>${v.statut === 'vendu' ? esc(nomComplet(ac)) : ''}</td>
-        <td>${v.statut === 'vendu' && (v.prixVendu || v.prixVente) ? prixDoc(v.prixVendu || v.prixVente) : ''}</td>
-        <td>${[v.recepisseAchat ? `Achat : ${esc(v.recepisseAchat)}` : '', v.codeCession ? `Cession : ${esc(v.codeCession)}` : ''].filter(Boolean).join('<br>')}</td></tr>`;
+      const p = lignePolice(v), annule = v.police?.annule;
+      return `<tr class="${annule ? 'annule' : ''}"${ecran ? ` data-ouvrir-v="${esc(v.id)}" style="cursor:pointer"` : ''}>
+        <td>${esc(v.numPolice)}</td><td>${esc(dateOuVide(p.date))}</td><td>${esc(p.vehicule)}</td>
+        <td>${val(p.immat)}</td><td>${val(p.vin)}</td><td style="white-space:nowrap">${p.km ? esc(Number(p.km).toLocaleString('fr-FR')) : ''}</td>
+        <td>${p.prixAchat ? prixDoc(p.prixAchat) : val('')}</td><td>${val(p.paiement)}</td>
+        <td>${p.vendeur ? `${esc(p.vendeur)}<br>${val(p.adresse)}` : val('')}</td><td>${val(p.piece)}</td>
+        ${annule ? `<td class="motif" colspan="4">Ligne annulée le ${esc(dateFr(annule))}</td>` : `<td>${esc(dateOuVide(p.sortie))}</td><td>${esc(p.acheteur)}</td>
+        <td>${p.prixVente ? prixDoc(p.prixVente) : ''}</td>
+        <td>${[p.recepisse ? `Achat : ${esc(p.recepisse)}` : '', p.cession ? `Cession : ${esc(p.cession)}` : ''].filter(Boolean).join('<br>')}</td>`}</tr>`;
     }).join('')}
   </table>`;
-  if (ecran) return lignes.length ? `<div class="doc police">${tableau}</div>` : '<p class="note">Aucun véhicule acheté sur cette année.</p>';
+  const corrigees = lignes.filter((v) => v.police?.corrections?.length);
+  const corrections = corrigees.length ? `<h2>Corrections</h2><ul class="petit">${corrigees.map((v) => correctionsPolice(v).map((t) => `<li>N° ${esc(v.numPolice)} – ${esc(t)}</li>`).join('')).join('')}</ul>` : '';
+  if (ecran) return lignes.length ? `<div class="doc police">${tableau}${corrections}</div>` : '<p class="note">Aucun véhicule acheté sur cette année.</p>';
   return `<div class="doc police">
     ${enteteSociete(`Livre de police – registre des véhicules d’occasion ${annee}`, `Édité le ${esc(dateFr(aujourdhui()))}`)}
-    ${tableau}
+    ${tableau}${corrections}
     ${EDITE_PAR}
   </div>`;
 }
@@ -376,6 +446,8 @@ function alertesVente(v) {
   else if (!a.adresse) m.push(`Adresse de ${nomComplet(a)} (fiche client, « Adresse et pièce d’identité »)`);
   if (COFFRE.droit('ventes') && !v.factureNo && ['reserve','vendu'].includes(v.statut) && (!v.echeanceFacture || !v.conditionsFacture))
     m.push('Vérifier l’échéance et les mentions de facturation dans Vente / réservation.');
+  if (a && !a.siren && /Kbis/i.test(a.pieceType || '')) m.push('Client professionnel : ajoutez son SIREN dans la fiche client, les mentions obligatoires suivront');
+  if (COFFRE.droit('ventes') && !v.factureNo && a?.siren) m.push('Client professionnel : MyGarage Pro n’émet pas encore de facture au format électronique. Voyez avec votre comptable quelle plateforme agréée utiliser.');
   if (!v.immat) m.push('Immatriculation');
   if (!v.vin) m.push('Numéro de série (VIN)');
   if (!v.dateMEC) m.push('Date de 1re mise en circulation');
@@ -396,16 +468,16 @@ function rendreDocuments() {
 
   // Choix du véhicule : vendus et réservés d'abord
   const ancien = $('#docVehicule').value;
-  const ordre = { vendu: 0, reserve: 1, 'en-vente': 2, preparation: 3, 'a-acheter': 4 };
+  const ordre = { vendu: 0, reserve: 1, 'en-vente': 2, preparation: 3, 'a-acheter': 4, annule: 5 };
   const liste = vehicules.slice().sort((a, b) => ordre[a.statut] - ordre[b.statut] || (b.dateVente || b.dateAchat || '').localeCompare(a.dateVente || a.dateAchat || ''));
   $('#docVehicule').innerHTML = '<option value="">— Choisir un véhicule —</option>' + liste.map((v) =>
-    `<option value="${v.id}">${esc(titreVehicule(v))}${v.immat ? ` · ${esc(v.immat.toUpperCase())}` : ''} — ${STATUTS[v.statut]}${v.acheteurId ? ` · ${esc(nomClient(v.acheteurId))}` : ''}</option>`).join('');
+    `<option value="${esc(v.id)}">${esc(titreVehicule(v))}${v.immat ? ` · ${esc(v.immat.toUpperCase())}` : ''} — ${STATUTS[v.statut]}${v.acheteurId ? ` · ${esc(nomClient(v.acheteurId))}` : ''}</option>`).join('');
   if (ancien && vehicules.some((v) => v.id === ancien)) $('#docVehicule').value = ancien;
   majChoixDoc();
 
   // Livre de police
   numeroterPolice();
-  const annees = [...new Set(vehicules.filter((v) => v.numPolice).map((v) => v.dateAchat.slice(0, 4)))].sort().reverse();
+  const annees = [...new Set(vehicules.filter((v) => v.numPolice).map(anneeRegistre))].sort().reverse();
   if (!annees.includes(aujourdhui().slice(0, 4))) annees.unshift(aujourdhui().slice(0, 4));
   const anneeChoisie = $('#anneePolice').value || annees[0];
   $('#anneePolice').innerHTML = annees.map((a) => `<option ${a === anneeChoisie ? 'selected' : ''}>${a}</option>`).join('');
@@ -419,6 +491,10 @@ function majChoixDoc() {
   $('#outilsDossier').hidden = !v || !COFFRE.proprio();
   $('#creerAvoir').hidden = !v?.archiveFacture || !COFFRE.proprio();
   $('#creerAvoir').textContent = v?.avoir ? 'Voir l’avoir '+v.avoir.numero : 'Créer un avoir total';
+  $('#remettreEnVente').hidden = !v?.avoir || !COFFRE.proprio();
+  const passees = COFFRE.droit('ventes') ? v?.facturesPassees || [] : [];
+  $('#ventesPassees').hidden = !passees.length;
+  $('#ventesPassees').innerHTML = passees.map((p, i) => `<button type="button" class="btn" data-passee="${i}|facture">Vente annulée · facture ${esc(p.factureNo)}</button><button type="button" class="btn" data-passee="${i}|avoir">Avoir ${esc(p.avoir.numero)}</button>`).join('');
   $$('#docBoutons button').forEach((b) => { b.disabled = !v; });
 }
 
@@ -427,9 +503,13 @@ function rendrePolice() {
   const lignes = entreesPolice(annee);
   $('#nbPolice').textContent = lignes.length;
   const incomplets = lignes.map((v) => ({ v, m: manquesPolice(v) })).filter((x) => x.m.length);
-  $('#alertesPolice').innerHTML = incomplets.length
+  const enAttente = vehicules.filter(attendNumero).length;
+  const numeros = lignes.map((v) => v.numPolice), doubles = [...new Set(numeros.filter((n, i) => numeros.indexOf(n) !== i))];
+  $('#alertesPolice').innerHTML = (enAttente ? `<div class="alerte-doc">${enAttente} véhicule${enAttente > 1 ? 's attendent leur' : ' attend son'} numéro : il est donné par le serveur dès que le propriétaire ouvre l’appli avec Internet.</div>` : '')
+    + (doubles.length ? `<div class="alerte-doc">Numéro en double dans ce registre : ${doubles.join(', ')}. Signalez-le à contact@mrdigitalsolutions.fr.</div>` : '')
+    + (incomplets.length
     ? `<div class="alerte-doc">${incomplets.length} ligne${incomplets.length > 1 ? 's' : ''} incomplète${incomplets.length > 1 ? 's' : ''} (cliquez sur une ligne pour compléter la fiche) :<ul>${incomplets.slice(0, 6).map(({ v, m }) => `<li>N° ${v.numPolice} ${esc(titreVehicule(v))} : ${esc(m.join(', '))}</li>`).join('')}${incomplets.length > 6 ? `<li>… et ${incomplets.length - 6} autres</li>` : ''}</ul></div>`
-    : '';
+    : '');
   $('#tableauPolice').innerHTML = docPolice(annee, true);
 }
 
@@ -461,9 +541,10 @@ $('#vueDocuments').addEventListener('click', async (e) => {
   if (type === 'brouillon') return brouillon();
   if (type !== 'facture') return;
   if (v.factureNo) return afficherFacture(v);
-  const contenu = contenuFacture(v);
-  if (!contenu.acheteur || !(prixFinalV(v) > 0) || !societe.nom || !societe.siret || !societe.adresse) {
-    await GarageUI.informer('Complétez la société, le prix et l’acheteur avant validation. Voici le brouillon.');
+  if (lectureSeule()) return GarageUI.informer('Abonnement inactif : l’appli est en consultation seule. Réactivez votre abonnement pour valider une facture.');
+  const contenu = contenuFacture(v), manques = manquesFacture(v), vente = (v.facturesPassees || []).length + 1;
+  if (manques.length) {
+    await GarageUI.informer('Cette facture ne peut pas encore être validée. Il manque : ' + manques.join(' ; ') + '. Voici le brouillon.');
     return brouillon();
   }
   if (!MODE_TEST && (!syncConnecte() || !navigator.onLine)) {
@@ -480,7 +561,7 @@ $('#vueDocuments').addEventListener('click', async (e) => {
     const f = MODE_TEST ? {
       factureNo:'TEST-F' + an + '-' + String(prochainNumero('facture').n).padStart(4,'0'),
       factureDate:aujourdhui(), archiveFacture:contenu
-    } : await syncAppel('', {action:'facturer', id:v.id, contenu, minimum}, syncEtat().jeton);
+    } : await syncAppel('', {action:'facturer', id:v.id, vente, contenu, minimum}, syncEtat().jeton);
     if (!f.archiveFacture || !f.factureNo) throw Error('serveur');
     const actuel = vehicules.find(x => x.id === v.id);
     if (!actuel) throw Error('fiche');
@@ -503,13 +584,11 @@ $('#imprimerPolice').addEventListener('click', () => apercu(`Livre de police ${$
 $('#excelPolice').addEventListener('click', () => {
   const annee = $('#anneePolice').value;
   const cellule = (x) => { const s = String(x ?? ''); return /[;"\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
-  const lignes = ['N°;Date d\'achat;Véhicule;Immatriculation;N° de série;Kilométrage;Prix d\'achat;Paiement;Vendeur;Adresse du vendeur;Pièce d\'identité du vendeur;Date de sortie;Acheteur;Prix de vente;Récépissé déclaration d\'achat (SIV);Code de cession (SIV)'];
+  const lignes = ['N°;Date d\'achat;Véhicule;Immatriculation;N° de série;Kilométrage;Prix d\'achat;Paiement;Vendeur;Adresse du vendeur;Pièce d\'identité du vendeur;Date de sortie;Acheteur;Prix de vente;Récépissé déclaration d\'achat (SIV);Code de cession (SIV);Corrections et annulation'];
   for (const v of entreesPolice(annee)) {
-    const vd = client(v.vendeurId);
-    lignes.push([v.numPolice, dateOuVide(v.dateAchat), titreVehicule(v), (v.immat || '').toUpperCase(), v.vin, v.km, v.prixAchat, v.paiementAchat,
-      nomComplet(vd), adresseComplete(vd), pieceComplete(vd), v.statut === 'vendu' ? dateOuVide(v.dateVente) : '',
-      v.statut === 'vendu' ? nomComplet(client(v.acheteurId)) : '', v.statut === 'vendu' ? (v.prixVendu || v.prixVente) : '',
-      v.recepisseAchat || '', v.codeCession || ''].map(cellule).join(';'));
+    const p = lignePolice(v);
+    lignes.push([v.numPolice, dateOuVide(p.date), p.vehicule, p.immat, p.vin, p.km, p.prixAchat, p.paiement, p.vendeur, p.adresse, p.piece, dateOuVide(p.sortie), p.acheteur, p.prixVente,
+      p.recepisse, p.cession, [v.police?.annule ? 'Ligne annulée le ' + dateFr(v.police.annule) : '', ...correctionsPolice(v)].filter(Boolean).join(' | ')].map(cellule).join(';'));
   }
   telecharger(`livre-de-police-${annee}.csv`, '﻿' + lignes.join('\r\n'), 'text/csv;charset=utf-8');
   toast('Livre de police exporté pour Excel');
@@ -527,7 +606,7 @@ $('#dlgSociete').addEventListener('close', () => {
 });
 
 /* ---------- Personnalisation : nom et logo du garage en haut de l'appli (MyGarage Pro) ---------- */
-const CHAMPS_SOCIETE = ['nom', 'forme', 'adresse', 'cp', 'ville', 'siret', 'rcs', 'tva', 'capital', 'tel', 'email', 'iban', 'enseigne', 'slogan', 'theme'];
+const CHAMPS_SOCIETE = ['nom', 'forme', 'adresse', 'cp', 'ville', 'siret', 'rcs', 'tva', 'capital', 'tel', 'email', 'iban', 'regimeDefaut', 'enseigne', 'slogan', 'theme'];
 const PRODUIT = 'MyGarage Pro';
 let logoEnCours = '';
 function majEntete() {
@@ -589,7 +668,7 @@ function docAvoir(v) {
     '<h2>Annulation intégrale</h2><p>'+esc(a.motif)+'</p>'+tableauVehicule(vente)+
     '<h2>Montant de l’avoir</h2><table>'+(normal ? ligne('Montant HT',ht)+ligne('TVA 20 %',ttc-ht) : '')+
     ligne('Total TTC à déduire',ttc,'total')+'</table>'+
-    (normal ? '' : '<p>Régime particulier – Biens d’occasion (TVA sur la marge).</p>')+
+    mentionTVA(vente.regimeTVA).replace('cette facture','cet avoir')+
     '<p class="petit">Ce document ne constitue pas un justificatif de remboursement.</p>'+piedSociete(s)+'</div>';
 }
 $('#creerAvoir').addEventListener('click',async()=>{
@@ -609,14 +688,14 @@ $('#creerAvoir').addEventListener('click',async()=>{
   const motif=GarageUI.creer('input');
   motif.maxLength=200;motif.type='text';motif.placeholder='Ex. retour du véhicule';
   label.append(motif);
-  bloc.append(GarageUI.creer('p','Crédit intégral de '+prixDoc(montant)+' sur la facture '+v.factureNo+'. Cette opération définitive conserve la facture. Elle ne rembourse pas le client et ne modifie pas le stock.'),label);
+  bloc.append(GarageUI.creer('p','Crédit intégral de '+prixDoc(montant)+' sur la facture '+v.factureNo+'. Cette opération définitive conserve la facture. Elle ne rembourse pas le client et ne modifie pas le stock. Vous pourrez ensuite remettre le véhicule en vente.'),label);
   const accord=await GarageUI.fenetre('Créer un avoir total',bloc,[['Valider l’avoir',true,'mgp-danger']],'Annuler');
   if(!accord)return;
   if(!motif.value.trim())return GarageUI.informer('Saisissez un motif pour créer l’avoir. Aucun avoir n’a été émis.');
   $('#creerAvoir').disabled=true;
   try {
     const a=MODE_TEST ? {numero:'TEST-A'+aujourdhui().slice(0,4)+'-'+String(prochainNumero('avoir').n).padStart(4,'0'),date:aujourdhui(),factureNo:v.factureNo,motif:motif.value.trim(),montant} :
-      (await syncAppel('',{action:'avoir',id:v.id,motif:motif.value.trim(),factureNo:v.factureNo},syncEtat().jeton)).avoir;
+      (await syncAppel('',{action:'avoir',id:v.id,vente:(v.facturesPassees || []).length+1,motif:motif.value.trim(),factureNo:v.factureNo},syncEtat().jeton)).avoir;
     const actuel=vehicules.find(x=>x.id===v.id);
     if(!a || a.factureNo!==actuel.factureNo || a.montant!==montant)throw Error('facture');
     actuel.avoir=a;
@@ -626,4 +705,31 @@ $('#creerAvoir').addEventListener('click',async()=>{
   }catch{
     GarageUI.informer('Avoir non confirmé. Rouvrez cette même facture et réessayez pour récupérer son numéro.');
   }finally{$('#creerAvoir').disabled=false;}
+});
+
+/* Après un avoir : la vente annulée est rangée telle quelle, et le véhicule peut être revendu avec une nouvelle facture. */
+$('#remettreEnVente').addEventListener('click', async () => {
+  const v = vehiculeDoc();
+  if (!v?.avoir || !COFFRE.proprio()) return;
+  if (lectureSeule()) return GarageUI.informer('Abonnement inactif : l’appli est en consultation seule.');
+  if (!await GarageUI.confirmer(titreVehicule(v) + ' revient en stock, « En vente ».\nLa facture ' + v.factureNo + ' et l’avoir ' + v.avoir.numero + ' restent conservés. L’acheteur, le prix final et les règlements de l’ancienne vente sont retirés de la fiche.')) return;
+  const actuel = vehicules.find((x) => x.id === v.id);
+  if (!actuel?.avoir) return;
+  const { factureNo, factureDate, archiveFacture, avoir } = actuel;
+  actuel.facturesPassees = [...(actuel.facturesPassees || []), { factureNo, factureDate, archiveFacture, avoir }];
+  for (const k of ['factureNo', 'factureDate', 'archiveFacture', 'avoir', 'repriseId']) delete actuel[k];
+  for (const k of ['acheteurId', 'prixVendu', 'dateVente', 'paiementVente', 'echeanceFacture', 'conditionsFacture', 'codeCession', 'acompte', 'dateAcompte', 'paiementAcompte', 'repriseDesc', 'repriseMontant']) actuel[k] = '';
+  for (const [k] of CHECKLIST_V) actuel[k] = false;
+  actuel.statut = 'en-vente';
+  enregistrerVehicules();
+  toast('Véhicule remis en vente');
+});
+$('#ventesPassees').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-passee]'), v = vehiculeDoc();
+  if (!b || !v) return;
+  const [i, quoi] = b.dataset.passee.split('|'), fiche = { ...v, ...v.facturesPassees[i] };
+  if (quoi === 'facture') return afficherFacture(fiche);
+  const html = docAvoir(fiche);
+  apercu('Avoir ' + fiche.avoir.numero, html);
+  Dossiers.archiver(fiche, fiche.avoir.numero, html);
 });

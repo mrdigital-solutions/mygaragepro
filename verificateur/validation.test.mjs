@@ -17,7 +17,7 @@ const prep = (sql,args=[]) => ({
 });
 const env = { DB:{prepare:prep,batch:l=>l.map(x=>x.run())} };
 const token = 'a'.repeat(64), compte = 'garage@example.test';
-db.prepare('INSERT INTO appareils VALUES(?,?,?,?)').run(createHash('sha256').update(token).digest('hex'),compte,1,1);
+db.prepare('INSERT INTO appareils(empreinte,email,cree,vu) VALUES(?,?,?,?)').run(createHash('sha256').update(token).digest('hex'),compte,1,1);
 db.prepare('INSERT INTO abonnes VALUES(?,?,?)').run(compte,1,Date.now());
 async function appel(body) {
   const req = new Request('http://localhost/sync',{method:'POST',headers:{Authorization:'Bearer '+token},body:JSON.stringify(body)});
@@ -74,7 +74,7 @@ test('Stripe simulé : formule active, résiliation, produit différent, accès 
   assert.equal((await verifierAbonnement(compte,'test')).ok,false);
   db.prepare('INSERT INTO offerts(email,cree) VALUES(?,0)').run(compte);
   assert.equal((await verifierAcces(env,compte)).statut,'offert');
-  assert.equal(simul.mock.callCount(),6);
+  assert.equal(simul.mock.callCount(),8);
 });
 
 function extrait(f,debut,fin) {
@@ -106,7 +106,7 @@ test('bilan du mois : ventes, marge avec frais liés et dépenses',()=>{
   const res = bilan([v,{...v,dateVente:'2026-11-01'}],[],depenses,'2026-12-16');
   assert.equal(res[0][1],1);
   assert.equal(res[1][1],9000);
-  assert.equal(res[2][1],1700);
+  assert.equal(Math.round(res[2][1]*100),136667); // 9000 − 7000 − 300 de frais − 333,33 de TVA sur la marge
   assert.equal(res[3][1],100);
 });
 
@@ -260,7 +260,7 @@ test('comptabilité : un avoir émis le mois suivant est imputé à sa propre p�
   const vehicules=[{id:'v',statut:'vendu',prixAchat:8000,prixVendu:17000,dateVente:'2026-03-10',
     archiveFacture:{vehicule:{prixVendu:12000,dateVente:'2026-03-10',regimeTVA:'normal'}},
     avoir:{numero:'A1',date:'2026-04-04',montant:12000}}];
-  const code=extrait('compta.js','function intervalle','function piecesManquantes')+';donneesCompta';
+  const code=extrait('vehicules.js','function tvaVente','// Marge après TVA et frais')+extrait('compta.js','function intervalle','function piecesManquantes')+';donneesCompta';
   const calcul=vm.runInNewContext(code,{vehicules,depenses:[],nombre:v=>Number(v)||0,coutRevient:v=>v.prixAchat});
   assert.equal(calcul('2026-03').ca,12000);
   assert.equal(calcul('2026-04').ca,-12000);

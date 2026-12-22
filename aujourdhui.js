@@ -25,16 +25,16 @@ function boutonAppelClient(id, contexte) {
   if (!c) return '';
   const intl = telInternational(c.tel);
   if (!intl) return '';
-  return `<a class="appel" href="tel:${esc(intl)}" data-appel-client="${c.id}" data-contexte="${esc(contexte)}" title="Appeler ${esc(c.nom)}">${ic('phone')} <span class="b-txt"><small>${esc((c.nom || '').toUpperCase())} ${esc(c.prenom || '')}</small>${esc(telLisible(c.tel))}</span></a>`;
+  return `<a class="appel" href="tel:${esc(intl)}" data-appel-client="${esc(c.id)}" data-contexte="${esc(contexte)}" title="Appeler ${esc(c.nom)}">${ic('phone')} <span class="b-txt"><small>${esc((c.nom || '').toUpperCase())} ${esc(c.prenom || '')}</small>${esc(telLisible(c.tel))}</span></a>`;
 }
 
 function ligneVehicule(v, detail, alerte = '', boutons = '', alerteRouge = false) {
-  return `<div class="ligne-v" data-id="${v.id}">
-    <span class="quoi"><b data-ouvrir-v="${v.id}">${esc(titreVehicule(v))}</b> <span class="badge s-${v.statut}">${STATUTS[v.statut]}</span>
-      ${v.provenance && v.provenance !== 'particulier' ? `<span class="badge b-prov">${PROVENANCES[v.provenance]}</span>` : ''}
+  return `<div class="ligne-v" data-id="${esc(v.id)}">
+    <span class="quoi"><b data-ouvrir-v="${esc(v.id)}">${esc(titreVehicule(v))}</b> <span class="badge s-${esc(v.statut)}">${esc(STATUTS[v.statut])}</span>
+      ${v.provenance && v.provenance !== 'particulier' ? `<span class="badge b-prov">${esc(PROVENANCES[v.provenance])}</span>` : ''}
       <small>${detail}</small>${alerte ? `<span class="alerte-v${alerteRouge ? ' rouge' : ''}">${alerte}</span>` : ''}</span>
     ${boutons}
-    <button class="btn" data-ouvrir-v="${v.id}" title="Ouvrir la fiche">${ic('pencil')}</button>
+    <button class="btn" data-ouvrir-v="${esc(v.id)}" title="Ouvrir la fiche">${ic('pencil')}</button>
   </div>`;
 }
 
@@ -49,16 +49,16 @@ const tousVehicules = () => vehicules;
 function indicateursGarage(vehicules,stock,depenses,jour) {
   const mois = jour.slice(0,7);
   const duMois = date => !!date && date.startsWith(mois) && date <= jour;
-  const ventesFigees = vehicules.map(v=>v.archiveFacture ? {...v,...v.archiveFacture.vehicule,statut:'vendu',dateVente:v.archiveFacture.vehicule.dateVente || v.factureDate} : v);
-  const ventes = ventesFigees.filter(v => v.statut === 'vendu' && duMois(v.dateVente));
-  const avoirs = ventesFigees.filter(v=>v.avoir && duMois(v.avoir.date));
+  const figees = ventesFigees(vehicules);
+  const ventes = figees.filter(v => v.statut === 'vendu' && duMois(v.dateVente));
+  const avoirs = figees.filter(v=>v.avoir && duMois(v.avoir.date));
   const somme = (liste, valeur) => liste.reduce((total,x) => total + valeur(x),0);
   const marges = ventes.map(margeVehicule).filter(m => m !== null);
   const ages = stock.map(joursEnStock).filter(Number.isFinite);
   return [
     ['Ventes du mois',ventes.length],
     ['Ventes après avoirs',prixFr(somme(ventes,prixFinalV)-somme(avoirs,v=>v.avoir.montant))],
-    ['Marge sur ventes',marges.length === ventes.length && avoirs.every(v=>margeVehicule(v)!==null) ? prixFr(somme(marges,n=>n)-somme(avoirs,margeVehicule)) : 'À compléter'],
+    ['Marge après TVA',marges.length === ventes.length && avoirs.every(v=>margeVehicule(v)!==null) ? prixFr(somme(marges,n=>n)-somme(avoirs,margeVehicule)) : 'À compléter'],
     ['Dépenses du mois',prixFr(somme(depenses.filter(d=>duMois(d.date)),d=>nombre(d.montant)))],
     ['En stock',stock.length],
     ['Coût du stock',stock.some(v=>!v.prixAchat) ? 'À compléter' : prixFr(somme(stock,coutRevient))],
@@ -72,7 +72,7 @@ function rendreAujourdhui() {
   const voirV = COFFRE.droit('vehicules'), voirC = COFFRE.droit('clients');
   const vehicules = voirV ? tousVehicules() : [];
   const enStock = vehicules.filter((v) => EN_STOCK.includes(v.statut));
-  const infosV = (v) => [v.annee, kmFr(v.km), v.energie, v.immat].filter(Boolean).join(' · ');
+  const infosV = (v) => [v.annee, kmFr(v.km), v.energie, v.immat].filter(Boolean).map(esc).join(' · ');
 
   // 1. Clients à rappeler
   const rappels = (voirC ? clients : []).filter(estARappeler).sort((a, b) => (a.rappel || '').localeCompare(b.rappel || ''));
@@ -141,7 +141,7 @@ function rendreAujourdhui() {
   const htmlDormants = dormants.map((v) => {
     const marge = margeVehicule(v);
     return ligneVehicule(v,
-      `${infosV(v)}${COFFRE.droit('ventes') ? ' · Prix <b>' + prixFr(v.prixVente || 0) + '</b>' : ''}${marge !== null ? ` · Marge actuelle <b class="${marge >= 0 ? 'marge-pos' : 'marge-neg'}">${prixFr(marge)}</b>` : ''}`,
+      `${infosV(v)}${COFFRE.droit('ventes') ? ' · Prix <b>' + prixFr(v.prixVente || 0) + '</b>' : ''}${marge !== null ? ` · Marge après TVA <b class="${marge >= 0 ? 'marge-pos' : 'marge-neg'}">${prixFr(marge)}</b>` : ''}`,
       `En stock depuis ${joursEnStock(v)} jours : baisser le prix ou relancer l'annonce`, lienAnnonce(v));
   }).join('');
 
@@ -159,7 +159,7 @@ function rendreAujourdhui() {
 
   const bilan = COFFRE.proprio() ? '<details class="section-jour bilan-jour"><summary>Activité du mois et stock</summary><dl>' +
     indicateursGarage(vehicules,enStock,depenses,auj).map(([lib,valeur]) => '<div><dt>'+lib+'</dt><dd>'+valeur+'</dd></div>').join('') +
-    '</dl><small>La marge déduit les frais liés aux véhicules. Ces frais figurent aussi dans les dépenses. Les ventes sans date sont exclues.</small></details>' : '';
+    '</dl><small>La marge déduit la TVA estimée et les frais liés aux véhicules. Ces frais figurent aussi dans les dépenses. Les ventes sans date sont exclues.</small></details>' : '';
   const statsJour = [
     ...(voirC ? [[rappels.length,'À rappeler','phone']] : []),
     ...(voirV ? [[enStock.length,'En stock','car'], [vendusIncomplets.length,'Ventes à compléter','file-text']] : []),

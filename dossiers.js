@@ -13,7 +13,22 @@ const Dossiers = (() => {
       type==='image/webp' && debut.startsWith('RIFF') && debut.slice(8,12)==='WEBP')) throw Error('format');
     return piece;
   }
+  // Les photos de téléphone font souvent 4 à 8 Mo : 2 000 px de côté suffisent pour relire un document.
+  async function reduirePhoto(blob) {
+    if (!types[blob.type] || !blob.type.startsWith('image/') || blob.size<600*1024) return blob;
+    try {
+      const img=await createImageBitmap(blob,{imageOrientation:'from-image'});
+      const k=Math.min(1,2000/Math.max(img.width,img.height));
+      const c=Object.assign(document.createElement('canvas'),{width:Math.round(img.width*k),height:Math.round(img.height*k)});
+      const g=c.getContext('2d');
+      g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(img,0,0,c.width,c.height);
+      img.close();
+      const petit=await new Promise(ok=>c.toBlob(ok,'image/jpeg',.85));
+      return petit && petit.size<blob.size ? petit : blob;
+    } catch { return blob; }
+  }
   async function pieceDe(blob,nom,ref='') {
+    if (!ref) blob=await reduirePhoto(blob);
     if (blob.size>12*1024*1024) throw Error('taille');
     const url = await new Promise((ok,ko)=>{
       const r=new FileReader(); r.onload=()=>ok(r.result); r.onerror=()=>ko(r.error); r.readAsDataURL(blob);
@@ -46,7 +61,7 @@ const Dossiers = (() => {
       b.onclick=async()=>{b.disabled=true;try{await fn();}catch(e){await erreur(e);}finally{b.disabled=false;}};
       return b;
     }
-    const note=creer('p',(MODE_TEST ? 'Démo sans chiffrement. Utilisez uniquement des fichiers fictifs. ' : '')+'Réservé au propriétaire. Fichiers locaux, hors synchronisation et sauvegarde des fiches. Exportez ce dossier séparément. 12 Mo par fichier, environ 48 Mo au total.','note');
+    const note=creer('p',(MODE_TEST ? 'Démo sans chiffrement. Utilisez uniquement des fichiers fictifs. ' : '')+'Réservé au propriétaire. Fichiers locaux, hors synchronisation et sauvegarde des fiches. Exportez ce dossier séparément. Les grandes photos sont réduites automatiquement. 12 Mo par fichier, environ 48 Mo au total.','note');
     const etat=creer('p','Lecture…','note');etat.setAttribute('role','status');
     async function afficher() {
       const pieces=await COFFRE.lireDossier(id);
@@ -82,9 +97,11 @@ const Dossiers = (() => {
     input.onchange=async()=>{
       try {
         const fichiers=[...input.files];
-        if (fichiers.reduce((a,f)=>a+f.size,0)>48*1024*1024) throw Error('taille');
+        if (fichiers.reduce((a,f)=>a+f.size,0)>200*1024*1024) throw Error('taille');
         etat.textContent='Enregistrement…';
-        await ajouter(await Promise.all(fichiers.map(f=>pieceDe(f,f.name))));
+        const pieces=[];
+        for (const f of fichiers) pieces.push(await pieceDe(f,f.name)); // une par une : moins de mémoire sur téléphone
+        await ajouter(pieces);
       } catch(e) {etat.textContent='Ajout interrompu.';await erreur(e);}
       finally {input.value='';}
     };

@@ -25,7 +25,7 @@ function ouvrirDepense(id, modele = null) {
   const f = $('#formDepense');
   f.elements.categorie.innerHTML = CATEGORIES_DEPENSE.map((c) => `<option>${esc(c)}</option>`).join('');
   f.elements.vehiculeId.innerHTML = '<option value="">— Aucun —</option>' + vehicules
-    .map((v) => `<option value="${v.id}">${esc(titreVehicule(v))}${v.immat ? ` · ${esc(v.immat.toUpperCase())}` : ''}</option>`).join('');
+    .map((v) => `<option value="${esc(v.id)}">${esc(titreVehicule(v))}${v.immat ? ` · ${esc(v.immat.toUpperCase())}` : ''}</option>`).join('');
   for (const k of ['date', 'categorie', 'libelle', 'montant', 'tva', 'paiement', 'payePar', 'vehiculeId', 'notes']) f.elements[k].value = d[k] ?? '';
   if (!f.elements.categorie.value) f.elements.categorie.value = 'Autre';
   for (const k of ['justificatif', 'rembourse', 'fixe']) f.elements[k].checked = !!d[k];

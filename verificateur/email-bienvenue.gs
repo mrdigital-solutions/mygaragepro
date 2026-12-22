@@ -58,7 +58,7 @@ function envoyerBienvenue(d) {
     fin ? 'Votre essai gratuit court jusqu’au ' + fin + ' : rien n’est prélevé avant.' : '',
     '',
     '1. Ouvrez l’application : ' + APPLI,
-    '2. Si elle vous le demande, saisissez cette adresse e-mail : ' + d.email + ', puis « Activer ».',
+    '2. Si elle vous le demande, saisissez cette adresse e-mail : ' + d.email + ', puis le code à 6 chiffres qu’elle reçoit.',
     '3. Indiquez le nom de votre garage, votre logo, et importez votre fichier clients si vous en avez un.',
     '',
     'Astuce : installez-la comme une application (icône d’installation dans la barre d’adresse sur ordinateur, « Ajouter à l’écran d’accueil » sur téléphone).',
@@ -82,7 +82,7 @@ function envoyerBienvenue(d) {
     (fin ? '<br>Votre essai gratuit court jusqu’au <b>' + fin + '</b> : rien n’est prélevé avant.' : '') + '</p>' +
     '<p style="text-align:center;margin:24px 0"><a href="' + APPLI + '" style="background:#0d9488;color:#fff;text-decoration:none;font-weight:700;padding:13px 26px;border-radius:10px;display:inline-block">Ouvrir MyGarage Pro</a></p>' +
     '<ol style="padding-left:20px">' +
-    '<li>Si l’application vous le demande, saisissez cette adresse e-mail : <b>' + echap(d.email) + '</b>, puis « Activer ».</li>' +
+    '<li>Si l’application vous le demande, saisissez cette adresse e-mail : <b>' + echap(d.email) + '</b>, puis le code à 6 chiffres qu’elle reçoit.</li>' +
     '<li>Indiquez le nom de votre garage et votre logo, puis importez votre fichier clients si vous en avez un.</li>' +
     '<li>Astuce : installez-la comme une application (icône d’installation dans la barre d’adresse sur ordinateur, « Ajouter à l’écran d’accueil » sur téléphone).</li>' +
     '</ol>' +
@@ -120,7 +120,7 @@ function essai() {
 
 function envoyerCode(d) {
   const code = String(d.code || '').replace(/\D/g, '').slice(0, 6);
-  const but = d.motif === 'motdepasse' ? 'choisir un nouveau mot de passe' : 'synchroniser cet appareil';
+  const but = d.motif === 'motdepasse' ? 'choisir un nouveau mot de passe' : d.motif === 'activation' ? 'activer MyGarage Pro' : 'synchroniser cet appareil';
   const texte = 'Votre code MyGarage Pro : ' + code + '\n\nSaisissez-le dans l’application pour ' + but + '. Il est valable 10 minutes.\n\nVous n’avez rien demandé ? Ignorez simplement cet e-mail.\n\nMR Digital Solutions';
   const html =
     '<div style="font-family:Segoe UI,Arial,sans-serif;max-width:480px;margin:auto;color:#1f2937;font-size:15px;line-height:1.55">' +

@@ -82,13 +82,13 @@ const COFFRE = (() => {
   }
 
   /* ---------- Zones ---------- */
-  const V = 'eas-vehicules-v1', V_ARGENT = 'eas-vehicules-argent', CHAMPS_ARGENT = ['prixAchat', 'frais'];
+  const V = 'eas-vehicules-v1', V_ARGENT = 'eas-vehicules-argent', CHAMPS_ARGENT = ['prixAchat', 'frais', 'police'];
   const ZONE = { 'mgp-corbeille': 'p', 'eas-clients-v1': 'c', [V]: 'c', 'eas-societe': 'c', 'eas-compteurs': 'c', 'eas-depenses': 'a', 'mgp-sync': 'p', 'mgp-sync-attente': 'p', 'mgp-sync-photo': 'p' };
   // Fiches véhicules : les montants réservés sont rangés à part, par identifiant de véhicule
   const CLIENTS = 'eas-clients-v1';
   const VENTES = {
     [CLIENTS]: ['prix'],
-    [V]: ['prixVente','prixVendu','acompte','dateAcompte','paiementAcompte','repriseMontant','repriseDesc','archiveFacture','avoir','echeanceFacture','conditionsFacture']
+    [V]: ['prixVente','prixVendu','acompte','dateAcompte','paiementAcompte','repriseMontant','repriseDesc','archiveFacture','avoir','facturesPassees','echeanceFacture','conditionsFacture']
   };
   function separer(texte, champs = CHAMPS_ARGENT) {
     try {
@@ -748,11 +748,14 @@ const COFFRE = (() => {
 
     let email = '';
     try { email = JSON.parse(ls.lire('mgp-licence'))?.email || ''; } catch { /* pas d'abonnement */ }
+    // Adresse refusée à l'activation (faute de frappe, ancienne version) : ce n'est pas celle du garage
+    const refusee = () => { try { return ['aucun_abonnement', 'email_invalide'].includes(JSON.parse(ls.lire('mgp-licence')).statut); } catch { return false; } };
     const enClair = CLES.some((k) => { const v = ls.lire(k); return v !== null && !['[]', '{}', ''].includes(v); });
     try { coffre = await lire('coffre'); } catch (e) {
       console.error(e);
       return info('Données inaccessibles', 'Le navigateur refuse l’accès aux données de cet appareil. Fermez les autres fenêtres de MyGarage Pro et quittez la navigation privée, puis réessayez.', 'Réessayer', () => location.reload());
     }
+    if (!coffre && email && refusee()) { ls.oter('mgp-licence'); email = ''; }
     if (coffre && !coffre.migre) coffre = null; // mise en place interrompue : les données sont encore en clair, on recommence
 
     if (!coffre && ls.lire(MARQUE) && !enClair) {

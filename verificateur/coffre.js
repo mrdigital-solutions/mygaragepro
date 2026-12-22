@@ -31,8 +31,10 @@ async function demanderCode(env, corps) {
 
   const n = new Uint32Array(1); crypto.getRandomValues(n);
   const code = String(n[0] % 1_000_000).padStart(6, '0');
-  await env.DB.prepare('UPDATE secours SET code = ?, code_expire = ?, code_cree = ?, essais = 0, jour = ?, codes_jour = ? WHERE id = ?')
-    .bind(await empreinte(corps.id + ':' + code), maintenant + 10 * 60_000, maintenant, jour, deja + 1, corps.id).run();
+  // Écrit seulement si aucune autre demande n'est passée entre-temps
+  const reserve = await env.DB.prepare('UPDATE secours SET code = ?, code_expire = ?, code_cree = ?, essais = 0, jour = ?, codes_jour = ? WHERE id = ? AND COALESCE(code_cree, 0) = ? RETURNING id')
+    .bind(await empreinte(corps.id + ':' + code), maintenant + 10 * 60_000, maintenant, jour, deja + 1, corps.id, s.code_cree || 0).first();
+  if (!reserve) return json({ ok: false, erreur: 'attendre' }, 429);
 
   const r = await fetch((env.MAIL_URL || '').trim(), {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, redirect: 'follow',

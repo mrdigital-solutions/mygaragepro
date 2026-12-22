@@ -2,6 +2,7 @@
 <html lang="fr" class="verrouille">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="script-src 'self'; object-src 'none'; base-uri 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title>MyGarage Pro</title>
 <meta name="theme-color" content="#0f1b2d">
@@ -631,6 +632,7 @@
     <button type="button" class="fa-lien" id="faConsulter">Consulter en lecture seule</button>
   </div>
 </div>
+<div class="bandeau-sauv" id="bandeauSync" role="status" hidden><svg class="ic" aria-hidden="true"><use href="#i-triangle-alert"/></svg><span id="bandeauSyncTexte"></span><button id="bandeauSyncBtn"></button></div>
 <div class="bandeau-licence" id="bandeauLicence" hidden><svg class="ic" aria-hidden="true"><use href="#i-triangle-alert"/></svg> <span id="bandeauLicenceTexte">Abonnement inactif : consultation seule, aucune modification possible.</span><button class="proprio" id="bandeauLicenceBtn">Activer ou réactiver</button></div>
 <header>
   <div class="barre">
@@ -698,7 +700,9 @@
         <div class="boutons-docs proprio" id="outilsDossier" hidden>
           <button type="button" class="btn" id="piecesDocuments">Photos et PDF archivés</button>
           <button type="button" class="btn" id="creerAvoir" hidden>Créer un avoir total</button>
+          <button type="button" class="btn" id="remettreEnVente" hidden>Remettre le véhicule en vente</button>
         </div>
+        <div class="boutons-docs proprio" id="ventesPassees" hidden></div>
         <p class="note proprio" id="etatArchive" role="status"></p>
         <p class="note vente-privee">Brouillon disponible hors connexion. Hors démo, la validation définitive nécessite Internet et la synchronisation du propriétaire.</p>
         <div id="docBoutons">
@@ -771,7 +775,7 @@
         <h3><svg class="ic" aria-hidden="true"><use href="#i-credit-card"/></svg> Règlements par mode de paiement</h3>
         <div class="tableau-police" id="comptaPaiements"></div>
       </div>
-      <p class="note"><svg class="ic" aria-hidden="true"><use href="#i-triangle-alert"/></svg> La TVA indiquée est une estimation (TVA sur la marge : 20/120 de la différence entre prix de vente et prix d’achat, véhicule par véhicule ; frais non inclus). Les chiffres sont à vérifier et à déclarer par votre expert-comptable.</p>
+      <p class="note"><svg class="ic" aria-hidden="true"><use href="#i-triangle-alert"/></svg> La TVA indiquée est une estimation (TVA sur la marge : 20/120 de la différence entre prix de vente et prix d’achat, véhicule par véhicule ; frais non inclus ; pas de TVA en franchise en base). Les marges sont affichées après cette TVA. Les chiffres sont à vérifier et à déclarer par votre expert-comptable.</p>
     </div>
   </section>
 </main>
@@ -809,13 +813,14 @@
       <div class="grille">
         <label>À rappeler le<input name="rappel" type="date"></label>
         <label>Véhicule (recherché, acheté ou vendu)<input name="vehicule" autocomplete="off" placeholder="ex. Clio 4 diesel 2018"></label>
-        <label class="vente-privee"><span id="libellePrix">Prix / budget (€)</span><input name="prix" type="number" min="0" step="100" inputmode="numeric" placeholder="ex. 8500"></label>
+        <label class="vente-privee"><span id="libellePrix">Prix / budget (€)</span><input name="prix" type="number" min="0" step="0.01" inputmode="decimal" placeholder="ex. 8500"></label>
         <label class="large">Notes<textarea name="notes"></textarea></label>
       </div>
       </fieldset>
       <details class="bloc-identite c c-bleu" id="blocIdentite">
         <summary><svg class="ic" aria-hidden="true"><use href="#i-id-card"/></svg> Adresse et pièce d'identité <span class="note">(pour le livre de police et les documents de vente)</span></summary>
         <div class="grille">
+          <label class="large">SIREN ou SIRET (seulement si le client est un professionnel)<input name="siren" inputmode="numeric" autocomplete="off"></label>
           <label class="large">Adresse<input name="adresse" autocomplete="off" placeholder="N° et rue"></label>
           <label>Code postal<input name="cp" autocomplete="off" inputmode="numeric"></label>
           <label>Date de naissance<input name="naissance" type="date"></label>
@@ -888,7 +893,7 @@
         <label>Modèle<input name="modele" required autocomplete="off" placeholder="ex. Corolla"></label>
         <label>Version / finition<input name="version" autocomplete="off" placeholder="ex. 1.8 Hybride Design"></label>
         <label>Année<input name="annee" type="number" min="1980" max="2100" inputmode="numeric"></label>
-        <label>Kilométrage<input name="km" type="number" min="0" step="1000" inputmode="numeric" placeholder="km"></label>
+        <label>Kilométrage<input name="km" type="number" min="0" step="1" inputmode="numeric" placeholder="km"></label>
         <label>Immatriculation<input name="immat" autocomplete="off" placeholder="AB-123-CD" style="text-transform:uppercase"></label>
         <label>Énergie
           <select name="energie"><option value="">—</option><option>Essence</option><option>Diesel</option><option>Hybride</option><option>Hybride rechargeable</option><option>Électrique</option><option>GPL</option></select>
@@ -901,7 +906,7 @@
           <select name="provenance"><option value="particulier">Particulier</option><option value="ex-taxi">Ex-taxi</option><option value="ex-vtc">Ex-VTC</option><option value="flotte">Flotte / société</option><option value="reprise">Reprise client</option><option value="autre">Autre</option></select>
         </label>
         <label>Statut
-          <select name="statut"><option value="a-acheter">À acheter</option><option value="preparation">En préparation</option><option value="en-vente">En vente</option><option value="reserve">Réservé</option><option value="vendu">Vendu</option></select>
+          <select name="statut"><option value="a-acheter">À acheter</option><option value="preparation">En préparation</option><option value="en-vente">En vente</option><option value="reserve">Réservé</option><option value="vendu">Vendu</option><option value="annule" hidden>Annulé</option></select>
         </label>
         <label>N° de série (VIN)<input name="vin" autocomplete="off" style="text-transform:uppercase"></label>
         <label>Vendeur (client)<select name="vendeurId" class="choixClient"></select></label>
@@ -928,8 +933,8 @@
       <fieldset class="bloc c c-prix">
         <legend><svg class="ic" aria-hidden="true"><use href="#i-receipt-euro"/></svg> Prix<span class="argent">&nbsp;et frais</span></legend>
         <div class="grille g3">
-          <label class="argent">Prix d'achat (€)<input name="prixAchat" type="number" min="0" step="100" inputmode="numeric"></label>
-          <label>Prix de vente affiché (€)<input name="prixVente" type="number" min="0" step="100" inputmode="numeric"></label>
+          <label class="argent">Prix d'achat (€)<input name="prixAchat" type="number" min="0" step="0.01" inputmode="decimal"></label>
+          <label>Prix de vente affiché (€)<input name="prixVente" type="number" min="0" step="0.01" inputmode="decimal"></label>
           <span></span>
         </div>
         <div class="frais-tete argent">Frais de remise en état
@@ -951,7 +956,7 @@
         <legend><svg class="ic" aria-hidden="true"><use href="#i-handshake"/></svg> Vente / réservation</legend>
         <div class="grille g3" id="blocVente">
           <label>Vendu à (client)<select name="acheteurId" class="choixClient"></select></label>
-          <label class="vente-privee">Prix de vente final (€)<input name="prixVendu" type="number" min="0" step="100" inputmode="numeric"></label>
+          <label class="vente-privee">Prix de vente final (€)<input name="prixVendu" type="number" min="0" step="0.01" inputmode="decimal"></label>
           <label>Date de vente<input name="dateVente" type="date"></label>
           <label>Paiement de la vente
             <select name="paiementVente"><option value="">—</option><option>Virement</option><option>Chèque de banque</option><option>Chèque</option><option>Espèces</option><option>Financement / crédit</option></select>
@@ -960,15 +965,15 @@
           <label class="vente-privee large">Conditions et mentions de la facture<textarea name="conditionsFacture" rows="3" maxlength="600" placeholder="Conditions d’escompte, pénalités et mentions adaptées à cette vente"></textarea></label>
           <label>Code de cession (SIV)<input name="codeCession" autocomplete="off" placeholder="à remettre à l'acheteur"></label>
           <label>TVA
-            <select name="regimeTVA"><option value="marge">TVA sur la marge (véhicule d'occasion)</option><option value="normal">TVA sur le prix total (20 %)</option></select>
+            <select name="regimeTVA"><option value="">— À choisir —</option><option value="marge">TVA sur la marge (véhicule d'occasion)</option><option value="normal">TVA sur le prix total (20 %)</option><option value="franchise">Pas de TVA (franchise en base)</option></select>
           </label>
-          <label class="vente-privee">Acompte versé (€)<input name="acompte" type="number" min="0" step="50" inputmode="numeric"></label>
+          <label class="vente-privee">Acompte versé (€)<input name="acompte" type="number" min="0" step="0.01" inputmode="decimal"></label>
           <label class="vente-privee">Date de l'acompte<input name="dateAcompte" type="date"></label>
           <label class="vente-privee">Paiement de l'acompte
             <select name="paiementAcompte"><option value="">—</option><option>Virement</option><option>Chèque de banque</option><option>Chèque</option><option>Espèces</option><option>Carte bancaire</option></select>
           </label>
           <label class="vente-privee">Véhicule repris au client<input name="repriseDesc" placeholder="ex. Renault Twingo AB-123-CD"></label>
-          <label class="vente-privee">Valeur de reprise déduite (€)<input name="repriseMontant" type="number" min="0" step="100" inputmode="numeric"></label>
+          <label class="vente-privee">Valeur de reprise déduite (€)<input name="repriseMontant" type="number" min="0" step="0.01" inputmode="decimal"></label>
           <label class="bouton-reprise"><span>&nbsp;</span><button type="button" class="btn" id="btnCreerReprise"><svg class="ic" aria-hidden="true"><use href="#i-repeat-2"/></svg> Créer la fiche du véhicule repris</button></label>
         </div>
         <div class="bilan" id="resteV"></div>
@@ -1015,6 +1020,8 @@
         <label>Capital social<input name="capital" placeholder="ex. 5 000 €"></label>
         <label>Téléphone<input name="tel" type="tel"></label>
         <label>E-mail<input name="email" type="email"></label>
+        <label>TVA de vos ventes, en général<select name="regimeDefaut"><option value="">— À choisir —</option><option value="marge">TVA sur la marge</option><option value="normal">TVA sur le prix total (20 %)</option><option value="franchise">Pas de TVA (franchise en base)</option></select></label>
+        <p class="note large" style="margin:0">Ce choix est proposé sur chaque nouveau véhicule, et modifiable pour chacun. En cas de doute, demandez à votre comptable.</p>
         <label class="large">IBAN (pour les virements, facultatif)<input name="iban"></label>
       </div>
       <h3 style="margin:16px 0 4px;font-size:15px"><svg class="ic" aria-hidden="true"><use href="#i-palette"/></svg> Affichage en haut de l’appli</h3>
@@ -1095,6 +1102,7 @@
       <li><b>Employés</b> : les prénoms, les droits et le journal des actions restent sur cet appareil. Le propriétaire peut consulter les 500 dernières actions locales. Le journal ne figure pas dans les sauvegardes exportées.</li>
       <li><b>Pièces jointes et PDF archivés</b> — Le propriétaire retrouve ces fichiers sur cet appareil. Ils ont leur propre export par véhicule et ne sont pas synchronisés.</li>
       <li><b>Mot de passe</b> : les données enregistrées sur l’appareil et les sauvegardes sont chiffrées avec un mot de passe choisi par le garage, que MR Digital Solutions ne connaît pas. Pour pouvoir le remplacer en cas d’oubli, une clé de secours et l’adresse de l’abonnement sont gardées sur un serveur dans l’Union européenne ; cette clé ne permet pas, à elle seule, de lire les données de l’appareil.</li>
+      <li><b>Activation et appareils</b> : notre serveur garde l’adresse de l’abonnement, la date d’activation et, si la synchronisation est activée, le type de chaque appareil connecté (par exemple « Chrome · Windows ») et sa dernière activité, pour pouvoir le déconnecter à distance.</li>
       <li>Aucun cookie publicitaire, aucun traceur, aucune mesure d’audience.</li>
       <li>Le garage utilisateur reste <b>responsable du traitement</b> des données de ses clients au sens du RGPD (information des clients, durée de conservation, sécurité de l’appareil et des sauvegardes).</li>
       <li>Les exports Excel (.csv) et les documents PDF ne sont pas protégés par le mot de passe. Sauvegardes et exports sont enregistrés là où l’utilisateur le choisit, sous sa responsabilité.</li>
@@ -1134,8 +1142,12 @@
     <p class="note" id="licEtat"></p>
     <label>Déjà abonné ? Adresse e-mail utilisée pour l’abonnement
       <input type="email" id="licEmail" required autocomplete="email" placeholder="garage@exemple.fr"></label>
-    <p class="note" id="licMessage"></p>
-    <button class="btn" id="licActiver"><svg class="ic" aria-hidden="true"><use href="#i-circle-check"/></svg> Activer</button>
+    <div id="licEtape2" hidden>
+      <label>Code à 6 chiffres reçu par e-mail<input id="licCode" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="123456" class="sync-code"></label>
+      <button type="button" class="lien" id="licRenvoyer">Recevoir un nouveau code</button>
+    </div>
+    <p class="note" id="licMessage" role="status"></p>
+    <button class="btn" id="licActiver"><svg class="ic" aria-hidden="true"><use href="#i-circle-check"/></svg> <span id="licActiverTexte">Recevoir mon code</span></button>
     <div class="lic-offres" id="licOffres">
       <p><b>Pas encore abonné ?</b> 1 mois d’essai gratuit, sans engagement.</p>
       <div class="lic-prix">
@@ -1144,7 +1156,7 @@
       </div>
       <p class="note">Paiement sécurisé par Stripe, puis retour ici automatiquement. TVA non applicable, art. 293 B du CGI. <a href="cgv.html" target="_blank" rel="noopener">Conditions générales de vente</a></p>
     </div>
-    <p class="note">Seule l’adresse e-mail est envoyée pour vérifier l’abonnement. Vos clients et véhicules restent sur cet appareil.</p>
+    <p class="note">Seule l’adresse e-mail est envoyée pour vérifier l’abonnement ; le code prouve que c’est bien la vôtre. Vos clients et véhicules restent sur cet appareil.</p>
     <button type="button" class="btn" id="licTest"><svg class="ic" aria-hidden="true"><use href="#i-flask-conical"/></svg> Juste essayer : passer en mode test</button>
   </div>
   </form>
@@ -1171,6 +1183,11 @@
       <p>Chaque modification part toute seule vers vos autres appareils connectés. Sans réseau, l’appli continue de fonctionner et rattrape son retard dès le retour de la connexion.</p>
       <button type="button" class="btn" id="syncForcer"><svg class="ic" aria-hidden="true"><use href="#i-rotate-ccw"/></svg> Synchroniser maintenant</button>
       <button type="button" class="btn" id="syncQuitter"><svg class="ic" aria-hidden="true"><use href="#i-circle-x"/></svg> Déconnecter cet appareil</button>
+    </div>
+    <div id="syncAppareils" hidden>
+      <h3 style="margin:16px 0 4px;font-size:15px">Appareils connectés</h3>
+      <p class="note" style="margin-top:0">Téléphone perdu ou vendu ? Déconnectez-le ici : il ne recevra plus rien. Ce qu’il contient déjà reste protégé par votre mot de passe.</p>
+      <div id="syncListeAppareils"></div>
     </div>
     <p class="note">Vos données sont hébergées en Europe (Cloudflare), accessibles uniquement avec un code envoyé à l’adresse de l’abonnement.</p>
   </div>

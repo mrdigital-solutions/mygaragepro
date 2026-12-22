@@ -1,8 +1,8 @@
 'use strict';
 /* MyGarage Pro – abonnement.
    En mode test, rien n'est demandé : on essaie librement avec les données fictives.
-   Pour les vrais clients, l'appli demande l'e-mail utilisé pour s'abonner sur Stripe,
-   le fait vérifier par le vérificateur (seule information envoyée sur Internet),
+   Pour les vrais clients, l'appli demande l'e-mail utilisé pour s'abonner sur Stripe, puis le code
+   envoyé à cette adresse. L'appareil garde une preuve d'activation (seules informations échangées),
    puis revérifie tous les 7 jours. Sans abonnement actif : consultation seule. */
 
 const LICENCE = {
@@ -35,15 +35,25 @@ function etatLicence() {
 }
 const lectureSeule = () => !['test', 'ok'].includes(etatLicence());
 
-async function verifierLicence(email) {
-  const r = await fetch(LICENCE.url, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email }),
-  });
-  const d = await r.json();
-  if (d.statut === 'erreur') throw new Error('verificateur');
-  const l = { email: email.trim().toLowerCase(), ok: !!d.ok, statut: d.statut, fin: d.fin, formule: d.formule || '', verifieLe: new Date().toISOString() };
-  ecrireLicence(l);
+async function appelLicence(chemin, corps) {
+  const r = await fetch(LICENCE.url + chemin, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corps) });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok || d.statut === 'erreur') throw Object.assign(new Error(d.erreur || 'verificateur'), { code: d.erreur || '', d });
+  return d;
+}
+const fabriquerLicence = (email, d, preuve) => ({ email: email.trim().toLowerCase(), ok: !!d.ok, statut: d.statut, fin: d.fin, formule: d.formule || '', verifieLe: new Date().toISOString(), preuve });
+// Revérification : seulement pour un appareil déjà activé avec un code. Rien n'est écrit si le serveur ne répond pas.
+async function verifierLicence() {
+  const l = lireLicence();
+  if (!l?.preuve) throw new Error('preuve');
+  const neuve = fabriquerLicence(l.email, await appelLicence('', { email: l.email, preuve: l.preuve }), l.preuve);
+  ecrireLicence(neuve);
+  return neuve;
+}
+async function activerLicence(email, code) {
+  const d = await appelLicence('/licence/activer', { email, code });
+  const l = fabriquerLicence(email, d, d.preuve);
+  if (l.ok) ecrireLicence(l); // une adresse refusée n'est jamais retenue
   return l;
 }
 
@@ -91,13 +101,14 @@ function ouvrirLicence() {
   $('#licEtat').hidden = !l && !MODE_TEST; // jamais activée : le titre suffit
   $('#licMessage').textContent = '';
   $('#licMessage').className = 'note';
+  etapeLicence(1);
   // Déjà abonné ou retour de Stripe : seulement la case e-mail. Sinon : 1. s'abonner, 2. activer.
   $('#dlgLicence .licence').classList.toggle('direct', VIENT_DE_SABONNER || etatLicence() === 'ok');
   const d = $('#dlgLicence');
   if (!d.open) d.showModal();
   // Abonnement mémorisé : on revérifie tout de suite (résiliation, renouvellement…)
   if (l && l.email && !MODE_TEST && !VIENT_DE_SABONNER) {
-    verifierLicence(l.email).then(() => {
+    verifierLicence().then(() => {
       majAffichageLicence();
       if (!d.open) return;
       $('#licEtat').textContent = texteLicence();
@@ -112,35 +123,66 @@ $('#mLicence').addEventListener('click', () => { $('#dlgMenu').close(); ouvrirLi
 // Ouverture des Paramètres : l'état de l'abonnement est revérifié en arrière-plan
 $('#btnMenu').addEventListener('click', () => {
   const l = lireLicence();
-  if (l && l.email && !MODE_TEST) verifierLicence(l.email).then(majAffichageLicence).catch(() => {});
+  if (l && l.email && !MODE_TEST) verifierLicence().then(majAffichageLicence).catch(() => {});
 });
 $('#bandeauLicenceBtn').addEventListener('click', ouvrirLicence);
 $('#licTest').addEventListener('click', () => changerModeTest(true));
+const MESSAGES_LICENCE = {
+  abonnement: 'Aucun abonnement trouvé pour cet e-mail. Vérifiez l’adresse, ou abonnez-vous avec les boutons ci-dessous.',
+  email: 'Adresse e-mail invalide.',
+  attendre: 'Un code vient d’être envoyé : regardez vos e-mails (et les spams), ou patientez une minute avant d’en demander un autre.',
+  tropdecodes: 'Trop de codes demandés aujourd’hui pour cette adresse. Réessayez demain, ou écrivez à contact@mrdigitalsolutions.fr.',
+  envoi: 'L’e-mail n’a pas pu partir. Réessayez dans un instant.',
+  code: 'Code incorrect. Vérifiez les 6 chiffres reçus par e-mail.',
+  expire: 'Code expiré ou trop d’essais : demandez un nouveau code.',
+};
+function etapeLicence(n) {
+  $('#licEtape2').hidden = n !== 2;
+  $('#licCode').required = n === 2;
+  if (n === 1) $('#licCode').value = '';
+  $('#licActiverTexte').textContent = n === 2 ? 'Activer' : 'Recevoir mon code';
+}
+function messageLicence(texte, classe = '') { $('#licMessage').className = 'note ' + classe; $('#licMessage').textContent = texte; }
+async function demanderCodeLicence() {
+  const email = $('#licEmail').value.trim();
+  messageLicence('Vérification en cours…');
+  try {
+    await appelLicence('/licence/code', { email });
+    etapeLicence(2);
+    messageLicence('Code envoyé à ' + email + '. Regardez vos e-mails (et les spams).', 'lic-ok');
+    $('#licCode').focus();
+  } catch (e) {
+    if (e.code === 'attendre') etapeLicence(2);
+    if (e.code === 'abonnement') $('#dlgLicence .licence').classList.remove('direct'); // montrer les formules
+    messageLicence(MESSAGES_LICENCE[e.code] || 'Impossible de vérifier pour l’instant : vérifiez la connexion Internet et réessayez.', 'lic-ko');
+  }
+}
+$('#licEmail').addEventListener('input', () => { if (!$('#licEtape2').hidden) { etapeLicence(1); messageLicence(''); } });
+$('#licRenvoyer').addEventListener('click', demanderCodeLicence);
 $('#formLicence').addEventListener('submit', async (e) => {
   e.preventDefault();
-  const email = $('#licEmail').value.trim();
-  const msg = $('#licMessage'), btn = $('#licActiver');
-  btn.disabled = true; msg.className = 'note'; msg.textContent = 'Vérification en cours…';
+  const btn = $('#licActiver');
+  btn.disabled = true;
   try {
-    const l = await verifierLicence(email);
+    if ($('#licEtape2').hidden) return await demanderCodeLicence();
+    messageLicence('Vérification en cours…');
+    const l = await activerLicence($('#licEmail').value, $('#licCode').value);
     majAffichageLicence();
-    if (l.ok) {
-      msg.className = 'note lic-ok'; msg.textContent = 'C’est bon : ' + texteLicence(true) + (MODE_TEST ? '. Passage sur vos vrais clients…' : '');
-      // Activé depuis le mode test : on passe directement sur les vrais clients.
-      if (MODE_TEST) setTimeout(() => { $('#dlgLicence').close(); changerModeTest(false); }, 1800);
-      else { // directement la Bienvenue (ou un simple message si le garage est déjà renseigné)
-        $('#dlgLicence').close();
-        if (!COFFRE.actif()) return void location.reload(); // d'abord choisir le mot de passe, puis la Bienvenue
-        if (!proposerBienvenue()) grandMessage('Abonnement activé', texteLicence(true));
-      }
-    } else {
-      msg.className = 'note lic-ko';
-      msg.textContent = (LIBELLE_STATUT[l.statut] || l.statut) + '. Vérifiez l’adresse, ou abonnez-vous avec les boutons ci-dessous.';
-      $('#dlgLicence .licence').classList.remove('direct'); // montrer les formules
+    if (!l.ok) {
+      etapeLicence(1);
+      return messageLicence((LIBELLE_STATUT[l.statut] || l.statut) + '. Vérifiez l’adresse, ou abonnez-vous avec les boutons ci-dessous.', 'lic-ko');
     }
-  } catch {
-    msg.className = 'note lic-ko';
-    msg.textContent = 'Impossible de vérifier pour l’instant : vérifiez la connexion Internet et réessayez.';
+    messageLicence('C’est bon : ' + texteLicence(true) + (MODE_TEST ? '. Passage sur vos vrais clients…' : ''), 'lic-ok');
+    // Activé depuis le mode test : on passe directement sur les vrais clients.
+    if (MODE_TEST) return void setTimeout(() => { $('#dlgLicence').close(); changerModeTest(false); }, 1800);
+    // Directement la Bienvenue (ou un simple message si le garage est déjà renseigné)
+    $('#dlgLicence').close();
+    if (!COFFRE.actif()) return void location.reload(); // d'abord choisir le mot de passe, puis la Bienvenue
+    if (!proposerBienvenue()) grandMessage('Abonnement activé', texteLicence(true));
+    if (syncConnecte()) syncPlanifier(300);
+  } catch (err) {
+    if (err.code === 'expire') $('#licCode').value = '';
+    messageLicence(MESSAGES_LICENCE[err.code] || 'Impossible de vérifier pour l’instant : vérifiez la connexion Internet et réessayez.', 'lic-ko');
   } finally { btn.disabled = false; }
 });
 
@@ -183,7 +225,10 @@ document.addEventListener('submit', (e) => {
 }, true);
 document.addEventListener('click', (e) => {
   if (!lectureSeule()) return;
-  const b = e.target.closest('#btnAjouter, [data-action="rappel-fait"], [data-action="reporter"], #mImporter, #mRestaurer');
+  // Appeler reste possible : seul l'ajout à l'historique est arrêté
+  if (e.target.closest('a[data-action="appel"], a[data-appel-client]')) return void e.stopImmediatePropagation();
+  const b = e.target.closest('#btnAjouter, [data-action="rappel-fait"], [data-action="reporter"], [data-action="ajouter"], [data-action="ajouterV"], [data-action="importer"], #mImporter, #mRestaurer, #mCorbeille,'
+    + ' #hAjouter, #btnSupprimer, #btnSupprimerV, #btnSupprimerD, #btnCreerReprise, #btnNouvelleDepense, #btnFixes, [data-dep-cat], [data-justif], [data-justif-d]');
   if (!b) return;
   e.preventDefault(); e.stopImmediatePropagation();
   GarageUI.informer('Abonnement inactif : l’appli est en consultation seule.\nRéactivez votre abonnement pour ajouter ou modifier.');
@@ -197,7 +242,7 @@ if (!MODE_TEST) {
     ouvrirLicence();
     if (VIENT_DE_SABONNER) {
       $('#licMessage').className = 'note lic-ok';
-      $('#licMessage').textContent = 'Merci pour votre inscription ! Dernière étape : saisissez l’adresse e-mail utilisée pour le paiement, puis « Activer ».';
+      $('#licMessage').textContent = 'Merci pour votre inscription ! Dernière étape : saisissez l’adresse e-mail utilisée pour le paiement. Un code vous y sera envoyé.';
       $('#licEmail').focus();
     }
   };
@@ -209,7 +254,7 @@ if (!MODE_TEST) {
   else if (l) {
     const due = Date.now() - new Date(l.verifieLe).getTime() > LICENCE.joursReverif * JOUR_MS
       || (l.fin && new Date(l.fin).getTime() < Date.now());
-    if (due) verifierLicence(l.email).then(majAffichageLicence).catch(() => {});
+    if (due) verifierLicence().then(majAffichageLicence).catch(() => {});
     setTimeout(proposerBienvenue, 500);
   }
 }

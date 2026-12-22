@@ -42,6 +42,7 @@ const GarageUI = (() => {
       /^Valider/.test(message) ? 'Valider la facture' :
       /^Déconnecter/.test(message) ? 'Déconnecter' :
       /^Remettre/.test(message) ? 'Réinitialiser' :
+      /^Annuler/.test(message) ? 'Annuler ce véhicule' : / revient en stock/.test(message) ? 'Remettre en vente' :
       /^Ce numéro/.test(message) ? 'Ajouter quand même' :
       /^Fusion/.test(message) ? 'Fusionner' : /^Remplacement/.test(message) ? 'Remplacer' : 'Continuer';
     const risque = ['Supprimer','Remplacer','Réinitialiser'].includes(action);
@@ -97,8 +98,8 @@ const HistoriqueGarage = (() => {
       else if (JSON.stringify(x)!==JSON.stringify(y)) {
         const diff = [...new Set([...Object.keys(x),...Object.keys(y)])].filter(k=>JSON.stringify(y[k])!==JSON.stringify(x[k]));
         if (!diff.length) continue;
-        if (diff.length===1 && diff[0]==='numPolice') continue;
-        noter(x,!y.avoir && x.avoir ? 'Avoir total' : !y.factureNo && x.factureNo ? 'Facturation' : diff.includes('statut') ? 'Changement de statut' : 'Modification');
+        if (diff.every(k=>k==='numPolice' || k==='police')) continue;
+        noter(x,!y.avoir && x.avoir ? 'Avoir total' : !y.factureNo && x.factureNo ? 'Facturation' : y.avoir && !x.avoir ? 'Remise en vente' : diff.includes('statut') ? 'Changement de statut' : 'Modification');
       }
     }
     for (const x of anciens.values()) noter(x,'Suppression');

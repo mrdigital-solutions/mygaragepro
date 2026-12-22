@@ -19,9 +19,32 @@ export async function verifierAbonnement(email, cle) {
   email = String(email || '').trim().toLowerCase();
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { ok: false, statut: 'email_invalide' };
 
-  const clients = await stripe(cle, 'customers?limit=10&email=' + encodeURIComponent(email));
+  let meilleur = await meilleurAbonnement(cle, (await stripe(cle, 'customers?limit=10&email=' + encodeURIComponent(email))).data);
+  if (!meilleur || !meilleur.rang) {
+    const autre = await meilleurAbonnement(cle, await clientsAvecMajuscules(cle, email));
+    if (autre && (!meilleur || autre.rang > meilleur.rang)) meilleur = autre;
+  }
+  if (!meilleur) return { ok: false, statut: 'aucun_abonnement' };
+  return {
+    ok: meilleur.rang > 0,
+    statut: meilleur.statut,
+    fin: meilleur.fin ? new Date(meilleur.fin * 1000).toISOString() : null,
+    formule: meilleur.formule,
+  };
+}
+
+// Le filtre « email » de Stripe tient compte des majuscules (Garage@… ≠ garage@…), pas sa recherche.
+async function clientsAvecMajuscules(cle, email) {
+  if (/["\\]/.test(email)) return [];
+  try {
+    const r = await stripe(cle, 'customers/search?limit=10&query=' + encodeURIComponent('email:"' + email + '"'));
+    return r.data.filter((c) => String(c.email || '').toLowerCase() === email);
+  } catch (e) { console.error('recherche client', e.message); return []; }
+}
+
+async function meilleurAbonnement(cle, clients) {
   let meilleur = null;
-  for (const c of clients.data) {
+  for (const c of clients) {
     const abos = await stripe(cle, `subscriptions?limit=20&status=all&customer=${c.id}`);
     for (const a of abos.data) {
       const item = a.items && a.items.data && a.items.data[0];
@@ -35,13 +58,7 @@ export async function verifierAbonnement(email, cle) {
       }
     }
   }
-  if (!meilleur) return { ok: false, statut: 'aucun_abonnement' };
-  return {
-    ok: meilleur.rang > 0,
-    statut: meilleur.statut,
-    fin: meilleur.fin ? new Date(meilleur.fin * 1000).toISOString() : null,
-    formule: meilleur.formule,
-  };
+  return meilleur;
 }
 
 // Accès offert (table offerts), sinon abonnement Stripe

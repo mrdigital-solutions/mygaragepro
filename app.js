@@ -34,6 +34,7 @@ function charger() {
 }
 function enregistrer() {
   localStorage.setItem(CLE, JSON.stringify(clients));
+  numeroterPolice(); // nom, adresse ou pièce d'identité d'un vendeur : le registre suit
   rafraichir();
 }
 /* Réaffiche l'onglet ouvert */
@@ -115,7 +116,7 @@ function telLisible(brut) {
 function carteClient(c) {
   const intl = telInternational(c.tel);
   const badges = [];
-  if (c.type) badges.push(`<span class="badge b-${c.type}">${c.type[0].toUpperCase() + c.type.slice(1)}</span>`);
+  if (c.type) badges.push(`<span class="badge b-${esc(c.type)}">${esc(c.type[0].toUpperCase() + c.type.slice(1))}</span>`);
   if (c.rappel) {
     const retard = c.rappel < aujourdhui();
     const auj = c.rappel === aujourdhui();
@@ -134,7 +135,7 @@ function carteClient(c) {
     c.dernierContact ? `Dernier appel : ${dateFr(c.dernierContact)}` : '',
   ].filter(Boolean).map((x) => `<span>${x}</span>`).join('');
   const wa = intl.startsWith('+') ? `<a class="wa" href="https://wa.me/${intl.slice(1)}" target="_blank" rel="noopener" title="Appeler ou écrire sur WhatsApp">${ic('message-circle')}<span class="b-txt">WhatsApp</span></a>` : '';
-  return `<div class="client${c.type ? ` c-${c.type}` : ''}" data-id="${c.id}">
+  return `<div class="client${c.type ? ` c-${esc(c.type)}` : ''}" data-id="${esc(c.id)}">
     <div><span class="nom" data-action="ouvrir">${esc((c.nom || '').toUpperCase())} ${esc(c.prenom || '')}</span> ${badges.join(' ')}</div>
     <div class="actions">
       ${intl ? `<a class="appel" href="tel:${esc(intl)}" data-action="appel" title="Appel normal depuis votre téléphone">${ic('phone')} <span class="b-txt">${esc(telLisible(c.tel))}</span></a>` : ''}
@@ -224,7 +225,7 @@ function rendre() {
 
 /* ---------- Fiche client ---------- */
 // Identité : utile pour le livre de police et les documents de vente
-const CHAMPS_IDENTITE = ['adresse', 'cp', 'naissance', 'pieceType', 'pieceNumero', 'pieceDate', 'pieceAutorite'];
+const CHAMPS_IDENTITE = ['siren', 'adresse', 'cp', 'naissance', 'pieceType', 'pieceNumero', 'pieceDate', 'pieceAutorite'];
 function ouvrirFiche(id) {
   enEdition = id || null;
   const c = id ? clients.find((x) => x.id === id) : {};
@@ -294,7 +295,9 @@ $('#hTexte').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.pre
 
 $('#btnSupprimer').addEventListener('click', async () => {
   const c = clients.find((x) => x.id === enEdition);
-  if (!c || !await GarageUI.confirmer(`Supprimer ${c.nom} ${c.prenom || ''} ?`)) return;
+  if (!c) return;
+  const lies = vehicules.filter((v) => v.vendeurId === c.id || v.acheteurId === c.id).length;
+  if (!await GarageUI.confirmer(`Supprimer ${c.nom} ${c.prenom || ''} ?` + (lies ? `\nCe client est lié à ${lies} véhicule${lies > 1 ? 's' : ''}. Le livre de police et les factures gardent ses informations, mais la fiche du véhicule ne les affichera plus.` : ''))) return;
   versCorbeille('clients',c,c.nom);
   clients = clients.filter((x) => x.id !== enEdition);
   $('#dlgClient').close('supprime');
@@ -506,7 +509,7 @@ function preparerRestauration(actuel, d, fusion) {
     const importes = new Map(lot.map(x => [x.id,x]));
     const retraits = avant.filter(x => !importes.has(x.id));
     const modifies = avant.filter(x => importes.has(x.id) && JSON.stringify(x) !== JSON.stringify(importes.get(x.id)));
-    if (!fusion && nom === 'vehicules' && [...retraits,...modifies].some(x => x.factureNo)) throw Error('facture');
+    if (!fusion && nom === 'vehicules' && ([...retraits,...modifies].some(x => x.factureNo || x.facturesPassees) || retraits.some(x => x.numPolice))) throw Error('facture');
     resultat[nom] = fusion ? avant.concat(ajouts) : lot;
     lignes.push(nom + ' : +' + ajouts.length + ', ' + (fusion ? 'conservés ' + avant.length : 'modifiés ' + modifies.length + ', retirés ' + retraits.length));
   }
@@ -555,7 +558,7 @@ $('#fichierRestaurer').addEventListener('change', async (e) => {
     toast('Sauvegarde restaurée');
   } catch (err) {
     GarageUI.informer(err.message === 'modification' ? 'Les fiches ont changé pendant la préparation. Relancez la restauration pour actualiser le récapitulatif.' :
-      err.message === 'facture' ? 'Remplacement bloqué pour préserver les factures. Utilisez la fusion.' :
+      err.message === 'facture' ? 'Remplacement bloqué pour préserver les factures et le livre de police. Utilisez la fusion.' :
       err.message === 'stockage' ? 'Écriture impossible. Vérifiez le stockage et conservez la copie de sécurité.' :
       'Restauration interrompue. Vérifiez le fichier et réessayez sans modifier les données.');
   } finally { restaurationEnCours = false; }
