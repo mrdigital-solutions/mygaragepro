@@ -3,10 +3,11 @@
 // Données : une ligne par fiche dans D1 (UE), numérotée (seq) pour ne renvoyer que les nouveautés.
 import { envoyerCode } from './courrier.js';
 import { verifierAcces, ENTETES } from './verifier.js';
+import { accepterInvitation, gererEmployes, synchroniserEmploye } from './employes.js';
 
 const CLES = ['clients', 'vehicules', 'depenses', 'societe', 'compteurs'];
-const TAILLE_MAX = 1_800_000;      // octets par fiche (limite D1 : 2 Mo)
-const PAR_PAGE = 300;
+export const TAILLE_MAX = 1_800_000;    // octets par fiche (limite D1 : 2 Mo)
+export const PAR_PAGE = 300;
 const CODES_PAR_JOUR = 10;
 const REVERIF = 6 * 3600 * 1000;   // abonnement revérifié auprès de Stripe toutes les 6 h
 
@@ -66,7 +67,7 @@ export async function refusCode(env, email, saisi) {
   return pris ? null : json({ ok: false, erreur: 'expire' }, 400);
 }
 export function nouveauJeton() { const b = new Uint8Array(32); crypto.getRandomValues(b); return hex(b); }
-const nomAppareil = (x) => (typeof x === 'string' ? x.replace(/[^\p{L}\p{N} ·.()-]/gu, '').slice(0, 60) : '');
+export const nomAppareil = (x) => (typeof x === 'string' ? x.replace(/[^\p{L}\p{N} ·.()-]/gu, '').slice(0, 60) : '');
 
 // 2. Code saisi → jeton pour cet appareil
 async function connecter(env, corps) {
@@ -79,18 +80,50 @@ async function connecter(env, corps) {
   return json({ ok: true, jeton, email });
 }
 
-// Appareils connectés au compte : liste, et déconnexion à distance (téléphone perdu, vendu…)
-async function appareils(env, req, corps) {
+// À qui est ce jeton ? { empreinte, compte } pour un appareil du propriétaire ; avec { employe, nom, droits } pour
+// le téléphone d'un employé. Ses droits sont relus à chaque demande : un retrait compte tout de suite. null = inconnu ou retiré.
+async function quiAppelle(env, req) {
   const jeton = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
-  const emp = /^[0-9a-f]{64}$/.test(jeton) ? await empreinte(jeton) : '';
-  const moi = emp && await env.DB.prepare('SELECT email FROM appareils WHERE empreinte = ?').bind(emp).first();
-  if (!moi) return json({ ok: false, erreur: 'jeton' }, 401);
+  if (!/^[0-9a-f]{64}$/.test(jeton)) return null;
+  const emp = await empreinte(jeton);
+  const a = await env.DB.prepare('SELECT a.email, a.employe, e.nom, e.droits FROM appareils a LEFT JOIN employes e ON e.compte = a.email AND e.id = a.employe WHERE a.empreinte = ?').bind(emp).first();
+  if (!a || (a.employe && !a.droits)) return null;
+  return a.employe ? { empreinte: emp, compte: a.email, employe: a.employe, nom: a.nom, droits: JSON.parse(a.droits) } : { empreinte: emp, compte: a.email };
+}
+
+// Appareils connectés au compte : liste, et déconnexion à distance (téléphone perdu, vendu…)
+async function appareils(env, moi, corps) {
   if (corps.retirer !== undefined) {
     if (!/^[0-9a-f]{64}$/.test(String(corps.retirer))) return json({ ok: false, erreur: 'invalide' }, 400);
-    await env.DB.prepare('DELETE FROM appareils WHERE empreinte = ? AND email = ?').bind(corps.retirer, moi.email).run();
+    await env.DB.prepare('DELETE FROM appareils WHERE empreinte = ? AND email = ?').bind(corps.retirer, moi.compte).run();
   }
-  const { results } = await env.DB.prepare('SELECT empreinte, nom, cree, vu FROM appareils WHERE email = ? ORDER BY vu DESC LIMIT 50').bind(moi.email).all();
-  return json({ ok: true, appareils: results.map((a) => ({ id: a.empreinte, nom: a.nom || '', cree: a.cree, vu: a.vu, ici: a.empreinte === emp })) });
+  const { results } = await env.DB.prepare('SELECT a.empreinte, a.nom, a.cree, a.vu, e.nom AS employe FROM appareils a LEFT JOIN employes e ON e.compte = a.email AND e.id = a.employe WHERE a.email = ? ORDER BY a.vu DESC LIMIT 50').bind(moi.compte).all();
+  return json({ ok: true, appareils: results.map((a) => ({ id: a.empreinte, nom: a.nom || '', cree: a.cree, vu: a.vu, ici: a.empreinte === moi.empreinte, ...(a.employe ? { employe: a.employe } : {}) })) });
+}
+
+// Enregistre une fiche, sauf si elle a changé depuis « base ». Une facture ou un avoir déjà enregistré ne peut pas disparaître.
+export function ecrireFiche(env, compte, cle, id, data, supprime, base) {
+  return env.DB.prepare(
+    `INSERT INTO fiches (compte, cle, id, data, supprime, seq)
+     VALUES (?1, ?2, ?3, ?4, ?5, (SELECT COALESCE(MAX(seq), 0) + 1 FROM fiches WHERE compte = ?1))
+     ON CONFLICT(compte, cle, id) DO UPDATE SET data = excluded.data, supprime = excluded.supprime, seq = excluded.seq
+     WHERE fiches.seq <= ?6
+       AND (fiches.cle != 'vehicules' OR (
+            (json_extract(fiches.data, '$.archiveFacture') IS NULL OR
+             (json_extract(fiches.data, '$.archiveFacture') IS json_extract(excluded.data, '$.archiveFacture')
+              AND json_extract(fiches.data, '$.factureNo') IS json_extract(excluded.data, '$.factureNo')
+              AND json_extract(fiches.data, '$.factureDate') IS json_extract(excluded.data, '$.factureDate')))
+            AND (json_extract(fiches.data,'$.avoir') IS NULL OR json_extract(fiches.data,'$.avoir') IS json_extract(excluded.data,'$.avoir'))
+            AND json_extract(fiches.data,'$.facturesPassees') IS json_extract(excluded.data,'$.facturesPassees'))
+         -- Remise en vente après un avoir : la facture et son avoir passent, inchangés, dans les ventes passées
+         OR (json_extract(fiches.data,'$.avoir') IS NOT NULL
+            AND json_extract(excluded.data,'$.facturesPassees[#-1].factureNo') IS json_extract(fiches.data,'$.factureNo')
+            AND json_extract(excluded.data,'$.facturesPassees[#-1].factureDate') IS json_extract(fiches.data,'$.factureDate')
+            AND json_extract(excluded.data,'$.facturesPassees[#-1].archiveFacture') IS json_extract(fiches.data,'$.archiveFacture')
+            AND json_extract(excluded.data,'$.facturesPassees[#-1].avoir') IS json_extract(fiches.data,'$.avoir')
+            AND json_remove(json_extract(excluded.data,'$.facturesPassees'),'$[#-1]') IS COALESCE(json_extract(fiches.data,'$.facturesPassees'),'[]')))
+       AND (fiches.data IS NOT excluded.data OR fiches.supprime != excluded.supprime)`,
+  ).bind(compte, cle, id, data, supprime ? 1 : 0, base);
 }
 
 // Livre de police : un seul numéro par véhicule, une seule suite par année d'achat, quel que soit l'appareil.
@@ -113,14 +146,10 @@ async function police(env, compte, corps) {
 }
 
 // 3. Synchro : envoie les modifications de l'appareil, reçoit celles des autres
-async function synchroniser(env, req, corps) {
-  const jeton = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
-  if (!/^[0-9a-f]{64}$/.test(jeton)) return json({ ok: false, erreur: 'jeton' }, 401);
-  const emp = await empreinte(jeton);
-  const app = await env.DB.prepare('SELECT email FROM appareils WHERE empreinte = ?').bind(emp).first();
-  if (!app) return json({ ok: false, erreur: 'jeton' }, 401);
-  const compte = app.email;
+async function synchroniser(env, moi, corps) {
+  const { compte, empreinte: emp } = moi;
   if (!(await abonnementOk(env, compte, false))) return json({ ok: false, erreur: 'abonnement' }, 403);
+  if (moi.employe) return synchroniserEmploye(env, moi, corps);
 
   if (corps.action === 'police') return police(env, compte, corps);
   // Un véhicule repris après un avoir peut être revendu : chaque vente a sa propre clé (id, id#2, id#3…)
@@ -174,27 +203,7 @@ async function synchroniser(env, req, corps) {
     if (data && data.length > TAILLE_MAX && corps.conflits) { refuses.push({ cle: ch.cle, id: ch.id }); continue; }
     if (data && data.length > TAILLE_MAX) return json({ ok: false, erreur: 'trop_gros', cle: ch.cle, id: ch.id }, 413);
     envoyes.push(ch);
-    req1.push(env.DB.prepare(
-      `INSERT INTO fiches (compte, cle, id, data, supprime, seq)
-       VALUES (?1, ?2, ?3, ?4, ?5, (SELECT COALESCE(MAX(seq), 0) + 1 FROM fiches WHERE compte = ?1))
-       ON CONFLICT(compte, cle, id) DO UPDATE SET data = excluded.data, supprime = excluded.supprime, seq = excluded.seq
-       WHERE fiches.seq <= ?6
-         AND (fiches.cle != 'vehicules' OR (
-              (json_extract(fiches.data, '$.archiveFacture') IS NULL OR
-               (json_extract(fiches.data, '$.archiveFacture') IS json_extract(excluded.data, '$.archiveFacture')
-                AND json_extract(fiches.data, '$.factureNo') IS json_extract(excluded.data, '$.factureNo')
-                AND json_extract(fiches.data, '$.factureDate') IS json_extract(excluded.data, '$.factureDate')))
-              AND (json_extract(fiches.data,'$.avoir') IS NULL OR json_extract(fiches.data,'$.avoir') IS json_extract(excluded.data,'$.avoir'))
-              AND json_extract(fiches.data,'$.facturesPassees') IS json_extract(excluded.data,'$.facturesPassees'))
-           -- Remise en vente après un avoir : la facture et son avoir passent, inchangés, dans les ventes passées
-           OR (json_extract(fiches.data,'$.avoir') IS NOT NULL
-              AND json_extract(excluded.data,'$.facturesPassees[#-1].factureNo') IS json_extract(fiches.data,'$.factureNo')
-              AND json_extract(excluded.data,'$.facturesPassees[#-1].factureDate') IS json_extract(fiches.data,'$.factureDate')
-              AND json_extract(excluded.data,'$.facturesPassees[#-1].archiveFacture') IS json_extract(fiches.data,'$.archiveFacture')
-              AND json_extract(excluded.data,'$.facturesPassees[#-1].avoir') IS json_extract(fiches.data,'$.avoir')
-              AND json_remove(json_extract(excluded.data,'$.facturesPassees'),'$[#-1]') IS COALESCE(json_extract(fiches.data,'$.facturesPassees'),'[]')))
-         AND (fiches.data IS NOT excluded.data OR fiches.supprime != excluded.supprime)`,
-    ).bind(compte, ch.cle, ch.id, data, ch.supprime ? 1 : 0, Number(ch.base ?? corps.depuis) || 0));
+    req1.push(ecrireFiche(env, compte, ch.cle, ch.id, data, ch.supprime, Number(ch.base ?? corps.depuis) || 0));
   }
   const bilan = await env.DB.batch(req1), conflits = [];
   for (const [i,ch] of envoyes.entries()) {
@@ -236,10 +245,15 @@ export async function routeSync(req, env, chemin) {
   try {
     if (chemin === '/sync/code') return await demanderCode(env, corps);
     if (chemin === '/sync/connexion') return await connecter(env, corps);
-    if (chemin === '/sync') return await synchroniser(env, req, corps);
-    if (chemin === '/sync/appareils') return await appareils(env, req, corps);
+    if (chemin === '/sync/invitation') return await accepterInvitation(env, corps);
     if (chemin === '/sync/deconnexion') return await deconnecter(env, req);
-    return json({ ok: false }, 404);
+    const reservees = { '/sync/appareils': appareils, '/sync/employes': gererEmployes }; // au propriétaire
+    if (chemin !== '/sync' && !Object.hasOwn(reservees, chemin)) return json({ ok: false }, 404);
+    const moi = await quiAppelle(env, req);
+    if (!moi) return json({ ok: false, erreur: 'jeton' }, 401);
+    if (chemin === '/sync') return await synchroniser(env, moi, corps);
+    if (moi.employe) return json({ ok: false, erreur: 'interdit' }, 403);
+    return await reservees[chemin](env, moi, corps);
   } catch (e) {
     console.error(chemin, e.message);
     return json({ ok: false, erreur: 'serveur' }, 500);

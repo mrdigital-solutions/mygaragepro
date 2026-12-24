@@ -541,6 +541,10 @@ $('#vueDocuments').addEventListener('click', async (e) => {
   if (type === 'brouillon') return brouillon();
   if (type !== 'facture') return;
   if (v.factureNo) return afficherFacture(v);
+  if (!COFFRE.proprio()) {
+    await GarageUI.informer('Seul le propriétaire peut valider une facture : elle reçoit un numéro définitif. Voici le brouillon.');
+    return brouillon();
+  }
   if (lectureSeule()) return GarageUI.informer('Abonnement inactif : l’appli est en consultation seule. Réactivez votre abonnement pour valider une facture.');
   const contenu = contenuFacture(v), manques = manquesFacture(v), vente = (v.facturesPassees || []).length + 1;
   if (manques.length) {

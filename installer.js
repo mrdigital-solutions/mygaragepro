@@ -2,12 +2,13 @@
 /* MyGarage Pro – proposer d'installer l'appli (icône sur le bureau ou l'écran d'accueil).
    Ordinateur (Chrome, Edge) et Android : le navigateur donne un vrai bouton d'installation (window.mgpInstaller,
    retenu dès l'ouverture par coffre.js). iPhone et iPad : Apple ne le permet pas, on montre les étapes.
-   Proposé une seule fois au propriétaire ; ensuite, le bouton reste dans Paramètres. */
+   Proposé une seule fois au propriétaire (et à l'employé sur son téléphone) ; ensuite, le bouton reste dans Paramètres. */
 const CLE_INSTALL_VU = 'mgp-installer-vu';
 const installee = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const surIphone = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const surTelephone = surIphone || /Android/.test(navigator.userAgent);
-const installPossible = () => !installee() && (surIphone || !!window.mgpInstaller);
+// iPhone d'un employé déjà connecté dans Safari : l'appli installée démarrerait vide, il lui faudrait une nouvelle invitation
+const installPossible = () => !installee() && (surIphone ? !COFFRE.distant() : !!window.mgpInstaller);
 let apresInstall = null; // suite donnée à « Plus tard »
 
 function majBoutonInstaller() { $('#mInstaller').hidden = !installPossible(); }
@@ -32,7 +33,7 @@ function ouvrirInstaller({ avant = false, suite = null } = {}) {
 
 /* Attend que l'écran soit libre (Bienvenue, import…) ; sinon ce sera à la prochaine ouverture */
 function proposerInstaller() {
-  if (MODE_TEST || !COFFRE.proprio() || etatLicence() !== 'ok' || installee() || localStorage.getItem(CLE_INSTALL_VU)) return;
+  if (MODE_TEST || !(COFFRE.proprio() || COFFRE.distant()) || etatLicence() !== 'ok' || installee() || localStorage.getItem(CLE_INSTALL_VU)) return;
   let essais = 0;
   const t = setInterval(() => {
     const libre = !document.querySelector('dialog[open], .grand-message.visible') && !document.documentElement.classList.contains('verrouille');

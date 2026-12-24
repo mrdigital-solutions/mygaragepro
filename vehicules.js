@@ -195,6 +195,13 @@ function rendreVehicules() {
 const CHAMPS_V = ['marque', 'modele', 'version', 'annee', 'km', 'immat', 'vin', 'energie', 'boite', 'couleur', 'provenance', 'statut',
   'dateAchat', 'ct', 'dateMEC', 'paiementAchat', 'annonce', 'prixAchat', 'prixVente', 'vendeurId', 'acheteurId', 'prixVendu', 'dateVente',
   'paiementVente', 'echeanceFacture', 'conditionsFacture', 'regimeTVA', 'notes', 'recepisseAchat', 'codeCession', 'acompte', 'dateAcompte', 'paiementAcompte', 'repriseDesc', 'repriseMontant'];
+// Ce qu'un employé ne voit pas n'est jamais réécrit : ces champs sont vides dans son formulaire, pas dans la fiche
+const CHAMPS_VENTES_V = ['prixVente', 'prixVendu', 'acompte', 'dateAcompte', 'paiementAcompte', 'repriseDesc', 'repriseMontant', 'echeanceFacture', 'conditionsFacture'];
+function sansChampsCaches(v) {
+  if (!COFFRE.droit('compta')) { delete v.prixAchat; delete v.frais; }
+  if (!COFFRE.droit('ventes')) for (const k of CHAMPS_VENTES_V) delete v[k];
+  return v;
+}
 const CASES_V = ['deposeLumineux', 'deposeTaximetre', 'deposeTerminal', 'deposeMarquage', 'batterieControlee'];
 const CHECKLIST_V = [['chkHistovec', 'Certificat de situation administrative (HistoVec)'], ['chkCT', 'Contrôle technique de moins de 6 mois'],
   ['chkCarteGrise', 'Carte grise barrée et signée'], ['chkCession', 'Certificat ou code de cession'], ['chkFacture', 'Facture et paiement complet'], ['chkCles', 'Double des clés et carnet']];
@@ -355,7 +362,7 @@ $('#formVehicule').addEventListener('click', (e) => {
 
 $('#dlgVehicule').addEventListener('close', () => {
   if ($('#dlgVehicule').returnValue !== 'ok') return;
-  const donnees = lireFormulaireV();
+  const donnees = sansChampsCaches(lireFormulaireV());
   if (donnees.statut === 'vendu' && !donnees.dateVente) donnees.dateVente = aujourdhui();
   if (donnees.statut === 'vendu' && !donnees.prixVendu && donnees.prixVente) donnees.prixVendu = donnees.prixVente;
   if (enEditionV) {

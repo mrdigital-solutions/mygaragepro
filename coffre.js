@@ -10,6 +10,8 @@
    - Les données sont rangées en trois zones, chacune avec sa clé : « c » commune (clients, véhicules,
      société), « a » argent (prix d'achat, frais, dépenses), « p » propriétaire (synchronisation).
      Un employé ne reçoit que la clé « c », et la clé « a » seulement s'il a droit à la Compta.
+   - Sur son propre téléphone, un employé a un coffre à lui (« distant ») : le serveur ne lui envoie que
+     ce que ses droits permettent, et tout est effacé dès que le propriétaire lui retire l'accès.
    - Le coffre est rangé dans IndexedDB. Le mot de passe n'est enregistré nulle part.
    - L'appli continue d'utiliser localStorage : pour les clés protégées, lecture et écriture
      passent par la mémoire, et chaque modification est chiffrée puis rangée aussitôt. */
@@ -24,9 +26,15 @@ const COFFRE = (() => {
   const TOURS = 600000, LONGUEUR_MIN = 8;
   const URL_SERVEUR = (['localhost', '127.0.0.1'].includes(location.hostname) ? 'http://localhost:8831' : 'https://mygaragepro-verif.mrdigitalsolutions.workers.dev') + '/coffre';
 
+  const URL_SYNC = URL_SERVEUR.replace(/coffre$/, 'sync');
+
   const lireLS = Storage.prototype.getItem, ecrireLS = Storage.prototype.setItem, oterLS = Storage.prototype.removeItem;
   const ls = { lire: (k) => lireLS.call(localStorage, k), ecrire: (k, v) => ecrireLS.call(localStorage, k, v), oter: (k) => oterLS.call(localStorage, k) };
   const el = (id) => document.getElementById(id);
+  // Lien d'invitation d'un employé : …/#invitation=CODE. Ce qui suit le # n'est jamais envoyé au serveur ; il est effacé de l'adresse aussitôt lu.
+  const invitation = (/[#&]invitation=([A-Za-z0-9-]{12,20})/.exec(location.hash) || [])[1] || '';
+  if (invitation) { history.replaceState(null, '', location.pathname); ls.ecrire('eas-mode-test', '0'); }
+  window.addEventListener('hashchange', () => { if (/invitation=/.test(location.hash)) location.reload(); });
   // Même règle que dans app.js
   const q = new URLSearchParams(location.search);
   const modeTest = q.has('abonne') ? false : q.has('test') || ls.lire('eas-mode-test') === '1';
@@ -167,14 +175,16 @@ const COFFRE = (() => {
   }
 
   /* ---------- Données en mémoire, une fois ouvert ---------- */
-  let coffre = null;     // { id, email, sel, tours, parMdp, parSecours, aDeposer, migre, zones, employes }
+  let coffre = null;     // { id, email, sel, tours, parMdp, parSecours, aDeposer, migre, zones, employes }, et { distant } sur le téléphone d'un employé
   let cles = null;       // { c, a, p } : celles de la personne connectée (non exportables)
   let moi = null;        // { id: 'proprio' } ou { id, nom, droits }
   const proprio = () => !moi || moi.id === 'proprio'; // le mode test a tous les droits
   const droit = (x) => proprio() || moi.droits.includes(x);
+  const distant = () => !!coffre?.distant; // téléphone d'un employé : { id, nom, droits, garage }
   const memoire = new Map();
   const aRanger = new Set();
   let rangement = null, enErreur = false;
+  let efface = false; // accès de l'employé retiré : plus rien ne s'écrit ici
 
   let cleJournal, journal = [];
   const nomJournal = id => 'journal:' + id;
@@ -219,6 +229,7 @@ const COFFRE = (() => {
     } else journal = ajout.concat(journal).slice(0,500);
   }
   function rangerBientot(k) {
+    if (efface) return;
     aRanger.add(k);
     rangement ||= (async () => {
       try {
@@ -252,13 +263,22 @@ const COFFRE = (() => {
     window.addEventListener('beforeunload', (e) => { if (aRanger.size || rangement) e.preventDefault(); });
   }
 
-  async function clesDuProprio(brute, c) {
-    const p = await importerCle(brute), r = { p };
-    for (const z of ['c', 'a', 'v']) if (c.zones[z]) r[z] = await importerCle(await dechiffrer(p, c.zones[z], 'zone-' + z));
+  async function ouvrirZones(p, c, zones = ['c', 'a', 'v']) {
+    const r = { p };
+    for (const z of zones) if (c.zones[z]) r[z] = await importerCle(await dechiffrer(p, c.zones[z], 'zone-' + z));
     return r;
   }
+  const clesDuProprio = async (brute, c) => ouvrirZones(await importerCle(brute), c);
+  // Téléphone d'un employé : seulement les zones de ses droits
+  const clesDistantes = (p, c) => ouvrirZones(p, c, ['c', ...(c.distant.droits.includes('compta') ? ['a'] : []), ...(c.distant.droits.includes('ventes') ? ['v'] : [])]);
+  function marquerDroits() {
+    document.body.classList.toggle('employe', !proprio());
+    document.body.classList.toggle('sans-ventes', !droit('ventes'));
+    document.body.classList.toggle('sans-argent', !droit('compta'));
+  }
   async function ouvrirDonnees(id, brute) {
-    if (id === 'proprio') { cles = await clesDuProprio(brute, coffre); moi = { id }; if (!coffre.zones.v) await migrerVentes(); }
+    if (distant()) { cles = await clesDistantes(await importerCle(brute), coffre); moi = { ...coffre.distant }; id = moi.id; }
+    else if (id === 'proprio') { cles = await clesDuProprio(brute, coffre); moi = { id }; if (!coffre.zones.v) await migrerVentes(); }
     else {
       const e = coffre.employes.find((x) => x.id === id);
       const b = JSON.parse(await dechiffrerTexte(await importerCle(brute), e.bloc, 'bloc-' + id));
@@ -281,9 +301,7 @@ const COFFRE = (() => {
       const x = await lire('d:' + V);
       if (x && (await dechiffrerTexte(cles.c, x, V)).includes('"prixAchat"')) rangerBientot(V);
     }
-    document.body.classList.toggle('employe', !proprio());
-    document.body.classList.toggle('sans-ventes', !droit('ventes'));
-    document.body.classList.toggle('sans-argent', !droit('compta'));
+    marquerDroits();
   }
 
   /* ---------- Création ---------- */
@@ -331,11 +349,81 @@ const COFFRE = (() => {
     const ancien = coffre.employes.find(x=>x.id===id);
     await sauverProfil(n,ancien,'Suppression',ancien.nom);
   }
+
+  /* ---------- Employé sur son propre téléphone ---------- */
+  // Côté employé : coffre neuf, avec son mot de passe à lui et la connexion donnée par l'invitation
+  async function creerDistant(d, mdp) {
+    const brute = hasard(32), p = await importerCle(brute), zones = {};
+    for (const z of ['c', 'v', 'a']) zones[z] = await chiffrer(p, hasard(32), 'zone-' + z);
+    const c = { v: 2, id: hex(hasard(16)), email: '', distant: { id: d.id, nom: d.nom, droits: d.droits, garage: d.garage }, ...(await enfermer(brute, mdp)),
+      zones, employes: [], migre: true, cree: new Date().toISOString() };
+    const etat = JSON.stringify({ jeton: d.jeton, seq: 0, premier: true, derniere: new Date().toISOString() });
+    await toutVider(); // un ancien accès d'employé sur ce téléphone
+    await ranger({ coffre: c, 'd:mgp-sync': await chiffrerTexte(p, etat, 'mgp-sync') });
+    ls.ecrire(MARQUE, '1');
+    coffre = c;
+    return { id: 'proprio', brute };
+  }
+  async function toutVider() {
+    const db = await ouvrirBase();
+    await new Promise((ok, ko) => { const t = db.transaction('d', 'readwrite', { durability: 'strict' }); t.objectStore('d').clear(); t.oncomplete = ok; t.onabort = () => ko(t.error); });
+    for (const k of [MARQUE, DERNIER, ESSAIS + '-proprio', 'mgp-abo-employe', 'mgp-acces-retire']) ls.oter(k);
+  }
+  // Le propriétaire a retiré l'accès : rien ne reste sur ce téléphone
+  async function effacerDistant() {
+    if (!distant() || efface) return;
+    efface = true;
+    racine.classList.add('verrouille');
+    aRanger.clear();
+    if (rangement) await Promise.race([rangement, new Promise((r) => setTimeout(r, 4000))]);
+    aRanger.clear(); memoire.clear();
+    await toutVider();
+    ls.ecrire('mgp-acces-retire', '1');
+    location.reload();
+  }
+  // Prénom ou droits changés par le propriétaire. Rend vrai si les fiches doivent être redemandées.
+  async function majAcces({ nom, droits }) {
+    if (!distant() || !cles) return false;
+    const avant = coffre.distant, memes = JSON.stringify(droits) === JSON.stringify(avant.droits);
+    if (memes && nom === avant.nom) return false;
+    await toutRange();
+    const c = { ...coffre, distant: { ...avant, nom, droits } }, lot = { coffre: c };
+    if (!droits.includes('ventes')) for (const n of Object.keys(VENTES)) lot['d:' + n + '-ventes'] = undefined;
+    if (!droits.includes('compta')) lot['d:' + V_ARGENT] = lot['d:eas-depenses'] = undefined;
+    await ranger(lot);
+    coffre = c; moi = { ...c.distant }; cles = await clesDistantes(cles.p, c);
+    marquerDroits();
+    return !memes;
+  }
+
+  // Côté propriétaire : ce qui n'a pas pu être dit au serveur (pas d'Internet) est gardé et renvoyé dès que possible
+  const lireFile = async () => (coffre?.aTransmettre ? JSON.parse(await dechiffrerTexte(cles.p, coffre.aTransmettre, 'transmettre')) : {});
+  async function garderFile(file) {
+    const n = { ...coffre };
+    if (Object.keys(file).length) n.aTransmettre = await chiffrerTexte(cles.p, JSON.stringify(file), 'transmettre'); else delete n.aTransmettre;
+    await ranger({ coffre: n }); coffre = n;
+  }
+  let transmission = Promise.resolve(true);
+  // Rend vrai si le serveur est à jour
+  function transmettre(ordre) {
+    return transmission = transmission.catch(() => {}).then(async () => {
+      if (modeTest || !cles?.p || distant() || (!ordre && !coffre.aTransmettre)) return true;
+      const file = await lireFile();
+      if (ordre) { file[ordre.id] = ordre; await garderFile(file); }
+      if (!syncConnecte()) return false;
+      for (const o of Object.values(file)) {
+        try { await syncAppel('/employes', o, syncEtat().jeton); } catch { return false; }
+        delete file[o.id];
+        await garderFile(file);
+      }
+      return true;
+    });
+  }
   const droitsDe = async (e) => (modeTest ? e.droits : JSON.parse(await dechiffrerTexte(cles.p, e.parDroits, 'droits-' + e.id)));
 
   /* ---------- Serveur : clé de secours ---------- */
-  async function serveur(chemin, corps) {
-    const r = await fetch(URL_SERVEUR + chemin, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corps) });
+  async function serveur(chemin, corps, url = URL_SERVEUR) {
+    const r = await fetch(url + chemin, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corps) });
     const d = await r.json().catch(() => ({}));
     if (!r.ok || !d.ok) throw Object.assign(new Error(d.erreur || 'http' + r.status), { code: d.erreur || '', d });
     return d;
@@ -363,6 +451,8 @@ const COFFRE = (() => {
     envoi: 'L’e-mail n’a pas pu partir. Réessayez dans un instant.',
     code: 'Code incorrect. Vérifiez les 6 chiffres reçus par e-mail.',
     expire: 'Code expiré ou trop d’essais : demandez un nouveau code.',
+    invitation: 'Ce code n’est pas valable : il a déjà servi, il a plus de 24 heures ou il est mal tapé. Demandez une nouvelle invitation au propriétaire du garage.',
+    abonnement: 'L’abonnement du garage n’est plus actif. Prévenez son propriétaire.',
     reseau: 'Serveur injoignable : vérifiez la connexion Internet et réessayez.',
   };
   const texteErreur = (e) => MESSAGES[e.code] || MESSAGES.reseau;
@@ -376,7 +466,7 @@ const COFFRE = (() => {
   }
 
   /* ---------- Écran ---------- */
-  const VUES = ['cofCreer', 'cofOuvrir', 'cofOubli', 'cofChanger', 'cofFichier', 'cofInfo', 'cofEmployes', 'cofEmploye'];
+  const VUES = ['cofCreer', 'cofOuvrir', 'cofOubli', 'cofChanger', 'cofFichier', 'cofInfo', 'cofEmployes', 'cofEmploye', 'cofTelephone', 'cofInvitation', 'cofRejoindre'];
   const dlg = el('dlgCoffre'), racine = document.documentElement;
   const estVerrouille = () => racine.classList.contains('verrouille');
   let fermable = false;
@@ -384,7 +474,7 @@ const COFFRE = (() => {
   let suite = null;         // à appeler quand l'écran en cours a réussi
 
   function viderChamps() {
-    dlg.querySelectorAll('[data-mdp], #cofOubliCode').forEach((i) => { i.value = ''; });
+    dlg.querySelectorAll('[data-mdp], #cofOubliCode, #cofInvCode').forEach((i) => { i.value = ''; });
     dlg.querySelectorAll('[data-mdp]').forEach((i) => { i.type = 'password'; });
     dlg.querySelectorAll('.cof-voir:not(.cof-droit) input').forEach((i) => { i.checked = false; });
   }
@@ -433,19 +523,66 @@ const COFFRE = (() => {
     const seul = !coffre.employes.length;
     let brute = null;
     try { brute = await ouvrirAvecMdp(id === 'proprio' ? coffre : coffre.employes.find((e) => e.id === id), el('cofMdp').value); } catch { /* mauvais mot de passe */ }
-    if (!brute || (seul && el('cofEmail').value.trim().toLowerCase() !== coffre.email)) {
+    if (!brute || (seul && !distant() && el('cofEmail').value.trim().toLowerCase() !== coffre.email)) {
       essaiRate(id); el('cofMdp').value = ''; el('cofMdp').focus();
-      return dire('cofOuvrir', seul ? 'E-mail ou mot de passe incorrect.' : 'Mot de passe incorrect.');
+      return dire('cofOuvrir', seul && !distant() ? 'E-mail ou mot de passe incorrect.' : 'Mot de passe incorrect.');
     }
     ls.oter(ESSAIS + '-' + id);
     ls.ecrire(DERNIER, id);
     await suite({ id, brute });
   });
   el('cofOublie').addEventListener('click', () => {
+    if (distant()) return montrerInvitation('', 'Mot de passe oublié ? Demandez une nouvelle invitation au propriétaire du garage.');
     if (quiEntre() !== 'proprio') return dire('cofOuvrir', 'Demandez au propriétaire du garage : il peut vous donner un nouveau mot de passe.');
     ouvrirOubli({ c: coffre, retour: montrerOuverture, fini: (r) => suite({ id: 'proprio', ...r }) });
   });
   el('cofAutre').addEventListener('click', async () => { if (await GarageUI.confirmer('Changer de personne ? Ce qui était en cours de saisie sera perdu.')) location.reload(); });
+
+  /* Employé : le code d'invitation, puis son mot de passe */
+  const surIphone = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const installee = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  const codeLisible = (c) => c.toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/(.{4})(?=.)/g, '$1-');
+  let invite = null; // { code, nom, garage… } une fois le code reconnu
+  function montrerInvitation(code = '', message = '') {
+    invite = null;
+    montrer('cofInvitation', { focus: '#cofInvCode' });
+    el('cofInvCode').value = codeLisible(code);
+    // iPhone : l'appli installée ne partage rien avec Safari. On l'installe d'abord, le code sert ensuite.
+    const avant = !!code && surIphone() && !installee();
+    el('cofInvIphone').hidden = !avant;
+    el('cofInvCodeIphone').textContent = codeLisible(code);
+    el('cofInvIphone').querySelector('button').hidden = !navigator.clipboard;
+    el('cofInvContinuer').textContent = avant ? 'Continuer ici, sans l’installer' : 'Continuer';
+    if (message) dire('cofInvitation', message, true);
+  }
+  el('cofInvCopier').addEventListener('click', async () => { try { await navigator.clipboard.writeText(el('cofInvCodeIphone').textContent); dire('cofInvitation', 'Code copié.', true); } catch { /* il reste affiché */ } });
+  el('cofInvRetour').addEventListener('click', () => (coffre ? montrerOuverture() : location.reload()));
+  surEnvoi('cofInvitation', async () => {
+    const code = el('cofInvCode').value;
+    try { invite = { ...(await serveur('/invitation', { code, voir: true }, URL_SYNC)), code }; } catch (e) { return dire('cofInvitation', texteErreur(e)); }
+    montrer('cofRejoindre', { focus: '#cofRejMdp' });
+    el('cofRejTitre').textContent = 'Bonjour ' + invite.nom;
+    el('cofRejTexte').textContent = `Vous allez travailler avec ${invite.garage || 'votre garage'}. Choisissez votre mot de passe : il sera demandé à chaque ouverture sur ce téléphone.`;
+    el('cofRejRemplace').hidden = !coffre;
+  });
+  surEnvoi('cofRejoindre', async () => {
+    const mdp = el('cofRejMdp').value;
+    if (!nouveauValide('cofRejoindre', mdp, el('cofRejMdp2').value)) return;
+    dire('cofRejoindre', 'Connexion au garage…', true);
+    let d;
+    try { d = await serveur('/invitation', { code: invite.code, appareil: nomAppareil() }, URL_SYNC); } catch (e) { return dire('cofRejoindre', texteErreur(e)); }
+    const ouverte = !!cles; // mot de passe oublié pendant une saisie : on repart d'une appli neuve
+    if (ouverte) { efface = true; aRanger.clear(); }
+    const r = await creerDistant(d, mdp);
+    if (ouverte) return location.reload();
+    await suite({ ...r, arrive: true });
+  });
+  // Trop longtemps sans Internet : les droits de l'employé ne peuvent plus être vérifiés
+  let attendInternet = false;
+  function bloquerHorsLigne(oui) {
+    if (oui && !attendInternet) { attendInternet = true; info('Connexion Internet nécessaire', 'Ce téléphone n’a pas été mis à jour depuis plus de 7 jours. Connectez-vous à Internet\u00a0: l’appli s’ouvrira, et vos modifications partiront.', 'Réessayer', () => syncMaintenant()); }
+    else if (!oui && attendInternet) { attendInternet = false; cacher(); }
+  }
 
   /* Mot de passe oublié : code par e-mail, clé de secours, nouveau mot de passe */
   let oubli = null; // { c, retour, fini, fichier }
@@ -484,10 +621,10 @@ const COFFRE = (() => {
     const mdp = el('cofNouveau').value;
     if (!nouveauValide('cofChanger', mdp, el('cofNouveau2').value)) return;
     let brute;
-    const compte = proprio() ? coffre : coffre.employes.find((e) => e.id === moi.id);
+    const seul = proprio() || distant(), compte = seul ? coffre : coffre.employes.find((e) => e.id === moi.id);
     try { brute = await ouvrirAvecMdp(compte, el('cofActuel').value); } catch { return dire('cofChanger', 'Le mot de passe actuel n’est pas le bon.'); }
     const neuf = { ...compte, ...(await enfermer(brute, mdp)) };
-    const n = proprio() ? neuf : { ...coffre, employes: coffre.employes.map((e) => (e.id === moi.id ? neuf : e)) };
+    const n = seul ? neuf : { ...coffre, employes: coffre.employes.map((e) => (e.id === moi.id ? neuf : e)) };
     await ranger({ coffre: n }); coffre = n;
     cacher(); grandMessage('Mot de passe changé', 'Utilisez le nouveau à la prochaine ouverture.');
   });
@@ -502,7 +639,9 @@ const COFFRE = (() => {
     const plusieurs = coffre.employes.length > 0;
     montrer('cofOuvrir', { focus: '#cofMdp' });
     el('cofEmail').value = coffre.email;
-    el('cofEmail').closest('label').hidden = plusieurs;
+    el('cofEmail').closest('label').hidden = plusieurs || distant();
+    el('cofEmail').required = !distant();
+    el('cofOuvrirTitre').textContent = distant() ? 'Bonjour ' + coffre.distant.nom : 'Connexion';
     el('cofQui').closest('label').hidden = !plusieurs;
     el('cofQui').replaceChildren(new Option('Propriétaire', 'proprio'), ...coffre.employes.map((e) => new Option(e.nom, e.id)));
     // Verrouillé en pleine saisie : seule la même personne peut reprendre
@@ -578,7 +717,8 @@ const COFFRE = (() => {
   function majMenu() {
     el('btnVerrou').hidden = el('mCoffre').hidden = !cles;
     const l = listeEmployes();
-    el('mEmployes').hidden = !cles?.p && !modeTest;
+    el('mEmployes').hidden = (!cles?.p || distant()) && !modeTest;
+    el('mSyncEmploye').hidden = !distant();
     el('mEmployesTexte').textContent = modeTest ? 'Exemple : voyez l’appli comme la voit un employé.' : l.length ? l.map((e) => e.nom).join(', ') : 'Donnez un accès à un employé, sans lui montrer la compta.';
     const m = minutes();
     el('mCoffreTexte').textContent = `Verrouillage après ${m === 60 ? '1 heure' : m + ' minutes'} sans activité.` + (coffre?.aDeposer ? ' Attention : récupération par e-mail pas encore activée (connexion Internet et abonnement actif nécessaires).' : '');
@@ -638,8 +778,8 @@ const COFFRE = (() => {
   const listeEmployes = () => (modeTest ? employesTest() : coffre?.employes || []);
   const DROITS = { clients: 'Clients', vehicules: 'Véhicules', documents: 'Documents', ventes: 'Prix de vente', compta: 'Compta' };
   let employeOuvert = null;
-  async function montrerEmployes(message) {
-    if (!modeTest && !cles?.p) return;
+  async function montrerEmployes(message, alerte) {
+    if (!modeTest && (!cles?.p || distant())) return;
     const cartes = await Promise.all(listeEmployes().map(async (e) => {
       const b = document.createElement('button'), n = document.createElement('b'), d = document.createElement('small');
       b.type = 'button'; b.className = 'cof-employe';
@@ -655,8 +795,8 @@ const COFFRE = (() => {
     montrer('cofEmployes', { fermable: true, focus: '#cofAjouterEmploye' });
     el('cofListeEmployes').replaceChildren(...cartes);
     el('cofEmployesAide').textContent = modeTest ? 'Exemples du mode test. Cliquez sur « Voir comme Karim » pour voir ce que voit un employé. Avec vos vrais clients, chacun a son propre mot de passe.'
-      : 'Chacun entre avec son prénom et son propre mot de passe, et ne voit que ce que vous avez choisi.';
-    if (message) dire('cofEmployes', message, true);
+      : 'Chacun a son propre mot de passe et ne voit que ce que vous avez choisi, ici ou sur son téléphone.';
+    if (message) dire('cofEmployes', message, !alerte);
   }
   async function ouvrirEmploye(e) {
     employeOuvert = e ? e.id : null;
@@ -665,14 +805,65 @@ const COFFRE = (() => {
     el('cofEmpTitre').textContent = e ? e.nom : 'Nouvel employé';
     el('cofEmpNom').value = e ? e.nom : '';
     el('cofEmploye').querySelectorAll('[name=droit]').forEach((c) => { c.checked = d.includes(c.value); });
-    el('cofEmpMdpTexte').textContent = e ? 'Nouveau mot de passe (laissez vide pour garder le sien)' : 'Son mot de passe (8 caractères minimum)';
+    el('cofEmpMdpTexte').textContent = e ? 'Nouveau mot de passe sur cet appareil (laissez vide pour garder le sien)' : 'Son mot de passe sur cet appareil (8 caractères minimum)';
     el('cofEmpRetirer').hidden = !e;
     el('cofEmpBlocMdp').hidden = modeTest; // pas de mot de passe en mode test
+    el('cofEmpTel').hidden = !e || modeTest;
+    if (e && !modeTest) await etatTelephone(e);
   }
+
+  /* Son téléphone : inviter, voir s'il est connecté, le déconnecter */
+  const MESSAGES_TEL = { abonnement: 'Votre abonnement n’est pas actif : l’invitation n’a pas été créée.', trop: 'Trop d’employés enregistrés. Supprimez ceux qui sont partis.', jeton: 'Cet appareil n’est plus synchronisé. Reconnectez-le (Paramètres, « Synchroniser mes appareils »).' };
+  const erreurTel = (e) => dire('cofEmploye', MESSAGES_TEL[e.code] || 'Serveur injoignable : rien n’a été changé. Vérifiez la connexion Internet et réessayez.');
+  function afficherTelephone(texte, boutons = {}) {
+    el('cofTelEtat').textContent = texte;
+    el('cofTelInviter').hidden = !boutons.inviter; el('cofTelInviter').textContent = boutons.inviter || '';
+    el('cofTelCouper').hidden = !boutons.couper; el('cofTelCouper').textContent = boutons.couper || '';
+  }
+  async function etatTelephone(e, ordre) {
+    if (!syncConnecte()) return afficherTelephone('Pour qu’il travaille aussi depuis son téléphone, activez d’abord la synchronisation : Paramètres, « Synchroniser mes appareils ».');
+    afficherTelephone('Un instant…');
+    let d;
+    try { d = await syncAppel('/employes', ordre || {}, syncEtat().jeton); }
+    catch (err) { if (ordre) erreurTel(err); return employeOuvert === e.id && afficherTelephone('Pas de connexion au serveur : l’état de son téléphone ne peut pas être affiché.', { inviter: 'Inviter sur son téléphone' }); }
+    if (employeOuvert !== e.id) return;
+    const s = d.employes.find((x) => x.id === e.id), quand = (t) => new Date(t).toLocaleString('fr-FR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+    if (s?.telephone) afficherTelephone(`Connecté : ${s.telephone.nom || 'téléphone'}, vu le ${quand(s.telephone.vu)}.`, { inviter: 'Changer de téléphone', couper: 'Déconnecter son téléphone' });
+    else if (s?.invitation) afficherTelephone(`Invitation pas encore utilisée, valable jusqu’au ${quand(s.invitation)}.`, { inviter: 'Refaire une invitation', couper: 'Annuler l’invitation' });
+    else afficherTelephone('Il peut aussi travailler depuis son propre téléphone, avec les mêmes droits. Ce que vous ne cochez pas ne lui est jamais envoyé, et il ne peut rien supprimer.', { inviter: 'Inviter sur son téléphone' });
+  }
+  el('cofTelInviter').addEventListener('click', async () => {
+    const e = coffre.employes.find((x) => x.id === employeOuvert), b = el('cofTelInviter');
+    if (!e) return;
+    b.disabled = true;
+    try {
+      const d = await syncAppel('/employes', { action: 'inviter', id: e.id, nom: e.nom, droits: await droitsDe(e) }, syncEtat().jeton);
+      if (!e.telephone) { const n = { ...coffre, employes: coffre.employes.map((x) => (x.id === e.id ? { ...x, telephone: true } : x)) }; await ranger({ coffre: n }); coffre = n; }
+      const lien = location.origin + location.pathname + '#invitation=' + d.code;
+      montrer('cofTelephone', { fermable: true, focus: '#cofTelCopier' });
+      el('cofTelTitre').textContent = 'Invitation pour ' + e.nom;
+      el('cofTelLien').value = lien;
+      el('cofTelCode').textContent = codeLisible(d.code);
+      el('cofTelAdresse').textContent = location.host;
+      el('cofTelPartager').hidden = !navigator.share;
+      el('cofTelPartager').onclick = () => navigator.share({ title: 'MyGarage Pro', text: `Accès de ${e.nom} à MyGarage Pro, valable 24 heures. Ouvrez ce lien sur votre téléphone :`, url: lien }).catch(() => {});
+    } catch (err) { erreurTel(err); } finally { b.disabled = false; }
+  });
+  el('cofTelCopier').addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(el('cofTelLien').value); } catch { el('cofTelLien').select(); document.execCommand('copy'); }
+    dire('cofTelephone', 'Lien copié. Collez-le dans un message à cette personne.', true);
+  });
+  el('cofTelFini').addEventListener('click', () => ouvrirEmploye(coffre.employes.find((x) => x.id === employeOuvert)));
+  el('cofTelCouper').addEventListener('click', async () => {
+    const e = coffre.employes.find((x) => x.id === employeOuvert);
+    if (!e || !await GarageUI.confirmer(`Déconnecter le téléphone de ${e.nom} ?\nIl ne recevra plus rien, et les fiches du garage y seront effacées dès qu’il aura Internet. Vous pourrez l’inviter de nouveau.`)) return;
+    await etatTelephone(e, { action: 'deconnecter', id: e.id });
+  });
   const casePrix = el('cofEmploye').querySelector('[value="ventes"]');
   const caseCompta = el('cofEmploye').querySelector('[value="compta"]');
   caseCompta.addEventListener('change', () => { if (caseCompta.checked) casePrix.checked = true; });
   casePrix.addEventListener('change', () => { if (!casePrix.checked) caseCompta.checked = false; });
+  const PAS_TRANSMIS = 'Mais le serveur n’a pas pu être prévenu : son téléphone garde l’ancien accès jusqu’à ce que cette appli retrouve Internet et la synchronisation. Elle réessaie toute seule.';
   surEnvoi('cofEmploye', async () => {
     const nom = el('cofEmpNom').value.trim(), mdp = el('cofEmpMdp').value;
     const droits = [...el('cofEmploye').querySelectorAll('[name=droit]:checked')].map((c) => c.value);
@@ -680,22 +871,26 @@ const COFFRE = (() => {
     if (listeEmployes().some((e) => e.id !== employeOuvert && e.nom.toLowerCase() === nom.toLowerCase())) return dire('cofEmploye', 'Ce prénom existe déjà : ajoutez une initiale.');
     if (droits.includes('compta') && !droits.includes('ventes')) return dire('cofEmploye','La comptabilité inclut les ventes.');
     if (!droits.some(d => d !== 'ventes')) return dire('cofEmploye', 'Cochez au moins une case.');
+    let transmis = true;
     if (modeTest) {
       const l = employesTest(), e = { id: employeOuvert || 'e' + Date.now().toString(36), nom, droits };
       ecrireEmployesTest(employeOuvert ? l.map((x) => (x.id === e.id ? e : x)) : [...l, e]);
     } else {
       if ((mdp || !employeOuvert) && !nouveauValide('cofEmploye', mdp, el('cofEmpMdp2').value)) return;
       await enregistrerEmploye(employeOuvert, nom, droits, mdp);
+      if (coffre.employes.find((e) => e.id === employeOuvert)?.telephone) transmis = await transmettre({ action: 'modifier', id: employeOuvert, nom, droits });
     }
     majMenu();
-    await montrerEmployes(`C’est enregistré pour ${nom}.`);
+    await montrerEmployes(`C’est enregistré pour ${nom}.` + (transmis ? '' : ' ' + PAS_TRANSMIS), !transmis);
   });
   el('cofEmpRetirer').addEventListener('click', async () => {
     const e = listeEmployes().find((x) => x.id === employeOuvert);
-    if (!e || !await GarageUI.confirmer(`Supprimer l’accès de ${e.nom} ?\nLes clients et véhicules qu’il a saisis restent.`)) return;
-    if (modeTest) ecrireEmployesTest(employesTest().filter((x) => x.id !== e.id)); else await retirerEmploye(e.id);
+    if (!e || !await GarageUI.confirmer(`Supprimer l’accès de ${e.nom} ?\nLes clients et véhicules qu’il a saisis restent. S’il utilise son téléphone, les fiches du garage y seront effacées.`)) return;
+    let transmis = true;
+    if (modeTest) ecrireEmployesTest(employesTest().filter((x) => x.id !== e.id));
+    else { await retirerEmploye(e.id); if (e.telephone) transmis = await transmettre({ action: 'retirer', id: e.id }); }
     majMenu();
-    await montrerEmployes(`L’accès de ${e.nom} est supprimé.`);
+    await montrerEmployes(`L’accès de ${e.nom} est supprimé.` + (transmis ? '' : ' ' + PAS_TRANSMIS), !transmis);
   });
   el('cofEmpRetour').addEventListener('click', () => montrerEmployes());
   el('cofAjouterEmploye').addEventListener('click', () => ouvrirEmploye(null));
@@ -755,17 +950,25 @@ const COFFRE = (() => {
       console.error(e);
       return info('Données inaccessibles', 'Le navigateur refuse l’accès aux données de cet appareil. Fermez les autres fenêtres de MyGarage Pro et quittez la navigation privée, puis réessayez.', 'Réessayer', () => location.reload());
     }
+    if (!coffre && ls.lire('mgp-acces-retire') && !invitation) {
+      return info('Accès retiré', 'Le propriétaire du garage a retiré l’accès de ce téléphone. Les fiches du garage ont été effacées d’ici. Si c’est une erreur, demandez-lui une nouvelle invitation.', 'OK', () => { ls.oter('mgp-acces-retire'); location.reload(); });
+    }
     if (!coffre && email && refusee()) { ls.oter('mgp-licence'); email = ''; }
     if (coffre && !coffre.migre) coffre = null; // mise en place interrompue : les données sont encore en clair, on recommence
 
-    if (!coffre && ls.lire(MARQUE) && !enClair) {
+    const rejoindre = invitation || sessionStorage.getItem('mgp-rejoindre');
+    sessionStorage.removeItem('mgp-rejoindre');
+    if (rejoindre && ((coffre && !distant()) || enClair)) {
+      return info('Cet appareil contient déjà un garage', 'L’invitation d’un employé s’ouvre sur son propre téléphone. Ici, les données du garage restent en place.', 'Continuer', () => location.reload());
+    }
+    if (!coffre && ls.lire(MARQUE) && !enClair && !rejoindre) {
       return info('Données introuvables', 'Les données protégées de cet appareil ont été effacées par le navigateur. Vous pouvez repartir, puis restaurer votre dernière sauvegarde ou resynchroniser vos appareils.', 'Continuer', () => { ls.oter(MARQUE); location.reload(); });
     }
-    if (!coffre && !email && !enClair) return libre(); // appli pas encore activée : rien à protéger
+    if (!coffre && !email && !enClair && !rejoindre) return libre(); // appli pas encore activée : rien à protéger
 
     if (!(await seuleFenetre())) return info('Déjà ouvert', 'MyGarage Pro est déjà ouvert dans une autre fenêtre ou un autre onglet. Utilisez celle-là, ou fermez-la puis réessayez.', 'Réessayer', () => location.reload());
 
-    const entrer = async ({ id, brute, nouveau, avaitDonnees, change }) => {
+    const entrer = async ({ id, brute, nouveau, avaitDonnees, change, arrive }) => {
       try {
         await ouvrirDonnees(id, brute);
         await chargerAppli();
@@ -774,12 +977,15 @@ const COFFRE = (() => {
       deposerSecours();
       setInterval(deposerSecours, 10 * 60000);
       window.addEventListener('online', deposerSecours);
+      if (distant()) syncControlerRetard();
+      if (arrive) grandMessage('Bienvenue ' + moi.nom, 'Les fiches du garage arrivent. Elles se mettent à jour toutes seules.');
       if (nouveau && avaitDonnees) {
         await sauvegarderMaintenant();
         info('C’est fait !', 'Maintenant, personne ne peut ouvrir votre appli sans votre mot de passe. Il vous sera demandé à chaque ouverture.', 'OK', cacher, true);
       } else if (nouveau) grandMessage('Mot de passe enregistré', 'Il sera demandé à chaque ouverture de MyGarage Pro.');
       else if (change) grandMessage('Nouveau mot de passe enregistré', 'Utilisez-le à la prochaine ouverture.');
     };
+    if (rejoindre) { suite = entrer; return montrerInvitation(invitation); }
     if (coffre) { suite = entrer; return montrerOuverture(); }
     suite = (r) => entrer({ ...r, nouveau: true });
     montrer('cofCreer', { focus: email ? '#cofCreerMdp' : '#cofCreerEmail' });
@@ -831,5 +1037,7 @@ const COFFRE = (() => {
       t.onabort=()=>ko(t.error);
     });
   }
-  return { viderDossiersTest, lireDossier, modifierDossier, historique, toutRange, protegerSauvegarde, ouvrirSauvegarde, verrouiller, actif: () => !!cles, droit, proprio, prenom: () => moi?.nom || '' };
+  // « Je suis employé » : l'écran du code s'ouvre au redémarrage de l'appli
+  function rejoindreGarage() { ls.ecrire('eas-mode-test', '0'); sessionStorage.setItem('mgp-rejoindre', '1'); location.reload(); }
+  return { distant, majAcces, effacerDistant, bloquerHorsLigne, transmettre, rejoindreGarage, viderDossiersTest, lireDossier, modifierDossier, historique, toutRange, protegerSauvegarde, ouvrirSauvegarde, verrouiller, actif: () => !!cles, droit, proprio, prenom: () => moi?.nom || '' };
 })();

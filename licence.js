@@ -27,6 +27,8 @@ function ecrireLicence(l) { localStorage.setItem(LICENCE.cle, JSON.stringify(l))
 /* 'test' | 'ok' | 'aucune' | 'inactive' */
 function etatLicence() {
   if (MODE_TEST) return 'test';
+  // Téléphone d'un employé : le serveur dit à chaque synchronisation si l'abonnement du garage est actif
+  if (COFFRE.distant()) return localStorage.getItem('mgp-abo-employe') === '0' ? 'inactive' : 'ok';
   const l = lireLicence();
   if (!l || !l.email) return 'aucune';
   if (!l.ok) return 'inactive';
@@ -88,6 +90,10 @@ function majAffichageLicence() {
   $('#licEtat').textContent = texteLicence();
   // Abonnement terminé : appli floutée à chaque ouverture (consultation possible via le petit lien)
   $('#finAbo').hidden = !(etatLicence() === 'inactive' && !finAboConsulte);
+  if (!COFFRE.proprio()) {
+    $('#finAboTitre').textContent = 'L’abonnement du garage a pris fin';
+    $('#finAboTexte').textContent = 'Les fiches sont toujours là. Prévenez le propriétaire : dès qu’il réactive l’abonnement, vous pourrez de nouveau les modifier.';
+  }
 }
 let finAboConsulte = false;
 $('#faReactiver').addEventListener('click', ouvrirLicence);
@@ -127,6 +133,7 @@ $('#btnMenu').addEventListener('click', () => {
 });
 $('#bandeauLicenceBtn').addEventListener('click', ouvrirLicence);
 $('#licTest').addEventListener('click', () => changerModeTest(true));
+$('#licEmploye').addEventListener('click', () => COFFRE.rejoindreGarage());
 const MESSAGES_LICENCE = {
   abonnement: 'Aucun abonnement trouvé pour cet e-mail. Vérifiez l’adresse, ou abonnez-vous avec les boutons ci-dessous.',
   email: 'Adresse e-mail invalide.',

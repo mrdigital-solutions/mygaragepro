@@ -1,4 +1,10 @@
 'use strict';
+// Un nom lisible pour reconnaître un appareil connecté : « Chrome · Android »
+function nomAppareil() {
+  const u = navigator.userAgent, a = (l) => (l.find(([re]) => re.test(u)) || [])[1];
+  return [a([[/Edg\//, 'Edge'], [/OPR\//, 'Opera'], [/SamsungBrowser/, 'Samsung Internet'], [/Firefox|FxiOS/, 'Firefox'], [/Chrome|CriOS/, 'Chrome'], [/Safari/, 'Safari']]),
+    a([[/iPhone/, 'iPhone'], [/iPad/, 'iPad'], [/Android/, 'Android'], [/Windows/, 'Windows'], [/Mac/, 'Mac ou iPad'], [/Linux/, 'Linux']])].filter(Boolean).join(' · ') || 'Appareil';
+}
 // Dialogues communs. Les textes saisis par le garage ne passent jamais par innerHTML.
 const GarageUI = (() => {
   function creer(tag, texte, classe) {

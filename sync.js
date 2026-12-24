@@ -14,6 +14,8 @@ const SYNC = {
 // Données synchronisées : nom côté serveur → clé localStorage (jamais en mode test)
 const SYNC_CLES = { clients: 'eas-clients-v1', vehicules: 'eas-vehicules-v1', depenses: 'eas-depenses', societe: 'eas-societe', compteurs: 'eas-compteurs' };
 const SYNC_OBJETS = ['societe', 'compteurs']; // un seul objet, et non une liste de fiches
+// Téléphone d'un employé : il n'envoie que des fiches. Société et numéros de factures sont tenus par le propriétaire.
+const syncNoms = () => (COFFRE.distant() ? ['clients', 'vehicules', 'depenses'] : Object.keys(SYNC_CLES));
 const SYNC_PAR_CLE_LS = Object.fromEntries(Object.entries(SYNC_CLES).map(([k, v]) => [v, k]));
 
 const syncLire = (cle, defaut) => { try { return JSON.parse(localStorage.getItem(cle)) || defaut; } catch { return defaut; } };
@@ -32,11 +34,6 @@ function syncMemeFiche(a, b) {
 }
 const syncConflits = () => (syncConnecte() ? Object.values(syncLire(SYNC.cleAttente, {})).filter((x) => x.conflit) : []);
 const syncRefusees = () => (syncConnecte() ? Object.values(syncLire(SYNC.cleAttente, {})).filter((x) => x.refus) : []);
-function nomAppareil() {
-  const u = navigator.userAgent, a = (l) => (l.find(([re]) => re.test(u)) || [])[1];
-  return [a([[/Edg\//, 'Edge'], [/OPR\//, 'Opera'], [/SamsungBrowser/, 'Samsung Internet'], [/Firefox|FxiOS/, 'Firefox'], [/Chrome|CriOS/, 'Chrome'], [/Safari/, 'Safari']]),
-    a([[/iPhone/, 'iPhone'], [/iPad/, 'iPad'], [/Android/, 'Android'], [/Windows/, 'Windows'], [/Mac/, 'Mac ou iPad'], [/Linux/, 'Linux']])].filter(Boolean).join(' · ') || 'Appareil';
-}
 
 /* ---------- Repérer les modifications locales ---------- */
 const setItemOrigine = Storage.prototype.setItem;
@@ -45,7 +42,7 @@ const syncASurveiller = new Set();
 let syncMinuteurDiff = null;
 Storage.prototype.setItem = function (cle, valeur) {
   setItemOrigine.call(this, cle, valeur);
-  if (this === localStorage && !syncApplique && SYNC_PAR_CLE_LS[cle] && syncConnecte()) {
+  if (this === localStorage && !syncApplique && syncNoms().includes(SYNC_PAR_CLE_LS[cle]) && syncConnecte()) {
     syncASurveiller.add(SYNC_PAR_CLE_LS[cle]);
     clearTimeout(syncMinuteurDiff);
     syncMinuteurDiff = setTimeout(() => { syncComparer(); syncPlanifier(1200); }, 300);
@@ -66,11 +63,13 @@ function syncComparer(noms) {
   const sequence = syncEtat()?.seq ?? 0;
   const noter = (nom, id, quoi) => {
     const k = nom + '|' + id, avant = attente[k];
+    // Montant d'une reprise notée par un employé : gardé ici jusqu'à l'envoi, car sa fiche ne le montre plus
+    if (COFFRE.distant() && avant?.data?.prixAchat && quoi.data && !quoi.data.prixAchat) quoi = { data: { ...quoi.data, prixAchat: avant.data.prixAchat } };
     attente[k] = { cle: nom, id, base: avant?.base ?? sequence, ...quoi };
     if (avant?.conflit) attente[k].conflit = avant.conflit; // toujours à trancher
     if (avant?.refus && JSON.stringify(avant.data) === JSON.stringify(quoi.data)) attente[k].refus = true;
   };
-  for (const nom of noms || [...syncASurveiller]) {
+  for (const nom of (noms || [...syncASurveiller]).filter((n) => syncNoms().includes(n))) {
     const fiches = syncFiches(nom);
     const connues = photo[nom] || {};
     for (const [id, f] of Object.entries(fiches)) {
@@ -97,6 +96,30 @@ async function syncAppel(chemin, corps, jeton) {
   return d;
 }
 
+/* ---------- Téléphone d'un employé ---------- */
+const JOURS_SANS_INTERNET = 7; // au-delà, l'appli attend Internet : ses droits doivent être vérifiés
+function syncControlerRetard() {
+  const vu = syncEtat()?.derniere;
+  if (COFFRE.distant() && vu) COFFRE.bloquerHorsLigne(Date.now() - new Date(vu).getTime() > JOURS_SANS_INTERNET * 86400000);
+}
+// Droits changés par le propriétaire : on oublie les fiches d'ici et on redemande tout, trié selon les nouveaux droits
+function syncRepartir() {
+  document.querySelectorAll('dialog[open]:not(#dlgCoffre)').forEach((d) => d.close('annuler'));
+  syncApplique = true;
+  try {
+    for (const nom of ['clients', 'vehicules', 'depenses']) localStorage.setItem(SYNC_CLES[nom], '[]');
+    localStorage.setItem(SYNC_CLES.societe, '{}');
+  } finally { syncApplique = false; }
+  syncASurveiller.clear();
+  setItemOrigine.call(localStorage, SYNC.cleAttente, '{}');
+  setItemOrigine.call(localStorage, SYNC.clePhoto, '{}');
+  setItemOrigine.call(localStorage, SYNC.cleEtat, JSON.stringify({ ...syncEtat(), seq: 0 }));
+}
+// Le serveur a-t-il gardé tel quel ce que cet appareil vient d'envoyer ?
+const syncMemeEnvoi = (echo, ch) => !!echo.supprime === !!ch.supprime && (ch.supprime || (COFFRE.distant()
+  ? Object.keys(echo.data).every((k) => !(k in ch.data) || syncTexte(echo.data[k]) === syncTexte(ch.data[k]))
+  : JSON.stringify(echo.data) === JSON.stringify(ch.data)));
+
 let syncEnCours = null, syncMinuteur = null, syncErreur = '';
 function syncPlanifier(ms) {
   clearTimeout(syncMinuteur);
@@ -109,7 +132,7 @@ async function syncMaintenant() {
   if (syncEnCours) return syncEnCours;
   syncEnCours = (async () => {
     await Promise.resolve();
-    let recu = false;
+    let recu = false, droitsChanges = false, refusees = 0;
     try {
       if (!navigator.onLine) throw Object.assign(new Error('horsligne'), { code: 'horsligne' });
       let tour = 0;
@@ -126,12 +149,17 @@ async function syncMaintenant() {
         const e = syncEtat(); delete e.premier;
         setItemOrigine.call(localStorage, SYNC.cleEtat, JSON.stringify(e));
       }
-      syncComparer(Object.keys(SYNC_CLES));
+      syncComparer(syncNoms());
       for (;;) {
         const etat = syncEtat();
         const attente = syncLire(SYNC.cleAttente, {});
         const envoi = Object.values(attente).filter((x) => !x.conflit && !x.refus).slice(0, 200);
         const d = await syncAppel('', { depuis: etat.seq || 0, changements: envoi, conflits: true }, etat.jeton);
+        if (d.employe && await COFFRE.majAcces(d.employe)) {
+          syncRepartir(); recu = droitsChanges = true;
+          if (++tour > 50) break;
+          continue;
+        }
         let relancer = false;
         // Une saisie peut précéder de quelques millisecondes la réponse réseau.
         if (syncASurveiller.size) syncComparer();
@@ -140,6 +168,8 @@ async function syncMaintenant() {
         const reste = syncLire(SYNC.cleAttente, {});
         const enSuspens = new Set();
         for (const r of d.refuses || []) { const k = r.cle + '|' + r.id; enSuspens.add(k); if (reste[k]) reste[k].refus = true; }
+        // Employé : fiche supprimée entre-temps, ou réservée au propriétaire. La version du garage est remise.
+        for (const r of d.interdits || []) { const k = r.cle + '|' + r.id; enSuspens.add(k); delete reste[k]; d.changements.push(r); refusees++; }
         for (const r of d.conflits || []) {
           const k = r.cle + '|' + r.id, l = reste[k];
           enSuspens.add(k);
@@ -159,7 +189,7 @@ async function syncMaintenant() {
           if (JSON.stringify(reste[k]) === JSON.stringify(ch)) delete reste[k];
           else if (reste[k]) {
             const echo = d.changements.find(x => x.cle === ch.cle && x.id === ch.id);
-            if (echo && !!echo.supprime === !!ch.supprime && (ch.supprime || JSON.stringify(echo.data) === JSON.stringify(ch.data)))
+            if (echo && syncMemeEnvoi(echo, ch))
               reste[k].base = echo.seq;
           }
           photo[ch.cle] = photo[ch.cle] || {};
@@ -175,12 +205,20 @@ async function syncMaintenant() {
       syncErreur = '';
     } catch (e) {
       syncErreur = e.code || 'reseau';
+      if (e.code === 'jeton' && COFFRE.distant()) return COFFRE.effacerDistant();
       if (e.code === 'jeton') { syncOublier(); setItemOrigine.call(localStorage, 'mgp-sync-coupee', '1'); } // appareil déconnecté ailleurs
     } finally {
       syncEnCours = null;
       if (recu) syncRafraichirAppli();
       if (!syncErreur) syncPolice().catch(() => { /* nouvel essai à la prochaine synchro */ });
+      if (!syncErreur) COFFRE.transmettre().catch(() => { /* idem */ });
       syncMajAffichage();
+      if (COFFRE.distant() && syncConnecte()) {
+        if (!syncErreur || syncErreur === 'abonnement') { localStorage.setItem('mgp-abo-employe', syncErreur ? '0' : '1'); majAffichageLicence(); }
+        syncControlerRetard();
+        if (droitsChanges) { changerVue(vue); GarageUI.informer('Le propriétaire a changé ce que vous pouvez voir. L’appli est à jour.'); }
+        else if (refusees) GarageUI.informer('Une modification n’a pas été acceptée : la fiche a été supprimée, ou elle est réservée au propriétaire. La version du garage a été remise.');
+      }
       if (syncConnecte() && syncErreur !== 'abonnement') syncPlanifier(syncErreur ? 60000 : SYNC.intervalle);
     }
   })();
@@ -314,6 +352,10 @@ const MESSAGES_SYNC = {
 function syncTexteEtat() {
   if (MODE_TEST) return 'Indisponible en mode test.';
   const e = syncEtat();
+  if (COFFRE.distant()) {
+    const n = Object.keys(syncLire(SYNC.cleAttente, {})).length, q = e?.derniere && !e.premier ? new Date(e.derniere).toLocaleString('fr-FR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) : '';
+    return (syncErreur === 'abonnement' ? 'En pause : l’abonnement du garage est inactif.' : (syncErreur ? 'Hors connexion' : 'À jour') + (q ? ' · dernière mise à jour le ' + q : '')) + (n ? ` · ${n} modification${n > 1 ? 's' : ''} à envoyer` : '');
+  }
   if (!e || !e.jeton) return 'Retrouvez vos données sur ordinateur, téléphone et tablette.';
   const n = syncConflits().length;
   if (n) return texteConflits(n);
@@ -334,7 +376,7 @@ function majBandeauSync() {
 }
 function syncMajAffichage() {
   majBandeauSync();
-  const t = $('#mSyncTexte'); if (t) t.textContent = syncTexteEtat();
+  for (const t of $$('#mSyncTexte, #mSyncEmployeTexte')) t.textContent = syncTexteEtat();
   const p = $('#btnPrive small'); if (p) p.textContent = syncConnecte() ? 'synchronisées, hébergées en Europe' : 'enregistrées sur cet appareil';
   if ($('#dlgSync') && $('#dlgSync').open) syncAfficherDialogue(false);
 }
@@ -369,13 +411,14 @@ async function afficherAppareils(retirer) {
   catch { if (retirer) GarageUI.informer('Opération interrompue : serveur injoignable. L’appareil n’a pas été déconnecté.'); return; }
   $('#syncAppareils').hidden = false;
   $('#syncListeAppareils').replaceChildren(...(d.appareils || []).map((a) => {
-    const ligne = GarageUI.creer('div', undefined, 'sync-appareil'), txt = GarageUI.creer('span', a.nom || 'Appareil');
+    const nom = a.employe ? 'Téléphone de ' + a.employe + (a.nom ? ' · ' + a.nom : '') : a.nom || 'Appareil';
+    const ligne = GarageUI.creer('div', undefined, 'sync-appareil'), txt = GarageUI.creer('span', nom);
     txt.append(GarageUI.creer('small', a.ici ? 'Cet appareil' : 'Vu le ' + dateHeureFr(a.vu) + ' · connecté le ' + dateFr(new Date(a.cree).toISOString())));
     ligne.append(txt);
     if (!a.ici) {
       const b = GarageUI.creer('button', 'Déconnecter', 'btn');
       b.type = 'button';
-      b.onclick = async () => { if (await GarageUI.confirmer('Déconnecter « ' + (a.nom || 'Appareil') + ' » ?\nIl ne recevra plus rien et n’enverra plus rien. Ce qu’il contient déjà reste protégé par le mot de passe.')) afficherAppareils(a.id); };
+      b.onclick = async () => { if (await GarageUI.confirmer('Déconnecter « ' + nom + ' » ?\nIl ne recevra plus rien et n’enverra plus rien. ' + (a.employe ? 'Les fiches du garage y seront effacées dès qu’il aura Internet.' : 'Ce qu’il contient déjà reste protégé par le mot de passe.'))) afficherAppareils(a.id); };
       ligne.append(b);
     }
     return ligne;
@@ -385,6 +428,8 @@ function syncMessage(txt, ok) { $('#syncMessage').textContent = txt; $('#syncMes
 
 $('#bvSync').addEventListener('click', () => { $('#dlgBienvenue').close('plustard'); setTimeout(ouvrirSync, 50); });
 $('#mSync').addEventListener('click', () => { $('#dlgMenu').close(); ouvrirSync(); });
+$('#mSyncEmploye').addEventListener('click', async () => { await syncMaintenant(); toast(syncErreur ? 'Pas de connexion : nouvel essai automatique.' : 'Fiches à jour'); });
+$('#btnMenu').addEventListener('click', syncMajAffichage);
 $('#syncEnvoyer').addEventListener('click', async () => {
   const email = $('#syncEmail').value.trim();
   const b = $('#syncEnvoyer'); b.disabled = true;
@@ -421,7 +466,7 @@ $('#syncEmail').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.
 const syncPieces = (x) => [x.data?.factureNo, x.data?.avoir?.numero, ...(x.data?.facturesPassees || []).flatMap((f) => [f.factureNo, f.avoir?.numero])].filter(Boolean);
 const NOMS_FICHES = { clients: 'client', vehicules: 'véhicule', depenses: 'dépense', societe: 'ma société' };
 async function resoudreConflits() {
-  if (!COFFRE.proprio()) return;
+  if (!COFFRE.proprio() && !COFFRE.distant()) return;
   if (syncEnCours) await syncEnCours;
   if (document.querySelector('#dlgSync').open) $('#dlgSync').close();
   for (;;) {

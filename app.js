@@ -261,6 +261,7 @@ $('#dlgClient').addEventListener('close', async () => {
     email: v('email'), ville: v('ville'), type: v('type'), rappel: v('rappel'), vehicule: v('vehicule'), prix: v('prix') ? Number(v('prix')) : '', notes: v('notes'),
     ...Object.fromEntries(CHAMPS_IDENTITE.map((k) => [k, v(k)])),
   };
+  if (!COFFRE.droit('ventes')) delete donnees.prix; // budget caché à cet employé : il reste dans la fiche
   if (enEdition) {
     Object.assign(clients.find((x) => x.id === enEdition), donnees);
     toast('Fiche enregistrée');

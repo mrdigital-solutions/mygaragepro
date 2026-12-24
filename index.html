@@ -510,6 +510,9 @@
   .cof-carte .cof-droit small { display: block; margin-top: 2px; }
   .cof-employe { display: flex; flex-direction: column; gap: 2px; width: 100%; text-align: left; margin-top: 8px; padding: 11px 14px; border: 1px solid var(--bord); border-left: 4px solid #0f766e; border-radius: 10px; background: #fff; color: var(--texte); cursor: pointer; }
   .cof-employe small { color: var(--gris); }
+  .cof-tel { margin-top: 20px; padding: 2px 14px 14px; border: 1px solid var(--bord); border-radius: 12px; background: #f7faf9; }
+  .cof-tel h3 { margin-top: 12px; }
+  .cof-code { display: block; margin: 8px 0; font: 700 21px/1.3 ui-monospace, Consolas, monospace; letter-spacing: .04em; color: #0f1b2d; white-space: nowrap; }
   .cof-carte .cof-voir-comme { margin-top: 6px; padding: 9px; border-color: #0f766e; color: #0f766e; font-weight: 600; }
   /* Mode test vu par un employé : le bandeau avec « Revenir au propriétaire » reste en haut */
   body.vue-employe .bandeau-test { position: sticky; top: 0; z-index: 6; }
@@ -628,7 +631,7 @@
   <div class="fa-carte">
     <svg class="ic fa-ic" aria-hidden="true"><use href="#i-credit-card"/></svg>
     <h2 id="finAboTitre">Votre abonnement <span class="marque-titre">MYGARAGE <span>PRO</span></span> a pris fin</h2>
-    <p>Vos clients, véhicules et documents sont toujours là, sur cet appareil. Réactivez votre abonnement pour continuer à travailler.</p>
+    <p id="finAboTexte">Vos clients, véhicules et documents sont toujours là, sur cet appareil. Réactivez votre abonnement pour continuer à travailler.</p>
     <button type="button" class="btn primaire fa-reactiver proprio" id="faReactiver">Réactiver mon abonnement</button>
     <button type="button" class="btn proprio" id="faSauver"><svg class="ic" aria-hidden="true"><use href="#i-save"/></svg> Sauvegarder mes données</button>
     <button type="button" class="fa-lien" id="faConsulter">Consulter en lecture seule</button>
@@ -859,6 +862,7 @@
     <button class="btn proprio" id="mSociete"><svg class="ic" aria-hidden="true"><use href="#i-building-2"/></svg> Ma société<small>Nom, logo, adresse, SIRET et TVA : ce qui figure sur vos factures et documents.</small></button>
     <button class="btn proprio" id="mSync"><svg class="ic" aria-hidden="true"><use href="#i-repeat-2"/></svg> Synchroniser mes appareils<small id="mSyncTexte"></small></button>
     <button class="btn proprio" id="mLicence"><svg class="ic" aria-hidden="true"><use href="#i-credit-card"/></svg> Mon abonnement<small id="mLicenceTexte"></small></button>
+    <button class="btn" id="mSyncEmploye" hidden><svg class="ic" aria-hidden="true"><use href="#i-repeat-2"/></svg> Fiches du garage<small id="mSyncEmployeTexte"></small></button>
     <p class="menu-groupe proprio">Équipe et accès</p>
     <button class="btn proprio" id="mEmployes" hidden><svg class="ic" aria-hidden="true"><use href="#i-users"/></svg> Mes employés<small id="mEmployesTexte"></small></button>
     <button class="btn" id="mCoffre" hidden><svg class="ic" aria-hidden="true"><use href="#i-key-round"/></svg> Mot de passe et verrouillage<small id="mCoffreTexte"></small></button>
@@ -1062,7 +1066,7 @@
       <label class="case" id="blocRembourse"><input type="checkbox" name="rembourse"> Déjà remboursé</label>
       <label style="margin-top:8px">Notes<textarea name="notes" rows="2"></textarea></label>
     </div>
-    <div class="d-pied"><button class="btn danger" type="button" id="btnSupprimerD">Supprimer</button><span class="espace"></span><button class="btn" value="annuler" formnovalidate>Annuler</button><button class="btn primaire" value="ok">Enregistrer</button></div>
+    <div class="d-pied"><button class="btn danger proprio" type="button" id="btnSupprimerD">Supprimer</button><span class="espace"></span><button class="btn" value="annuler" formnovalidate>Annuler</button><button class="btn primaire" value="ok">Enregistrer</button></div>
   </form>
 </dialog>
 
@@ -1128,6 +1132,7 @@
       <li>Sans synchronisation, elles ne sont <b>envoyées sur aucun serveur</b>.</li>
       <li>Sur cet appareil, elles sont <b>chiffrées</b> avec votre mot de passe.</li>
       <li>Avec la synchronisation (facultative, menu Paramètres), elles sont aussi gardées sur un serveur <b>en Europe</b>, uniquement pour vos appareils connectés. Elles ne sont ni consultées, ni vendues, ni utilisées à d’autres fins.</li>
+      <li>Un employé que vous invitez sur son téléphone reçoit <b>seulement</b> ce que ses droits permettent. Ses fiches y sont chiffrées, et effacées si vous lui retirez l’accès.</li>
       <li>L'appli fonctionne aussi <b>sans connexion</b>.</li>
     </ul>
     <p class="note">Deux actions transmettent un numéro, et seulement quand vous cliquez : <b>Appeler</b> le passe à votre téléphone, et <b>WhatsApp</b> l'ouvre dans WhatsApp pour appeler ou écrire.</p>
@@ -1159,6 +1164,7 @@
       <p class="note">Paiement sécurisé par Stripe, puis retour ici automatiquement. TVA non applicable, art. 293 B du CGI. <a href="cgv.html" target="_blank" rel="noopener">Conditions générales de vente</a></p>
     </div>
     <p class="note">Seule l’adresse e-mail est envoyée pour vérifier l’abonnement ; le code prouve que c’est bien la vôtre. Vos clients et véhicules restent sur cet appareil.</p>
+    <button type="button" class="btn" id="licEmploye"><svg class="ic" aria-hidden="true"><use href="#i-users"/></svg> Je suis employé : j’ai une invitation</button>
     <button type="button" class="btn" id="licTest"><svg class="ic" aria-hidden="true"><use href="#i-flask-conical"/></svg> Juste essayer : passer en mode test</button>
   </div>
   </form>
@@ -1191,7 +1197,7 @@
       <p class="note" style="margin-top:0">Téléphone perdu ou vendu ? Déconnectez-le ici : il ne recevra plus rien. Ce qu’il contient déjà reste protégé par votre mot de passe.</p>
       <div id="syncListeAppareils"></div>
     </div>
-    <p class="note">Vos données sont hébergées en Europe (Cloudflare), accessibles uniquement avec un code envoyé à l’adresse de l’abonnement.</p>
+    <p class="note">Vos données sont hébergées en Europe (Cloudflare), accessibles uniquement avec un code envoyé à l’adresse de l’abonnement, ou par un employé que vous avez invité sur son téléphone.</p>
   </div>
 </dialog>
 <dialog id="dlgBienvenue">
@@ -1268,7 +1274,7 @@
     </form>
 
     <form id="cofOuvrir" hidden>
-      <h2>Connexion</h2>
+      <h2 id="cofOuvrirTitre">Connexion</h2>
       <label hidden>Qui êtes-vous ?<select id="cofQui"></select></label>
       <label>E-mail<input type="email" id="cofEmail" required autocomplete="username"></label>
       <label>Mot de passe<input type="password" data-mdp id="cofMdp" required autocomplete="current-password"></label>
@@ -1347,8 +1353,56 @@
       </div>
       <p class="note cof-msg" role="status"></p>
       <button class="btn primaire">Enregistrer</button>
+      <div class="cof-tel" id="cofEmpTel" hidden>
+        <h3>Sur son téléphone</h3>
+        <p id="cofTelEtat" role="status"></p>
+        <button type="button" class="btn" id="cofTelInviter"></button>
+        <button type="button" class="btn" id="cofTelCouper"></button>
+      </div>
       <button type="button" class="btn danger" id="cofEmpRetirer">Supprimer son accès</button>
       <button type="button" class="cof-lien" id="cofEmpRetour">Retour</button>
+    </form>
+
+    <div id="cofTelephone" hidden>
+      <h2 id="cofTelTitre"></h2>
+      <p>Envoyez-lui ce lien. Il l’ouvre sur son téléphone et choisit son mot de passe.</p>
+      <label>Lien d’invitation<input type="text" id="cofTelLien" readonly></label>
+      <button type="button" class="btn primaire" id="cofTelPartager">Envoyer le lien</button>
+      <button type="button" class="btn" id="cofTelCopier">Copier le lien</button>
+      <p>Il peut aussi ouvrir <b id="cofTelAdresse"></b>, toucher « Je suis employé » et taper ce code :</p>
+      <p class="cof-code" id="cofTelCode"></p>
+      <p class="note cof-msg" role="status"></p>
+      <p class="note">Valable 24 heures, une seule fois. Ne l’envoyez qu’à cette personne : il ouvre l’accès au garage.</p>
+      <button type="button" class="cof-lien" id="cofTelFini">Terminé</button>
+    </div>
+
+    <form id="cofInvitation" hidden>
+      <h2>Rejoindre un garage</h2>
+      <div id="cofInvIphone" hidden>
+        <p>Sur iPhone et iPad, installez d’abord l’appli&nbsp;:</p>
+        <ol class="inst-etapes">
+          <li>Touchez le bouton Partager, puis «&nbsp;Sur l’écran d’accueil&nbsp;».</li>
+          <li>Ouvrez MyGarage Pro avec sa nouvelle icône.</li>
+          <li>Touchez « Je suis employé » et tapez ce code :<b class="cof-code" id="cofInvCodeIphone"></b></li>
+        </ol>
+        <button type="button" class="btn" id="cofInvCopier">Copier le code</button>
+      </div>
+      <label>Code d’invitation <small>(donné par le propriétaire du garage)</small><input type="text" id="cofInvCode" required maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD-EFGH-JKLM"></label>
+      <p class="note cof-msg" role="status"></p>
+      <button class="btn primaire" id="cofInvContinuer">Continuer</button>
+      <button type="button" class="cof-lien" id="cofInvRetour">Retour</button>
+    </form>
+
+    <form id="cofRejoindre" hidden>
+      <h2 id="cofRejTitre"></h2>
+      <p id="cofRejTexte"></p>
+      <p class="note" id="cofRejRemplace">Les modifications de ce téléphone qui ne sont pas encore parties seront perdues.</p>
+      <label>Mot de passe <small>(8 caractères minimum)</small><input type="password" data-mdp id="cofRejMdp" required autocomplete="new-password"></label>
+      <label>Le même, une deuxième fois<input type="password" data-mdp id="cofRejMdp2" required autocomplete="new-password"></label>
+      <label class="cof-voir"><input type="checkbox"> Afficher le mot de passe</label>
+      <p class="note cof-msg" role="status"></p>
+      <button class="btn primaire">Entrer dans le garage</button>
+      <p class="note">Les fiches sont chiffrées sur ce téléphone. Si le propriétaire retire votre accès, elles en sont effacées.</p>
     </form>
 
     <div id="cofInfo" hidden>
